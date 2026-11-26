@@ -276,17 +276,17 @@ theorem validN_mono {n} {x y : ReservationMap A H} (hd : ✓{n} y.data → ✓{n
       · exact valid_iff_validN.mpr (fun n => validN_data_of_validN (v n))
       · exact valid_iff_validN.mpr (fun n => validN_token_of_validN (v n))
       · exact validN_disj (v 0)
-  validN_succ {x n} v := by
+  validN_lt {n m x} v hlt := by
     refine validN_iff.mpr ⟨?_, ?_, ?_⟩
-    · exact validN_succ (validN_data_of_validN v)
-    · exact (valid_0_iff_validN n).mp (validN_token_of_validN (n := n.succ) v)
+    · exact validN_lt (validN_data_of_validN v) hlt
+    · exact (valid_0_iff_validN m).mp (validN_token_of_validN (n := n) v)
     · exact validN_disj v
 
 @[reducible] def raOrdered : Ordered (ReservationMap A H) where
   OrderN n x y := x.data ≼ₒ{n} y.data ∧ x.token ≼ₒ{n} y.token
   Order x y := x.data ≼ₒ y.data ∧ x.token ≼ₒ y.token
   ordN_ne ex ey h := ⟨ordN_ne ex.1 ey.1 h.1, ordN_ne ex.2 ey.2 h.2⟩
-  ordN_succ h := ⟨ordN_succ h.1, ordN_succ h.2⟩
+  ordN_lt h hlt := ⟨ordN_lt h.1 hlt, ordN_lt h.2 hlt⟩
   ordN_trans h1 h2 := ⟨ordN_trans h1.1 h2.1, ordN_trans h1.2 h2.2⟩
   ord_trans h1 h2 := ⟨ord_trans h1.1 h2.1, ord_trans h1.2 h2.2⟩
   ordN_of_ord n h := ⟨ordN_of_ord n h.1, ordN_of_ord n h.2⟩

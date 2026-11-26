@@ -102,7 +102,7 @@ def op : DFrac → DFrac → DFrac
   pcore_ne {_} := by rintro ⟨⟩ ⟨⟩ <;> simp [pcore] <;> nofun
   validN_ne H := H ▸ id
   valid_iff_validN := ⟨fun x _ => x, fun x => x 0⟩
-  validN_succ := id
+  validN_lt h _ := h
   validN_op_left {_} := by rintro ⟨⟩ ⟨⟩ <;> simp [valid, op] <;> grind
   assoc := by rintro ⟨⟩ ⟨⟩ ⟨⟩ <;> grind [op]
   comm := by rintro ⟨⟩ ⟨⟩ <;> grind [op]

@@ -416,13 +416,13 @@ def raValid : _root_.Iris.Valid (M V) where
   valid_iff_validN :=
     ⟨fun H n k => valid_iff_validN.mp (H k) n,
      fun H k => valid_iff_validN.mpr (H · k)⟩
-  validN_succ H k := validN_succ (H k)
+  validN_lt H hlt k := validN_lt (H k) hlt
 
 @[reducible] def raOrdered : Ordered (M V) where
   OrderN n m m' := ∀ k, get? m k ≼ₒ{n} get? m' k
   Order m m' := ∀ k, get? m k ≼ₒ get? m' k
   ordN_ne em em' h k := ordN_ne ((get?_ne k).ne em) ((get?_ne k).ne em') (h k)
-  ordN_succ h k := ordN_succ (h k)
+  ordN_lt h hlt k := ordN_lt (h k) hlt
   ordN_trans h₁ h₂ k := ordN_trans (h₁ k) (h₂ k)
   ord_trans h₁ h₂ k := ord_trans (h₁ k) (h₂ k)
   ordN_of_ord n h k := ordN_of_ord n (h k)
@@ -709,7 +709,7 @@ theorem coreId_of_get? {m : M V} (h : ∀ {i x}, get? m i = some x → CoreId x)
     · simp [(h hk).core_id]
 
 @[rocq_alias gmap_core_id']
-instance {m : M V} [I : ∀ x : V, CoreId x] : CoreId m where
+instance instCoreId {m : M V} [I : ∀ x : V, CoreId x] : CoreId m where
   core_id := OFE.eq_dist.mpr fun _ => by
     refine OFE.some_dist_some.mpr fun k => ?_
     rw [get?_bindAlter]
@@ -766,7 +766,7 @@ theorem singleton_ord_iff [IncOrd V] {m : M V} :
     fun ⟨y, Hy, Hxy⟩ k => ?_⟩
   · by_cases hk : i = k
     · subst hk; rw [get?_singleton_eq rfl, Hy]; exact Hxy
-    · simp only [get?_singleton, hk, ↓reduceIte]; exact ord_unit
+    · simp only [get?_singleton, hk, ↓reduceIte]; exact ord_unit (x := get? m k)
 
 theorem ord_dom_ord {m1 m2 : M V} (Hinc : m1 ≼ₒ m2) : Set.Included (dom m1) (dom m2) :=
   fun i => Option.isSome_mono_ord (Hinc i)

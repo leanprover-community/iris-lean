@@ -54,7 +54,7 @@ instance : OFE.Discrete UFrac := ⟨fun h => h⟩
   pcore_ne _ H := by rcases H
   validN_ne _ := id
   valid_iff_validN := ⟨fun _ _ => trivial, fun _ => trivial⟩
-  validN_succ := id
+  validN_lt h _ := h
   validN_op_left _ := trivial
   assoc := ext_iff.mpr <| Subtype.ext (Rat.add_assoc ..).symm
   comm := ext_iff.mpr <| Subtype.ext (Rat.add_comm ..)

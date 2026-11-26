@@ -189,7 +189,7 @@ scoped instance instIsTotal : IsTotal α where
 #rocq_ignore min_nat_valid_instance "Use the (ℕ, max) Universal Core CMRA."
 #rocq_ignore min_nat_validN_instance "Use the (ℕ, max) Universal Core CMRA."
 
-scoped instance : ORA.Discrete α where
+scoped instance instDiscrete : ORA.Discrete α where
   discrete_valid := id
 #rocq_ignore max_nat_cmra_discrete "Use the (ℕ, max) Universal Core instance."
 #rocq_ignore max_Z_cmra_discrete "Use the (ℤ, max) Universal Core instance."
