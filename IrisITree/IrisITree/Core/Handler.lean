@@ -44,7 +44,8 @@ instance {PROP E} [BI PROP] (H : IHandler PROP E) (i : E.I) :
   -- TODO automate this
   constructor
   intro n Φ₁ Φ₂ HΦ s₁ s₂ Hs
-  have Hmon : ∀ Φ s, H.ihandle i Φ s = iprop(∃ Φ' s', (∀ a, Φ' a -∗ Φ a) ∗ □ (∀ a, s' a -∗ s a) ∗ H.ihandle i Φ' s') := by
+  have Hmon : ∀ Φ s,
+    H.ihandle i Φ s = iprop(∃ Φ' s', (∀ a, Φ' a -∗ Φ a) ∗ □ (∀ a, s' a -∗ s a) ∗ H.ihandle i Φ' s') := by
     iintro %Φ %s; isplit
     · iintro Hwand; iexists Φ, s; isplitr
       · iintro %a $
@@ -158,9 +159,9 @@ class EHandlerAdequate {E GE : Effect} {R σ : Type _}
     (IH : IHandler PROP E) (EH : EHandler E GE R σ) where
   inv : σ → ListPerm ((ITree GE R → PROP) → PROP) → PROP
   adequate :
-    ∀ (G : ITree GE R → PROP) (i : E.I) (s : σ)
-      (Ms : ListPerm ((ITree GE R → PROP) → PROP))
-      (C : ITree GE R → σ → Prop) (k : E.O i → ITree GE R),
+    ∀ {G : ITree GE R → PROP} {i : E.I} {s : σ}
+      {Ms : ListPerm ((ITree GE R → PROP) → PROP)}
+      {C : ITree GE R → σ → Prop} {k : E.O i → ITree GE R},
       EH.handle i s k C →
       IH.ihandle i (fun a => G (k a)) (fun a => G (k a)) -∗
       inv s Ms -∗
@@ -174,7 +175,7 @@ class SEHandlerAdequate {E : Effect} {σ : Type _}
     (IH : IHandler PROP E) (EH : SEHandler E σ) where
   inv : σ → PROP
   adequate :
-    ∀ (i : E.I) (s : σ) (C : E.O i → σ → Prop) (Φ1 Φ2 : E.O i → PROP),
+    ∀ {i : E.I} {s : σ} {C : E.O i → σ → Prop} (Φ1 Φ2 : E.O i → PROP),
       EH.handle i s C →
       IH.ihandle i Φ1 Φ2 -∗
       inv s -∗
@@ -189,7 +190,7 @@ instance EH_of_SEH_adequate {E GE : Effect} {R σ : Type _}
     intro G i s Ms C k Hhandle
     rw [seh_to_ehandler_handle_eq_seh_handle] at Hhandle
     iintro Hh ⟨%rfl, Hinv⟩
-    imod A.adequate _ _ _ _ _ Hhandle $$ Hh Hinv with ⟨%a, %s', %HC, Hinv, Ha⟩
+    imod A.adequate _ _ Hhandle $$ Hh Hinv with ⟨%a, %s', %HC, Hinv, Ha⟩
     imodintro
     iexists k a, s', fun P => P (k a), ∅, {fun P => P (k a)}
     rw [BigSepMS.bigSepMS_singleton.to_eq, disjUnion_empty_right]
@@ -213,14 +214,14 @@ instance sumSEH_adequate {E₁ E₂ : Effect} {S₁ S₂ : Type _}
     | inl i =>
       simp only [sumH_inl, sumSEH] at ⊢ Hse
       iintro Hh ⟨Hinv1, Hinv2⟩
-      imod A₁.adequate _ _ _ _ _ Hse $$ Hh Hinv1 with ⟨%a, %s', %HC, Hinv1, HΦ1⟩
+      imod A₁.adequate _ _ Hse $$ Hh Hinv1 with ⟨%a, %s', %HC, Hinv1, HΦ1⟩
       imodintro
       iexists a, (s', s2)
       iframe %HC Hinv1 Hinv2 HΦ1
     | inr i =>
       simp only [sumH_inr, sumSEH] at ⊢ Hse
       iintro Hh ⟨Hinv1, Hinv2⟩
-      imod A₂.adequate _ _ _ _ _ Hse $$ Hh Hinv2 with ⟨%a, %s', %HC, Hinv2, HΦ2⟩
+      imod A₂.adequate _ _ Hse $$ Hh Hinv2 with ⟨%a, %s', %HC, Hinv2, HΦ2⟩
       imodintro
       iexists a, (s1, s')
       iframe %HC Hinv1 Hinv2 HΦ2
@@ -237,7 +238,7 @@ instance sumEEH_adequate {E₁ E₂ GE : Effect} {R S₁ S₂ : Type _}
     cases i with
     | inl i =>
       simp only [sumH_inl]; iintro Hh ⟨%Ms1, %Ms2, ⟨%Hsplit, Hinv1, Hinv2⟩⟩
-      imod A₁.adequate _ _ _ _ _ _ Heh $$ Hh Hinv1 with
+      imod A₁.adequate Heh $$ Hh Hinv1 with
         ⟨%t', %s', %M', %Ms₁', %Msn, HC, %Hperm, Hspawn, Hinv1, Hclose⟩
       imodintro
       iexists t', (s', s2), M', Ms₁' ⊎ Ms2, Msn
@@ -245,7 +246,7 @@ instance sumEEH_adequate {E₁ E₂ GE : Effect} {R S₁ S₂ : Type _}
       ipureintro; grind
     | inr i =>
       simp only [sumH_inr]; iintro Hh ⟨%Ms1, %Ms2, ⟨%Hsplit, Hinv1, Hinv2⟩⟩
-      imod A₂.adequate _ _ _ _ _ _ Heh $$ Hh Hinv2 with
+      imod A₂.adequate Heh $$ Hh Hinv2 with
         ⟨%t', %s', %M', %Ms₂', %Msn, HC, %Hperm, Hspawn, Hinv2, Hclose⟩
       imodintro
       iexists t', (s1, s'), M', Ms1 ⊎ Ms₂', Msn
@@ -260,7 +261,7 @@ instance isoEH_adequate {E GE : Effect} {R S₁ S₂ : Type _}
   adequate := by
     intro G i s Ms C k Heh
     iintro Hh Hinv
-    imod A.adequate _ _ _ _ _ _ Heh $$ Hh Hinv with
+    imod A.adequate Heh $$ Hh Hinv with
       ⟨%t', %s', %M', %Ms', %Msn, HC, Hperm, HMsn, Hinv', Hpre⟩
     imodintro
     iexists t', iso.toFun s', M', Ms', Msn

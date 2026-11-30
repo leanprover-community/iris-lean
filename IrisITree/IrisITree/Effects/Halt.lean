@@ -59,7 +59,7 @@ open ITree.Exec ITree.Effects
 instance haltEH_adequate :
     SEHandlerAdequate (haltH (PROP := PROP)) haltEH where
   inv _ := iprop% True
-  adequate _ _ _ _ _ := by rintro ⟨⟩
+  adequate _ _ := by rintro ⟨⟩
 
 end exec
 end IrisITree

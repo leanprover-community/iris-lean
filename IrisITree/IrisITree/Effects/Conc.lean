@@ -15,18 +15,15 @@ public section
 namespace IrisITree
 
 open Iris Iris.BI ITree ITree.Effects
-
-section handler
-
 variable {PROP : Type _} [BI PROP] [BIFUpdate PROP]
 
 def concH : IHandler PROP concE where
   ihandle
-    | .fork, Φ, Φs => iprop(Φ .parent ∗ |={⊤, ∅}=> Φs .child)
-    | .yield, Φ, _ => iprop(|={∅, ⊤}=> |={⊤, ∅}=> Φ ⟨⟩)
-    | .kill, _, _ => iprop(|={∅, ⊤}=> True)
-  ihandle_mono := by
-    iintro %i %Φ %Φ' %Φs %Φs' HΦwand #Hswand HH
+    | .fork, Φ, Φs => iprop% Φ .parent ∗ |={⊤, ∅}=> Φs .child
+    | .yield, Φ, _ => iprop% |={∅, ⊤}=> |={⊤, ∅}=> Φ ⟨⟩
+    | .kill, _, _ => iprop% |={∅, ⊤}=> True
+  ihandle_mono i Φ Φ' Φs Φs' := by
+    iintro HΦwand #Hswand HH
     cases i <;> dsimp only
     · icases HH with ⟨HΦ, HΦs⟩
       isplitl [HΦwand HΦ]
@@ -35,14 +32,15 @@ def concH : IHandler PROP concE where
         imodintro
         iapply Hswand $$ HΦs
     · imod HH; itrivial
-    · imod HH; imodintro; imod HH; imodintro; iapply HΦwand $$ [$]
-
-end handler
+    · imod HH
+      imodintro
+      imod HH
+      imodintro
+      iapply HΦwand $$ [$]
 
 section wpi_rules
 
-variable {PROP : Type _} [BI PROP] [BIFUpdate PROP]
-  {E : Effect} {H : IHandler PROP E}
+variable {E : Effect} {H : IHandler PROP E}
   [concE -< E] [Hin : InH concH H]
 
 theorem wpi_kill M (Φ : PUnit → PROP) :
@@ -58,18 +56,26 @@ theorem wpi_fork t M (Φ : PUnit → PROP) :
     WPi fork t @> H; M {{Φ}} := by
   iintro HΦ Ht; unfold fork
   iapply wpi_trigger_bind
-  iapply fupd_mask_intro (by simp); iintro Hm
-  unfold concH; isplitr [Ht]
-  · imod Hm; iapply wpi_pure; iexact HΦ
-  · imod Ht; imodintro; iapply wpi_bind_strong
-    iapply wpi_wand $$ [$]; iintro %_ _
+  iapply fupd_mask_intro (by simp)
+  iintro Hm
+  unfold concH
+  isplitr [Ht]
+  · imod Hm
+    iapply wpi_pure
+    itrivial
+  · imod Ht
+    imodintro
+    iapply wpi_bind_strong
+    iapply wpi_wand $$ [$]
+    iintro %_ _
     iapply wpi_kill $$ [$]
 
 theorem wpi_yield (Φ : PUnit → PROP) :
     Φ ⟨⟩ -∗
     WPi yield @> H; ⊤ {{ Φ }} := by
   iintro HΦ; unfold yield
-  iapply wpi_trigger; unfold concH
+  iapply wpi_trigger
+  unfold concH
   iapply fupd_mask_intro_subseteq (by simp)
   iapply fupd_mask_intro_subseteq (by simp) $$ [$]
 
@@ -79,10 +85,10 @@ section exec
 
 open ITree.Exec Iris.Std
 
-variable {PROP : Type _} [BI PROP] [BIFUpdate PROP] [BIAffine PROP]
+variable [BIAffine PROP]
 
 instance concEH_adequate {GE GR} :
-    EHandlerAdequate (PROP:=PROP) concH (concEH (GE:=GE) (GR:=GR)) where
+    EHandlerAdequate (PROP := PROP) concH (concEH (GE := GE) (GR := GR)) where
   inv s Ms := iprop% <affine> ⌜Ms = ListPerm.ofList (s.pool.filterMap fun t =>
       (fun t P => iprop% |={⊤, ∅}=> P t) <$> t)⌝
   adequate := by
@@ -101,8 +107,10 @@ instance concEH_adequate {GE GR} :
       iintro ⟨_, _⟩ %h !>
       iexists _, _, fun P => P (k .parent), Ms ⊎ {f (k .child)},
         {fun P => P (k .parent)} ⊎ {f (k .child)}
-      isplit; · itrivial
-      isplit; · ipureintro; grind
+      isplit
+      · itrivial
+      isplit
+      · ipureintro; grind
       simp only [BigSepMS.bigSepMS_disjUnion.to_eq, BigSepMS.bigSepMS_singleton.to_eq]
       iframe
       isplitr
@@ -120,16 +128,18 @@ instance concEH_adequate {GE GR} :
       · ipureintro; rw [disjUnion_empty_left]
         -- TODO: can we prove this without unfolding the definitions using Quotient.sound?
         exact Quotient.sound (pool_set_perm s.pool i (some t') none hi Hget)
-      isplit; · ipureintro; rfl
-      imod Ht; iintro %P $
+      isplit
+      · ipureintro; rfl
+      imod Ht
+      iintro %P $
     · -- Yield case
       iintro >Ht %rfl
       rcases Hhandle with ⟨i, t', hi, Hget, HC⟩
       iapply fupd_mask_intro (by simp)
       iintro Hemp
-      let tp' := s.pool.set s.curr (some (k ⟨⟩))
+      letI tp' := s.pool.set s.curr (some (k ⟨⟩))
       let hi' : i < tp'.length := by grind
-      iexists t', .yield tp' i hi', f t', pending (.yield tp' i hi'), {f (k ⟨⟩)}
+      iexists _, _, _, pending (.yield tp' i hi'), {f (k ⟨⟩)}
       rw [BigSepMS.bigSepMS_singleton.to_eq]
       iframe %HC ∗
       isplit
@@ -137,8 +147,10 @@ instance concEH_adequate {GE GR} :
         -- TODO: can we prove this without unfolding the definitions using Quotient.sound?
         exact Quotient.sound ((pool_set_perm tp' i (some t') none hi' Hget).trans
           (pool_set_perm s.pool s.curr none (some (k ⟨⟩)) s.curr_in_pool s.curr_is_none))
-      isplit; · ipureintro; rfl
-      imod Hemp; iintro %x $
+      isplit
+      · ipureintro; rfl
+      imod Hemp
+      iintro %x $
 
 end exec
 

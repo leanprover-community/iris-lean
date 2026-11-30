@@ -18,15 +18,15 @@ namespace IrisITree
 
 open Iris BI ITree Std
 
+variable {E : Effect} {R : Type _} {PROP : Type _} [BI PROP] [BIFUpdate PROP]
+variable (H : IHandler PROP E)
+
 /--
   The constant-Φ weakest precondition functional.
   Unlike `wpiF`, the postcondition Φ is fixed rather than varying.
 -/
 @[expose]
-def wpiConstF {E : Effect} {R : Type _} {PROP : Type _} [BI PROP] [BIFUpdate PROP]
-    (H : IHandler PROP E) (Φ : R → PROP)
-    (wpi : ITree E R → PROP) :
-    ITree E R → PROP :=
+def wpiConstF (Φ : R → PROP) (wpi : ITree E R → PROP) : ITree E R → PROP :=
   fun t => iprop% |={∅}=>
       match t.unfold with
       | ITreeF.ret r => Φ r
@@ -35,9 +35,7 @@ def wpiConstF {E : Effect} {R : Type _} {PROP : Type _} [BI PROP] [BIFUpdate PRO
 
 section wp_itree_const
 
-variable {E : Effect} {R : Type _} {PROP : Type _} [BI PROP] [BIFUpdate PROP]
-
-instance (H : IHandler PROP E) (Φ : R → PROP) : OFE.NonExpansive (wpiConstF H Φ) where
+instance (Φ : R → PROP) : OFE.NonExpansive (wpiConstF H Φ) where
   ne {_ wp1 wp2} Hwp t:= by
     cases t <;> simp only [wpiConstF, unfold_pure, unfold_tau, unfold_vis]
     case ret => rfl
@@ -46,20 +44,24 @@ instance (H : IHandler PROP E) (Φ : R → PROP) : OFE.NonExpansive (wpiConstF H
       apply BIFUpdate.ne.ne
       exact OFE.NonExpansive₂.ne (fun a => Hwp (k a)) (fun a => Hwp (k a))
 
-theorem wpiConstF_mono (H : IHandler PROP E) (Φ : R → PROP) (wp1 wp2 : ITree E R → PROP) :
+theorem wpiConstF_mono_wp (Φ : R → PROP) (wp1 wp2 : ITree E R → PROP) :
     □ (∀ t, wp1 t -∗ wp2 t) -∗
     ∀ t, wpiConstF H Φ wp1 t -∗ wpiConstF H Φ wp2 t := by
   iintro #Hwand %t
   cases t <;> simp only [wpiConstF, unfold_pure, unfold_tau, unfold_vis]
   case ret => iintro $
-  case tau t' => iintro >Hwp !>; iapply Hwand $$ Hwp
+  case tau t' =>
+    iintro >Hwp !>
+    iapply Hwand $$ Hwp
   case vis i k =>
     iintro >Hwp !>
     iapply H.ihandle_mono $$ [] [] Hwp
-    · iintro %a Hk; iapply Hwand $$ Hk
-    · iintro !> %a Hk; iapply Hwand $$ Hk
+    · iintro %a Hk
+      iapply Hwand $$ Hk
+    · iintro !> %a Hk
+      iapply Hwand $$ Hk
 
-theorem wpiConstF_mono' (H : IHandler PROP E) (Φ Ψ : R → PROP) wp :
+theorem wpiConstF_mono_post (Φ Ψ : R → PROP) wp :
     □ (∀ r, Φ r -∗ Ψ r) -∗
     ∀ t, wpiConstF H Φ wp t -∗ wpiConstF H Ψ wp t := by
   iintro #Hwand %t Hwp
@@ -70,26 +72,24 @@ theorem wpiConstF_mono' (H : IHandler PROP E) (Φ Ψ : R → PROP) wp :
     iapply Hwand $$ [$]
   all_goals itrivial
 
-theorem wpiConstF_fupd (H : IHandler PROP E) Φ wp :
+theorem wpiConstF_fupd Φ wp :
     wpiConstF H (fun v => iprop% |={∅}=> Φ v) wp t -∗
     wpiConstF H Φ wp t := by
   cases t <;> simp only [wpiConstF, unfold_pure, unfold_tau, unfold_vis]
   case ret => iintro >$
   all_goals iintro $
 
-instance wp_itree_const_mono (H : IHandler PROP E) (Φ : R → PROP) :
-    BIMonoPred (wpiConstF H Φ) where
+instance wp_itree_const_mono (Φ : R → PROP) : BIMonoPred (wpiConstF H Φ) where
   mono_pred := by
     iintro %wp1 %wp2 %Hne1 %Hne2 #Hwand %t Hwp
-    iapply wpiConstF_mono $$ Hwand Hwp
+    iapply wpiConstF_mono_wp $$ Hwand Hwp
   mono_pred_ne := inferInstance
 
 /-- The constant-Φ weakest precondition, as the least fixpoint of `wpi_constF`. -/
-def wpiConst (H : IHandler PROP E) (Φ : R → PROP) : ITree E R → PROP :=
+def wpiConst (Φ : R → PROP) : ITree E R → PROP :=
   bi_least_fixpoint (wpiConstF H Φ)
 
-theorem wpi_const_iter (H : IHandler PROP E) (Φ : R → PROP)
-    (P : ITree E R → PROP) :
+theorem wpi_const_iter (Φ : R → PROP) (P : ITree E R → PROP) :
     □ (∀ y, wpiConstF H Φ P y -∗ P y) -∗
     ∀ t, wpiConst H Φ t -∗ P t := by
   unfold wpiConst
@@ -99,9 +99,8 @@ theorem wpi_const_iter (H : IHandler PROP E) (Φ : R → PROP)
 end wp_itree_const
 
 /-- The thread-pool weakest precondition, built from `wpiConstF` and `lfp_tp`. -/
-noncomputable def wpi_tp {E : Effect} {R : Type _} {PROP : Type _} [BI PROP] [BIFUpdate PROP]
-    (H : IHandler PROP E)
-    (Ms : ListPerm ((ITree E R → PROP) → PROP))
+noncomputable
+def wpi_tp (Ms : ListPerm ((ITree E R → PROP) → PROP))
     (Φ : R → PROP) : PROP :=
   lfp_tp (wpiConstF H Φ) Ms
 
@@ -112,14 +111,13 @@ meta def wpiTpMacro : Lean.Macro := fun stx => do
   match stx with
   | `(WPi_tp $ts:term @> $H:term $postcond:wpPostcond) =>
     let (Φ, _) ← Iris.parseWpPostcond postcond
-    `(wpi_tp $H $ts $Φ)
+    `(wpi_tp (PROP := bi%) $H $ts $Φ)
   | _ => Lean.Macro.throwUnsupported
 
-section wpi_tp_section
+section wpi_tp
+local bi PROP
 
-variable {E : Effect} {R : Type _} {PROP : Type _} [BI PROP] [BIFUpdate PROP]
-
-theorem wpi_tp_intro (t : ITree E R) (H : IHandler PROP E) (Φ : R → PROP) :
+theorem wpi_tp_intro (t : ITree E R) (Φ : R → PROP) :
     WPi t @> H; ∅ {{ Φ }} -∗
     WPi_tp {fun P => P t} @> H {{ Φ }} := by
   let G := fun t (Ψ: R → PROP) => iprop%
@@ -138,51 +136,52 @@ theorem wpi_tp_intro (t : ITree E R) (H : IHandler PROP E) (Φ : R → PROP) :
     · imod Hstep with ⟨Hconst, -⟩
       imodintro
       iapply Hconst $$ [$]
-    · imod Hstep; imodintro
+    · imod Hstep
+      imodintro
       iapply H.ihandle_mono $$ [] [] Hstep
-      · iintro %a ⟨Hconst, -⟩; iapply Hconst $$ [$]
+      · iintro %a ⟨Hconst, -⟩
+        iapply Hconst $$ [$]
       · iintro !> %a ⟨Hconst, -⟩
-        iapply Hconst; iintro !> %r ⟨⟩
-  · iintro !> %r $
+        iapply Hconst
+        iintro !> %_ ⟨⟩
+  iintro !> %_ $
 
-theorem wpi_tp_fupd (Ms : ListPerm ((ITree E R → PROP) → PROP)) H Φ :
+theorem wpi_tp_fupd (Ms : ListPerm <| (ITree E R → PROP) → PROP) Φ :
     WPi_tp Ms @> H {{ v, |={∅}=> Φ v }} -∗
     WPi_tp Ms @> H {{ Φ }} := by
   unfold wpi_tp
   iintro Hwp
-  iapply lfp_tp_ind _ $$ [] Hwp
+  iapply lfp_tp_ind $$ [] Hwp
   iintro !> %Ns Hstep
   iapply lfp_tp_unfold
   iapply lfp_tpF_mono' $$ [] [Hstep]
   · iintro !> %Φ' %x Hwp
     iapply wpiConstF_fupd $$ Hwp
   · iapply lfp_tpF_mono $$ [] Hstep
-    iintro !> %Ns ⟨$, -⟩
+    iintro !> %_ ⟨$, -⟩
 
-theorem wpi_tp_wand (Ms : ListPerm ((ITree E R → PROP) → PROP)) H Φ Ψ :
+theorem wpi_tp_wand (Ms : ListPerm ((ITree E R → PROP) → PROP)) Φ Ψ :
     □ (∀ r, Φ r -∗ Ψ r) -∗
     WPi_tp Ms @> H {{ Φ }} -∗
     WPi_tp Ms @> H {{ Ψ }} := by
   unfold wpi_tp
   iintro #Hwand Hwp
-  iapply lfp_tp_ind _ $$ [] Hwp
+  iapply lfp_tp_ind $$ [] Hwp
   iintro !> %Ns Hlfp
   iapply lfp_tp_unfold
   iapply lfp_tpF_mono' $$ [] [Hlfp]
   · iintro !> %Φ' %x Hwp
-    iapply wpiConstF_mono' $$ Hwand Hwp
+    iapply wpiConstF_mono_post $$ Hwand Hwp
   · iapply lfp_tpF_mono $$ [] Hlfp
-    iintro !> %Ns ⟨$, -⟩
+    iintro !> %_ ⟨$, -⟩
 
-/-- The returned value of the selected thread satisfies the pool postcondition.
+/-- If the selected thread is `pure r`, the postcondition holds for `r`.
     The <absorb> is necessary to absorb the ownership of the other threads. -/
-theorem wpi_tp_elim' H (Ms : ListPerm ((ITree E R → PROP) → PROP)) M Φ
-    (t : ITree E R) (r : R) :
-    t = pure r →
-    (∀ P, M P ={∅}=∗ P t) -∗
+theorem wpi_tp_elim (Ms : ListPerm ((ITree E R → PROP) → PROP)) M Φ (r : R) :
+    (∀ P, M P ={∅}=∗ P (pure r : ITree E R)) -∗
     WPi_tp ({M} ⊎ Ms) @> H {{ Φ }} -∗
     |={∅}=> <absorb> Φ r := by
-  iintro %rfl HM Htp
+  iintro HM Htp
   unfold wpi_tp
   rw [(lfp_tp_unfold (wpiConstF H Φ) ({M} ⊎ Ms)).to_eq, lfp_tpF]
   ispecialize Htp $$ %M %Ms [//]
@@ -192,26 +191,16 @@ theorem wpi_tp_elim' H (Ms : ListPerm ((ITree E R → PROP) → PROP)) M Φ
   simp only [wpiConstF, unfold_pure]
   imod Hwpi with $
 
-/-- If the selected thread is `pure r`, the postcondition holds for `r`. -/
-theorem wpi_tp_elim H (Ms : ListPerm ((ITree E R → PROP) → PROP)) M Φ (r : R) :
-    (∀ P, M P ={∅}=∗ P (pure r : ITree E R)) -∗
-    WPi_tp ({M} ⊎ Ms) @> H {{ Φ }} -∗
-    |={∅}=> <absorb> Φ r :=
-  wpi_tp_elim' H Ms M Φ (pure r) r rfl
-
-end wpi_tp_section
+end wpi_tp
 
 section wpi_adequate
 
 open ITree.Exec
 
-variable {E : Effect.{u}} {R : Type u} {σ : Type _}
-variable {PROP} [BI PROP] [BIFUpdate PROP]
-variable (H : IHandler PROP E) (EH : EHandler E E R σ)
-variable [A : EHandlerAdequate H EH]
+variable {σ : Type _} {H : IHandler PROP E} {EH : EHandler E E R σ}
+variable [A : EHandlerAdequate H EH] (Φ : R → PROP)
 
-theorem wpi_adequate_ind (Φ : R → PROP)
-    (t : ITree E R) (s : σ) (Ms Mss : ListPerm ((ITree E R → PROP) → PROP))
+theorem wpi_adequate_ind (t : ITree E R) (s : σ) (Ms Mss : ListPerm ((ITree E R → PROP) → PROP))
     (M : (ITree E R → PROP) → PROP) (C : ITree E R → σ → Prop)
     (Hexec : exec EH t s C) (HMs : Ms = {M} ⊎ Mss) :
     WPi_tp Ms @> H {{ Φ }} -∗
@@ -221,45 +210,48 @@ theorem wpi_adequate_ind (Φ : R → PROP)
       (∀ P, M' P ={∅}=∗ P t') ∗
       WPi_tp ({M'} ⊎ Ms') @> H {{ Φ }} := by
   unfold wpi_tp; iintro Htp
-  irevert %t %s %M %Mss %C %Hexec %HMs; irevert Htp; irevert %Ms
+  irevert! %t %s %M %Mss %C
+  irevert! Htp %Ms
   iapply lfp_tp_ind (wpiConstF H Φ)
-  iintro !> %Ms IH %t %s %M %Mss %C %Hexec %HMs Hinv Ht
+  iintro !> %Ms IH %t %s %Mss %M %C %Hexec %rfl Hinv Ht
   rw [← exec.fold] at Hexec
   cases Hexec with
   | stop _ _ _ HC =>
     imodintro
-    iexists t, s, Mss, M
     iframe %HC Hinv Ht
-    rw [← HMs]
     iapply lfp_tp_unfold
-    iapply lfp_tpF_mono $$ [] %Ms IH
-    iintro !> %Ns ⟨-, $⟩
+    iapply lfp_tpF_mono $$ [] IH
+    iintro !> %_ ⟨-, $⟩
   | tau t _ _ Hexec =>
-    unfold lfp_tpF; ispecialize IH $$ %M %Mss %HMs
-    ihave IH := bi_mono0_mono_l M (fun P => iprop% |={∅}=> P t.tau) $$ IH Ht
+    unfold lfp_tpF
+    ispecialize IH $$ %M %Mss [//]
+    ihave IH := bi_mono0_mono_l $$ IH Ht
     imod bi_mono0_elim $$ IH [] with ⟨%G, Hwpi, Hc⟩
-    · iintro %Q %Q' Hwand >HQ'; imodintro; iapply Hwand $$ [$]
+    · iintro %Q %Q' Hwand >HQ'
+      imodintro
+      iapply Hwand $$ [$]
     simp only [wpiConstF, unfold_tau]
     imod Hwpi
     icases Hc $$ %({fun P => P t}) [Hwpi] with ⟨Hadequate, -⟩
-    · iapply (BigSepMS.bigSepMS_singleton (Φ := fun M => M G) (x := fun P => P t)).mpr $$ Hwpi
-    iapply Hadequate $$ %t %s %(fun P => P t) %Mss %C %Hexec %rfl Hinv
-    iintro %_ $
-    itrivial
+    · rw [BigSepMS.bigSepMS_singleton.to_eq]
+      itrivial
+    iapply Hadequate $$ %_ %_ %_ %_ %_ %Hexec %rfl Hinv
+    iintro %_ $ //
   | step i k _ _ Hhandle =>
-    unfold lfp_tpF; ispecialize IH $$ %M %Mss %HMs
-    ihave IH := bi_mono0_mono_l M (fun P => iprop% |={∅}=> P (.vis i k)) $$ IH Ht
+    unfold lfp_tpF
+    ispecialize IH $$ %M %Mss [//]
+    ihave IH := bi_mono0_mono_l $$ IH Ht
     imod bi_mono0_elim $$ IH [] with ⟨%G, Hwpi, Hc⟩
-    · iintro %Q %Q' Hwand >HQ'; imodintro; iapply Hwand $$ [$]
+    · iintro %Q %Q' Hwand >HQ'
+      imodintro
+      iapply Hwand $$ [$]
     simp only [wpiConstF, unfold_vis]
     imod Hwpi
-    imod A.adequate _ _ _ Mss _ _ Hhandle $$ Hwpi Hinv with
-      ⟨%t', %s', %M', %Ms', %Msn, %HC, %Hpool, Hspawn, Hinv, Hmod⟩
+    imod A.adequate Hhandle $$ Hwpi Hinv with ⟨%_, %_, %_, %_, %Msn, %HC, %Hpool, Hspawn, Hinv, Hmod⟩
     icases Hc $$ %Msn Hspawn with ⟨Hadequate, -⟩
-    iapply Hadequate $$ %t' %s' %M' %Ms' %C %HC %Hpool.symm Hinv Hmod
+    iapply Hadequate $$ %_ %_ %_ %_ %_ %HC %Hpool.symm Hinv Hmod
 
-theorem wpi_adequate (Φ : R → PROP)
-    (t : ITree E R) (s : σ) (C : ITree E R → σ → Prop) (m : CoPset)
+theorem wpi_adequate (t : ITree E R) (s : σ) (C : ITree E R → σ → Prop) (m : CoPset)
     (Hexec : exec EH t s C) :
     ⊢ WPi t @> H;m {{ Φ }} -∗
       A.inv s ∅ -∗
@@ -268,7 +260,7 @@ theorem wpi_adequate (Φ : R → PROP)
       WPi_tp ({M'} ⊎ Ms') @> H {{ v, |={∅,m}=> Φ v}} := by
   iintro >Hwpi Hinv
   icases wpi_fupd_empty $$ Hwpi with Hwpi
-  iapply wpi_adequate_ind _ _ _ t s {fun P => P t} ∅
+  iapply wpi_adequate_ind _ t s {fun P => P t} ∅
     (fun P => P t) C Hexec disjUnion_empty_right.symm $$ [Hwpi] Hinv []
   · iapply wpi_tp_intro $$ Hwpi
   · iintro %_ $ !> //
@@ -279,28 +271,28 @@ section wpi_adequate_pure
 
 open ITree.Exec
 
-variable {GF : BundledGFunctors} {E : Effect} {R σ : Type _} [InvGpreS GF]
+variable {GF : BundledGFunctors} [InvGpreS GF]
+local bi (IProp GF)
 
 theorem wpi_adequate_pure (hlc : HasLC) (n : Nat) (m : CoPset)
     (EH : EHandler E E R σ) (t : ITree E R) (s : σ)
-    (C : ITree E R → σ → Prop) (Ψ : Prop) :
-    exec EH t s C →
-    (∀ (_ : InvGS_gen hlc GF), £ n ={⊤,m}=∗
-      ∃ (H : IHandler (IProp GF) E) (A : EHandlerAdequate H EH) (Φ : R → IProp GF),
-        WPi t @> H;m {{ Φ }} ∗ A.inv s ∅ ∗
+    (C : ITree E R → σ → Prop) (Ψ : Prop)
+    (Hexec : exec EH t s C)
+    (Hwp : ∀ (_ : InvGS_gen hlc GF), £ n ={⊤,m}=∗
+      ∃ (H : IHandler _ E) (A : EHandlerAdequate H EH) (Φ : R → _),
+        WPi t @> H; m{{ Φ }} ∗ A.inv s ∅ ∗
         (∀ t' s' Ms' M', <affine> ⌜C t' s'⌝ -∗ A.inv s' Ms' -∗
           (∀ P, M' P ={∅}=∗ P t') ∗
-            (WPi_tp ({M'} ⊎ Ms') @> H {{ v, |={∅,m}=> Φ v }})={∅}=∗ ⌜Ψ⌝)) →
+            (WPi_tp ({M'} ⊎ Ms') @> H{{ v, |={∅,m}=> Φ v }}) ={∅}=∗ ⌜Ψ⌝)) :
     Ψ := by
-  intro Hexec Hwp
   apply pure_soundness (PROP := IProp GF)
   apply step_fupdN_soundness (hlc := hlc) 0 n
   iintro %Hinv Hlc
   imod Hwp Hinv $$ Hlc with ⟨%H, %A, %Φ, Hwpi, Hs, Hc⟩
-  imod wpi_adequate H EH Φ t s C m Hexec $$ Hwpi Hs with
-    ⟨%t', %s', %Ms', %M', %HC, Hs', Hclose, Htp⟩
-  imod Hc $$ %t' %s' %Ms' %M' %HC Hs' [$Hclose $Htp] with %HΨ
-  imodintro; iapply step_fupdN_0; itrivial
+  imod wpi_adequate Φ t s C m Hexec $$ Hwpi Hs with ⟨%_, %_, %_, %_, %HC, Hs', Hclose, Htp⟩
+  imod Hc $$ %_ %_ %_ %_ %HC Hs' [$Hclose $Htp] with %HΨ
+  imodintro
+  iapply step_fupdN_0; itrivial
 
 end wpi_adequate_pure
 

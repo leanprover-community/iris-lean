@@ -40,11 +40,11 @@ theorem wpi_fail [Hin : InH failH H] {R} (M : CoPset) (Φ : R → PROP) (s : Str
   · iintro %a _; cases (sub.map _).snd a
   · iintro !> %a _; cases (sub.map _).snd a
 
-theorem wpi_assert {M} (P : Prop) [Decidable P] (Φ : PUnit → PROP) :
-    P →
+theorem wpi_assert {M} (P : Prop) [Decidable P] (Φ : PUnit → PROP)
+    (hP : P) :
     Φ ⟨⟩ -∗
     WPi FailE.assert P @> H;M {{ Φ }} := by
-  iintro %hP HΦ
+  iintro HΦ
   simp only [FailE.assert, hP, ↓reduceIte]
   iapply wpi_pure $$ [$]
 
@@ -56,8 +56,7 @@ open ITree.Exec
 instance failEH_adequate :
     SEHandlerAdequate (failH (PROP := PROP)) failEH where
   inv _ := iprop% True
-  adequate := by
-    iintro %_ %_ %_ %_ %_ %_ ⟨⟩
+  adequate _ _ _ := by iintro ⟨⟩
 
 end exec
 end IrisITree

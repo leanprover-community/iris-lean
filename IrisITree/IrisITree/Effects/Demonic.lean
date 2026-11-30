@@ -58,12 +58,12 @@ open ITree.Exec
 instance demonicEH_adequate [BIFUpdate PROP] {α : Type _} :
     SEHandlerAdequate (demonicH (PROP := PROP) α) (demonicEH α) where
   inv _ := iprop% emp
-  adequate i s C Φ1 Φ2 Hhandle := by
+  adequate Φ1 Φ2 Hhandle := by
     simp only [demonicH, demonicEH] at Hhandle ⊢
     rcases Hhandle with ⟨a, s', HC⟩
     iintro HΦ1 Hinv !>
     iframe %HC Hinv
-    iexists s
+    iexists ()
     iapply HΦ1
 
 end exec

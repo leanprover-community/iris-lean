@@ -21,8 +21,6 @@ variable {PROP : Type _} [BI PROP] [BIFUpdate PROP]
 instance {E R} : COFE (ITree E R) := COFE.ofDiscrete _
 instance {E R} : OFE.Discrete (ITree E R) := ⟨fun h => h⟩
 
-local bi PROP
-
 section wp_itree_def
 
 variable {E} (H : IHandler PROP E)
@@ -98,10 +96,10 @@ meta def wpiMacro : Lean.Macro := fun stx => do
   match stx with
   | `(WPi $t:term @> $H:term; $Ms:term, $Me:term $postcond:wpPostcond) =>
     let (Φ, _) ← Iris.parseWpPostcond postcond
-    `(wpi (H := $H) $Ms $Me $t $Φ)
+    `(wpi (PROP := bi%) (H := $H) $Ms $Me $t $Φ)
   | `(WPi $t:term @> $H:term; $M:term $postcond:wpPostcond) =>
     let (Φ, _) ← Iris.parseWpPostcond postcond
-    `(wpi (H := $H) $M $M $t $Φ)
+    `(wpi (PROP := bi%) (H := $H) $M $M $t $Φ)
   | _ => Lean.Macro.throwUnsupported
 
 delab_rule wpi
@@ -138,6 +136,7 @@ theorem fupd_wpi_empty {R t} (Φ : R → PROP) :
 section instances
 
 open ProofMode
+local bi PROP
 
 instance elimModal_fupd_wpi p E1 E2 E3 (P : PROP) :
     ElimModal True p io false
@@ -157,7 +156,7 @@ instance elimModal_fupd_wpi p E1 E2 E3 (P : PROP) :
       iapply fupd_wpi_empty $$ Hwp
 
 instance elimModal_wpi_wpi p H1 H2 (t1 : ITree E1 R1) (t2 : ITree E2 R2) Ms Me1 Me2 Φ1 Φ2 :
-    ElimModal (PROP:=PROP) True p io false
+    ElimModal True p io false
       iprop(WPi t1 @> H1;Ms,Me1 {{Φ1}}) iprop(WPi t1 @> H1;∅,Me1 {{Φ1}})
       iprop(WPi t2 @> H2;Ms,Me2 {{Φ2}}) iprop(WPi t2 @> H2;∅,Me2 {{Φ2}}) where
   elim_modal _ := by
@@ -462,7 +461,8 @@ section wp_itree_invariant
 
 variable {E R} {Ms Me : CoPset} {H : IHandler PROP E}
 
-/-- Re-mask a `WPi`: change the start mask from `Ms` to `Ms'` up front, and the end mask from `Me'` back to `Me` in the postcondition. -/
+/-- Re-mask a `WPi`: change the start mask from `Ms` to `Ms'` up front,
+    and the end mask from `Me'` back to `Me` in the postcondition. -/
 theorem fupd_wpi_fupd Ms' Me' t (Φ : R → PROP) :
     (|={Ms, Ms'}=> WPi t @> H; Ms', Me' {{ v, |={Me', Me}=> Φ v}}) -∗
     WPi t @> H; Ms, Me {{ Φ }} := by
