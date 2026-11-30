@@ -17,7 +17,6 @@ namespace Iris
 @[rocq_alias natSI, rocq_alias nat_sidx_mixin]
 instance natSIdx : SIdx Nat where
   zero := 0
-  succ := Nat.succ
   lt_trans := Nat.lt_trans
   lt_wf := Nat.lt_wfRel.wf
   lt_trichotomyT n m :=
@@ -26,15 +25,18 @@ instance natSIdx : SIdx Nat where
     else .inr <| .inr (by omega)
   le_lteq {_ _} := Nat.le_iff_lt_or_eq
   not_lt_zero n := by simp
-  lt_succ_self := Nat.lt_succ_self
-  succ_le_of_lt := Nat.succ_le_of_lt
   weak_case
-    | 0 => .inr fun _ h => absurd h (by omega)
-    | m + 1 => .inl ⟨m, rfl⟩
+    | 0 => .inr fun _ _ h => absurd h (by omega)
+    | m + 1 => .inl ⟨m, by omega, fun ⟨_, _, _⟩ => by omega⟩
+
+@[rocq_alias nat_sidx_succ]
+instance natSIdxSucc : SIdxSucc Nat where
+  succ := Nat.succ
+  succ_isSucc _ := ⟨by omega, fun ⟨_, _, _⟩ => by omega⟩
 
 @[rocq_alias nat_sidx_finite]
 instance natSIdxFinite : SIdxFinite Nat where
-  finite_index | 0 => .inl rfl | n + 1 => .inr ⟨n, rfl⟩
+  finite_index | 0 => .inl rfl | n + 1 => .inr ⟨n, SIdxSucc.succ_isSucc n⟩
 
 def SIdx.Limit.elim {I : Type u} [SIdx I] [SIdxFinite I] {n : I} {C : Sort v}
     (h : SIdx.Limit n) : C := SIdx.limit_finite n h |>.elim

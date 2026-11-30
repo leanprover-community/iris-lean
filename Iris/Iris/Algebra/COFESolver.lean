@@ -72,7 +72,7 @@ namespace COFE
 
 section TowerLimit
 
-variable {P : Site} (T : Tower CofeObj.{v, w} P) (hT : T.Lawful)
+variable [SIdxSucc SI] {P : Site} (T : Tower CofeObj.{v, w} P) (hT : T.Lawful)
 
 @[ext, rocq_alias solver.tower]
 structure TowerLimit (hT : T.Lawful) where
@@ -172,7 +172,7 @@ def TowerLimit.lift {Y : CofeObj.{v, w}} (g : ∀ {β} (hβ : P.mem β), Y ⟶�
 
 end TowerLimit
 
-instance instHasTowerLimits : HasTowerLimits CofeObj.{v, w} where
+instance instHasTowerLimits [SIdxSucc SI] : HasTowerLimits CofeObj.{v, w} where
   lim hT := TowerLimit.cofeObj _ hT
   π hT _ hβ := TowerLimit.proj _ hT hβ
   proj_comp_π hT := fun h => OFE.Hom.ext (funext fun (x : TowerLimit _ hT) => x.proj_π h)
@@ -222,7 +222,7 @@ namespace Iris.COFE.OFunctor
 
 open OFE Iris.Enriched Iris.Enriched.COFE
 
-variable {SI : Type w} [SIdx SI]
+variable {SI : Type w} [SIdx SI] [SIdxSucc SI]
 local stepindex SI
 variable (F : ∀ (α β : Type (max v w)) [COFE α] [COFE β], Type (max v w)) [OFunctorContractive F]
   [∀ (α β : Type (max v w)) [COFE α] [COFE β], IsCOFE (F α β)]
