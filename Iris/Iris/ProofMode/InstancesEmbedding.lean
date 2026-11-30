@@ -71,8 +71,7 @@ instance intoEmbed_embed (P : PROP1) : IntoEmbed (PROP1 := PROP1) (PROP2 := PROP
   into_embed := .rfl
 
 @[rocq_alias into_embed_affinely]
-instance intoEmbed_affinely [BIUpdate PROP1] [BIUpdate PROP2]
-    [BiEmbedBUpd PROP1 PROP2] (P : PROP2) (Q : PROP1) [inst : IntoEmbed P Q] :
+instance intoEmbed_affinely (P : PROP2) (Q : PROP1) [inst : IntoEmbed P Q] :
     IntoEmbed iprop(<affine> P) iprop(<affine> Q) where
   into_embed := (affinely_mono inst.into_embed).trans <| embed_affinely_2 Q
 
