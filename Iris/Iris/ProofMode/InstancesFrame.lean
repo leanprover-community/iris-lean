@@ -88,6 +88,12 @@ instance frame_here_pure [BI PROP] {a : Bool} {φ : Prop} {Q : PROP}
         _ ⊢ <affine>?a ⌜φ⌝ := affinely_affinelyIf
         _ ⊢ Q              := h1.1
 
+/-- Split a pure conjunction in the goal, so that each conjunct can be framed separately. -/
+@[ipm_backtrack]
+instance (priority := low) frame_pure_and [BI PROP] p (R Q : PROP) {φ1 φ2 : Prop}
+    [h : Frame p R iprop(⌜φ1⌝ ∧ ⌜φ2⌝) Q] : Frame p R iprop(⌜φ1 ∧ φ2⌝) Q where
+  frame := h.frame.trans pure_and.1
+
 @[ipm_backtrack, rocq_alias frame_wand]
 instance frame_wand [BI PROP] p (R P1 P2 Q2 : PROP)
     [h : FrameInstantiateExistDisabled p R P2 Q2] :
