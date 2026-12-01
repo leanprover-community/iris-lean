@@ -457,7 +457,7 @@ theorem limitPreserving_plain {A} [COFE A] (Φ : A → PROP) [Φne : OFE.NonExpa
 section BigOp
 
 @[rocq_alias plainly_sep_weak_homomorphism]
-instance plainly_sep_weak_homomorphism [BIPositive PROP] [BIAffine PROP] :
+instance plainly_sep_weak_homomorphism [BIPositive PROP] :
     Algebra.WeakMonoidHomomorphism BIBase.sep BIBase.sep iprop(emp) iprop(emp) BiEntails
     (BIBase.plainly (PROP := PROP)) where
   rel_refl := .rfl
