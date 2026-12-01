@@ -134,8 +134,7 @@ theorem wp_bind (K : List ECtxItem) (e : Exp) (Φ : Val → IProp GF) :
   | nil =>
     simp only [ProgramLogic.EctxItemLanguage.fill_nil, wp_unfold, ← val_to_ofVal, Exp.denote.eq_1]
     wpi_apply wpi_fupd
-    wpi_apply wpi_wand $$ Hwp
-    iintro %v Hval
+    wpi_apply wpi_wand $$ Hwp with %v Hval
     wpi_apply wpi_pure_fupd Φ v $$ Hval
   | cons Ki K =>
     simp only [wp_unfold]
