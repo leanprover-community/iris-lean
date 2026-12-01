@@ -19,7 +19,7 @@ open Iris Iris.BI ITree ITree.Effects
 variable {PROP : Type _} [BI PROP]
 
 /-- A logical modality used to interpret operational `step` events. -/
-class StepMod (m : PROP → PROP) : Prop where
+class StepMod (m : PROP → PROP) where
   mono (P Q : PROP) : (P -∗ Q) -∗ m P -∗ m Q
 
 namespace StepMod
@@ -64,13 +64,11 @@ notation "step[" m "]" => StepMode.mk (PROP := bi%) m
 delab_rule StepMode.mk
   | `($_ $m) => `(step[$m])
 
-section handler
-
 /-- Interpret an operational step using the step modality `m`. -/
 def stepH (m : PROP → PROP) [StepMod m] : IHandler PROP stepE where
-  ihandle := fun _ Φ _ => m (Φ ⟨⟩)
-  ihandle_mono := by
-    iintro %_ %Φ %Φ' %_ %_ HΦwand _ HΦ
+  ihandle _ Φ _ := m (Φ ⟨⟩)
+  ihandle_mono _ Φ Φ' _ _ := by
+    iintro HΦwand _ HΦ
     ispecialize HΦwand $$ %⟨⟩
     iapply StepMod.map $$ HΦ HΦwand
 
@@ -86,11 +84,9 @@ instance stepH_ident_later :
   intro _ _ _
   exact entails_wand later_intro
 
-end handler
-
 section wpi_rules
 
-variable {PROP : Type _} [BI PROP] [BIFUpdate PROP]
+variable [BIFUpdate PROP]
   {E : Effect} {H : IHandler PROP E}
   {m : PROP → PROP} [StepMod m]
   [sub : stepE -< E] [Hin : InH (stepH m) H]
@@ -98,13 +94,18 @@ variable {PROP : Type _} [BI PROP] [BIFUpdate PROP]
 theorem wpi_step Ms Me (Φ : PUnit → PROP) :
     m iprop(|={Ms, Me}=> Φ ()) -∗
     WPi step @> H; Ms,Me {{ Φ }} := by
+  iintro HΦ
   unfold step
-  iintro HΦ; iapply wpi_trigger
+  iapply wpi_trigger
   iapply fupd_mask_intro (by simp)
-  iintro Hclose; simp only [stepH]
+  iintro Hclose
+  simp only [stepH]
   iapply StepMod.map $$ HΦ
-  iintro HΦ; imod Hclose; imod HΦ
-  imodintro; iframe
+  iintro HΦ
+  imod Hclose
+  imod HΦ
+  imodintro
+  iframe
 
 end wpi_rules
 
@@ -112,12 +113,12 @@ section exec
 
 open ITree.Exec
 
-variable {PROP : Type _} [BI PROP] [BIFUpdate PROP]
+variable [BIFUpdate PROP]
 
 /-- Executing an identity-interpreted step requires no later credits. -/
 instance stepEH_id_adequate :
     SEHandlerAdequate (stepH (PROP := PROP) id) (stepEH (fun _ => 0)) where
-  inv _ := iprop(emp)
+  inv _ := iprop% emp
   adequate := by
     intro i ⟨st, sl⟩ C Φ₁ Φ₂ Hhandle
     simp only [stepEH, Nat.zero_le, Nat.sub_zero, _root_.true_and] at Hhandle
@@ -141,7 +142,8 @@ instance stepEH_later_adequate :
     imod lc_fupd_elim_later $$ Hone HΦ with HΦ
     imodintro
     iexists ⟨⟩, (ULift.up (st.down + 1), ULift.up (sl.down - 1))
-    iframe; itrivial
+    iframe
+    itrivial
 
 end exec
 

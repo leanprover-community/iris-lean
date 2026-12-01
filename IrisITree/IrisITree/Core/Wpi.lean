@@ -671,4 +671,26 @@ theorem wpi_inH {R} (t : ITree E1 R) (Φ : R → PROP) :
 
 end wp_itree_inH
 
+/-- Strip pure returns and binds with a pure left-hand side from a `WPi` goal. -/
+macro "wpi_pures" : tactic =>
+  `(tactic| repeat (first | iapply wpi_pure | (iapply wpi_bind; iapply wpi_pure)))
+
+syntax "wpi_apply_raw " colGt pmTerm : tactic
+
+macro_rules
+  | `(tactic| wpi_apply_raw $rule) => `(tactic| first
+    | iapply $rule
+    | (first | iapply wpi_pure | iapply wpi_bind)
+      wpi_apply_raw $rule)
+
+/-- Apply a proof-mode rule through `WPi` binds and pure returns, then simplify pure goals.
+`$$` specializes the rule as in `iapply`, and `with` introduces patterns in the last Iris goal. -/
+syntax "wpi_apply " colGt pmTerm (" with" (colGt ppSpace introPat)+)? : tactic
+
+macro_rules
+  | `(tactic| wpi_apply $rule:pmTerm with $pats*) =>
+    `(tactic| focus ((wpi_apply_raw $rule <;> wpi_pures); focusLastIrisGoal (iintro $pats*)))
+  | `(tactic| wpi_apply $rule:pmTerm) =>
+    `(tactic| focus (wpi_apply_raw $rule <;> wpi_pures))
+
 end IrisITree

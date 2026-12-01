@@ -53,14 +53,6 @@ instance isoEHBind {E GE : Effect} {GR GR' : Type _} {σ₁ σ₂ : Type _} (iso
   bind_handle i s k₁ k₂ p h :=
     ib.bind_handle i (iso.invFun s) k₁ k₂ (fun t s' => p t (iso.toFun s')) h
 
-/-- Binding inside a HeapLang program: the heap, failure, demonic and step effects keep working
-in the bound computation, while concurrency (`fork`, `yield`) fails there (`failingEH`). -/
-instance heaplangEHBind {GE GR GR'} (nl : Nat → Nat) :
-    EHandlerBind (GR' := GR') (heaplangEH _ _ nl)
-      (isoEH (HeaplangStateIso (ITree GE GR))
-        (failingEH ⊕ₑₕ (heapEH Loc Val ⊕ₛₑₕ failEH ⊕ₛₑₕ demonicEH Loc ⊕ₛₑₕ stepEH nl).toEHandler)) :=
-  inferInstance
-
 abbrev heaplangM :=
   StateT (ConcState ((n : Nat) × ITreeN heaplangE Val n)) (StateT (heapE.T Loc Val) (ExceptT String IO))
 

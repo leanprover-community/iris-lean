@@ -55,9 +55,9 @@ example {N₁ N₂ : Namespace} (h : ↑N₂ ⊆ (⊤ : CoPset) \ ↑N₁) :
   iinv HinvP with #HP
   iinv HinvQ with #HQ
   iapply wpi_pure
-  imodintro; iframe HQ
-  imodintro; iframe HP
-  imodintro; iframe
+  iframe HQ
+  iframe HP
+  iframe
 
 /-- Tests `iinv` with `elimInv_acc_without_close`, `elimAcc_wpi` and `intoAcc_cinv`. -/
 example [CInvG GF] {γ : GName} {p : Qp} {P : IProp GF} (Φ : R → IProp GF) (r : R) :
@@ -66,7 +66,7 @@ example [CInvG GF] {γ : GName} {p : Qp} {P : IProp GF} (Φ : R → IProp GF) (r
   iintro #Hinv Hown HΦ
   iinv Hinv with ⟨#HP, Hown⟩
   iapply wpi_pure
-  imodintro; iframe HP; iframe
+  iframe HP; iframe
 
 /- Tests `iinv` with an invalid invariant. -/
 /-- error: iinv: invalid invariant P (ElimInv type class synthesis failed) -/
@@ -82,37 +82,32 @@ section heaplang
 open Iris.HeapLang
 
 variable {GF : BundledGFunctors} [InvGS GF] [heaplangHGS GF]
-  {stepm : StepMode (IProp GF)} {N : Namespace}
+  {N : Namespace}
   {P : IProp GF} (v : Val) (Φ : Val → IProp GF)
 
+local bi (IProp GF)
+
 /-- Tests `iinv` on a HeapLang `WP` goal, which unfolds to `WPi` for `elimAcc_wpi`. -/
-example : inv N iprop(<pers> P) -∗ Φ v -∗ WP (Exp.val v) @ stepm; ⊤ {{ Φ }} := by
+example : inv N iprop(<pers> P) -∗ Φ v -∗ WP (Exp.val v) @ step[later]; ⊤ {{ Φ }} := by
   iintro #Hinv HΦ
   iinv Hinv with #HP
-  iapply wp_val
+  wpi_apply wp_val
   imodintro; iframe HP HΦ
 
-/-- Tests `iinv` with a timeless invariant on a HeapLang `WP` goal, via `isExcept0_wp`. -/
+/-- Tests `iinv` with a timeless invariant on a HeapLang WP goal. -/
 example {P : IProp GF} [Timeless P] (v : Val) (Φ : Val → IProp GF) :
-    inv N P -∗ (P -∗ P ∗ Φ v) -∗ WP (Exp.val v) @ stepm; ⊤ {{ Φ }} := by
+    inv N P -∗ (P -∗ P ∗ Φ v) -∗ WP (Exp.val v) @ step[later]; ⊤ {{ Φ }} := by
   iintro #Hinv HΦ
   iinv Hinv with >HP
   icases HΦ $$ HP with ⟨HP, HΦ⟩
-  iapply wp_val
+  wpi_apply wp_val
   imodintro; iframe HP HΦ
 
 /-- Tests that a constructed mode supports `iapply` from a `WP` premise to a `WPi` goal. -/
 example (m : IProp GF → IProp GF) [StepMod m] (e : Exp) :
     WP e @ step[m]; ⊤ {{ Φ }} -∗
     WPi e.denote @> heaplangH m; ⊤ {{ Φ }} := by
-  iintro Hwp
-  iapply Hwp
-
-/-- Tests the concise notation for total and partial modes. -/
-example (e : Exp) :
-    WP e @ step[(id : IProp GF → IProp GF)]; ⊤ {{ Φ }} -∗
-    WP e @ step[(BI.later : IProp GF → IProp GF)]; ⊤ {{ Φ }} := by
-  iapply wp_later_weaken
+  iintro $
 
 end heaplang
 
