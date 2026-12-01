@@ -38,20 +38,25 @@ variable {E : Effect} {H : IHandler PROP E}
   [stateE S -< E] [Hin : InH (stateH stateInterp) H]
   (Ms Me : CoPset)
 
-theorem wpi_stateE_get (Φ : S → PROP) :
-    (∀ s, stateInterp s ={Ms, Me}=∗ stateInterp s ∗ Φ s) -∗
-    WPi StateE.get @> H; Ms, Me {{Φ}} := by
+theorem wpi_modify (f : S → S) (Φ : S → PROP) :
+    (∀ s, stateInterp s ={Ms, Me}=∗ stateInterp (f s) ∗ Φ s) -∗
+    WPi StateE.modify f @> H; Ms, Me {{ Φ }} := by
   iintro Hw
-  unfold StateE.get StateE.modify
+  unfold StateE.modify
   iapply wpi_trigger
   iapply fupd_mask_intro (by simp)
   iintro Hm
-  simp only [stateH, id_eq]
+  unfold stateH
   iintro %s Hs
   imod Hm
-  imod Hw $$ [$] with ⟨$, $⟩
+  imod Hw $$ Hs with ⟨$, $⟩
   iapply fupd_mask_intro (by simp)
   iintro $
+
+theorem wpi_stateE_get (Φ : S → PROP) :
+    (∀ s, stateInterp s ={Ms, Me}=∗ stateInterp s ∗ Φ s) -∗
+    WPi StateE.get @> H; Ms, Me {{Φ}} :=
+  wpi_modify stateInterp Ms Me id Φ
 
 theorem wpi_get (Φ : S → PROP) :
     (∀ s, stateInterp s ={Ms, Me}=∗ stateInterp s ∗ Φ s) -∗
@@ -61,17 +66,13 @@ theorem wpi_stateE_set s' (Φ : PUnit → PROP) :
     (∀ s, stateInterp s ={Ms, Me}=∗ stateInterp s' ∗ Φ ⟨⟩) -∗
     WPi StateE.set s' @> H; Ms, Me {{Φ}} := by
   iintro Hw
-  unfold StateE.set StateE.modify
-  iapply wpi_trigger_bind
-  iapply fupd_mask_intro (by simp)
-  iintro Hm
-  simp only [stateH]
-  iintro %s Hs; imod Hm
-  imod Hw $$ [$] with ⟨$, HΦ⟩
-  iapply fupd_mask_intro (by simp)
-  iintro >_
-  iapply wpi_pure
-  itrivial
+  unfold StateE.set
+  iapply wpi_bind_strong Me
+  iapply wpi_modify
+  iintro %s Hs
+  imod Hw $$ Hs with ⟨$, HΦ⟩
+  imodintro
+  iapply wpi_pure $$ HΦ
 
 theorem wpi_set s' (Φ : PUnit → PROP) :
     (∀ s, stateInterp s ={Ms, Me}=∗ stateInterp s' ∗ Φ ⟨⟩) -∗

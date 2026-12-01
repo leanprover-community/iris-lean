@@ -394,7 +394,7 @@ theorem wp_load (l : Loc) (v : Val) (dq : DFrac) (Φ : Val → IProp GF) :
   iapply wpi_bind; iapply wp_val
   iapply wpi_bind; simp only [Val.loc!]
   iapply wpi_pure; iapply wpi_bind
-  iapply wpi_load! _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_load! _ _ Hmask $$ Hpt
   iintro Hpt; iapply wpi_step_pure
   iapply StepMod.wand $$ HΦ Hpt
 
@@ -409,7 +409,7 @@ theorem wp_store (l : Loc) (v v' : Val) (Φ : Val → IProp GF) :
   iapply wpi_bind; iapply wp_val
   iapply wpi_bind; simp only [Val.loc!]
   iapply wpi_pure; iapply wpi_bind
-  iapply wpi_store! _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_store! _ _ _ Hmask $$ Hpt
   iintro Hpt; iapply wpi_step_pure
   iapply StepMod.wand $$ HΦ Hpt
 
@@ -423,7 +423,7 @@ theorem wp_free (l : Loc) (v : Val) (Φ : Val → IProp GF) :
   iapply wpi_bind; iapply wp_val
   iapply wpi_bind; simp only [Val.loc!]
   iapply wpi_pure; iapply wpi_bind
-  iapply wpi_storeOpt _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_storeOpt _ _ _ Hmask $$ Hpt
   iintro Hpt; iapply wpi_step_pure
   iapply StepMod.wand $$ HΦ Hpt
 
@@ -438,7 +438,7 @@ theorem wp_xchg (l : Loc) (v v' : Val) (Φ : Val → IProp GF) :
   iapply wpi_bind; iapply wp_val
   iapply wpi_bind; simp only [Val.loc!]
   iapply wpi_pure; iapply wpi_bind
-  iapply wpi_store! _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_store! _ _ _ Hmask $$ Hpt
   iintro Hpt; iapply wpi_step_pure
   iapply StepMod.wand $$ HΦ Hpt
 
@@ -457,7 +457,7 @@ theorem wp_cmpXchg_fail (l : Loc) (dq : DFrac) (v' v₁ v₂ : Val) (Φ : Val �
   iapply wpi_bind; simp only [Val.loc!]; iapply wp_val
   iapply wpi_bind; simp only
   iapply wpi_pure; iapply wpi_bind
-  iapply wpi_load! _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_load! _ _ Hmask $$ Hpt
   simp only [Hcmp, Hneq, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   iintro Hpt; iapply wpi_step_pure
   iapply StepMod.wand $$ HΦ Hpt
@@ -477,10 +477,10 @@ theorem wp_cmpXchg_suc (l : Loc) (v' v₁ v₂ : Val) (Φ : Val → IProp GF) :
   iapply wpi_bind; iapply wp_val
   iapply wpi_bind; simp only [Val.loc!]
   iapply wpi_pure; iapply wpi_bind
-  iapply wpi_load! _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_load! _ _ Hmask $$ Hpt
   simp only [Hcmp, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   iintro Hpt; iapply wpi_bind
-  iapply wpi_store! _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_store! _ _ _ Hmask $$ Hpt
   iintro Hpt; iapply wpi_step_pure
   iapply StepMod.wand $$ HΦ Hpt
 
@@ -496,9 +496,9 @@ theorem wp_faa (l : Loc) (i₁ i₂ : Int) (Φ : Val → IProp GF) :
   iapply wpi_bind; simp only [Val.loc!]
   iapply wpi_pure; iapply wpi_bind; simp only [Val.int!]
   iapply wpi_pure; iapply wpi_bind
-  iapply wpi_load! _ _ _ _ _ Hmask $$ Hpt; simp only
+  iapply wpi_load! _ _ Hmask $$ Hpt; simp only
   iintro Hpt; iapply wpi_bind; iapply wpi_pure; iapply wpi_bind
-  iapply wpi_store! _ _ _ _ _ Hmask $$ Hpt
+  iapply wpi_store! _ _ _ Hmask $$ Hpt
   iintro Hpt; iapply wpi_step_pure
   iapply StepMod.wand $$ HΦ Hpt
 

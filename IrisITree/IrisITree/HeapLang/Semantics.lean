@@ -36,14 +36,16 @@ structure HeaplangState (T : Type) : Type where
   steps_left : Nat
 
 @[simp]
-def HeaplangStateIso T : Iso (ConcState T × heapE.T Loc Val × PUnit × PUnit × (ULift Nat × ULift Nat)) (HeaplangState T) where
+def HeaplangStateIso T : Iso (ConcState T × heapE.T Loc Val × PUnit × PUnit × (ULift Nat × ULift Nat))
+  (HeaplangState T) where
   toFun x := ⟨x.1, x.2.fst, ULift.down x.2.2.2.2.1, ULift.down x.2.2.2.2.2⟩
   invFun x := ⟨x.tp, x.heap, ⟨⟩, ⟨⟩, ⟨ULift.up x.steps, ULift.up x.steps_left⟩⟩
   left_inv := by simp [Function.LeftInverse]
   right_inv := by simp [Function.RightInverse, Function.LeftInverse]
 
-abbrev heaplangEH {GE GR} (nl : Nat → Nat) : EHandler heaplangE GE GR (HeaplangState (ITree GE GR)) :=
-  isoEH (HeaplangStateIso (ITree GE GR)) (concEH ⊕ₑₕ (heapEH Loc Val ⊕ₛₑₕ failEH ⊕ₛₑₕ demonicEH Loc ⊕ₛₑₕ stepEH nl).toEHandler)
+abbrev heaplangEH (GE GR) (nl : Nat → Nat) : EHandler heaplangE GE GR (HeaplangState (ITree GE GR)) :=
+  isoEH (HeaplangStateIso (ITree GE GR))
+    (concEH ⊕ₑₕ (heapEH Loc Val ⊕ₛₑₕ failEH ⊕ₛₑₕ demonicEH Loc ⊕ₛₑₕ stepEH nl).toEHandler)
 
 instance isoEHBind {E GE : Effect} {GR GR' : Type _} {σ₁ σ₂ : Type _} (iso : Iso σ₁ σ₂)
     (eh : EHandler E GE GR σ₁) (ehb : EHandler E GE GR' σ₁) [ib : EHandlerBind eh ehb] :
@@ -54,12 +56,13 @@ instance isoEHBind {E GE : Effect} {GR GR' : Type _} {σ₁ σ₂ : Type _} (iso
 /-- Binding inside a HeapLang program: the heap, failure, demonic and step effects keep working
 in the bound computation, while concurrency (`fork`, `yield`) fails there (`failingEH`). -/
 instance heaplangEHBind {GE GR GR'} (nl : Nat → Nat) :
-    EHandlerBind (GR' := GR') (heaplangEH nl)
+    EHandlerBind (GR' := GR') (heaplangEH _ _ nl)
       (isoEH (HeaplangStateIso (ITree GE GR))
         (failingEH ⊕ₑₕ (heapEH Loc Val ⊕ₛₑₕ failEH ⊕ₛₑₕ demonicEH Loc ⊕ₛₑₕ stepEH nl).toEHandler)) :=
   inferInstance
 
-abbrev heaplangM := StateT (ConcState ((n : Nat) × ITreeN heaplangE Val n)) (StateT (heapE.T Loc Val) (ExceptT String IO))
+abbrev heaplangM :=
+  StateT (ConcState ((n : Nat) × ITreeN heaplangE Val n)) (StateT (heapE.T Loc Val) (ExceptT String IO))
 
 instance : MonadEval heaplangM IO where
   monadEval x := do
@@ -268,7 +271,8 @@ private theorem denoteYield_fill_item (Ki : ECtxItem) (e : Exp) :
 
 /-- Evaluate the expression in the hole before evaluation of a context item. -/
 theorem denote_bind_item (Ki : ECtxItem) (e : Exp) :
-    (Ki.fill e).denote = e.denoteYield >>= fun v => (Ki.fill (.val v)).denote := by
+    (Ki.fill e).denote =
+      e.denoteYield >>= fun v => (Ki.fill (.val v)).denote := by
   have denoteVal : ∀ v : Val, (Exp.val v).denoteYield = pure v := by
     intro v; simp only [Exp.denoteYield, Exp.isVal, ↓reduceIte, Exp.denote]
   revert e; induction Ki <;>
@@ -287,12 +291,11 @@ theorem denoteYield_bind_item (Ki : ECtxItem) (e : Exp) :
 
 /-- The yielding denotation composes with arbitrary evaluation contexts. -/
 theorem denoteYield_bind (K : List ECtxItem) (e : Exp) :
-    (ProgramLogic.fill K e).denoteYield =
-      e.denoteYield >>= fun v => (ProgramLogic.fill K (Exp.val v)).denoteYield := by
+    (fill K e).denoteYield =
+      e.denoteYield >>= fun v => (fill K (Exp.val v)).denoteYield := by
   induction K generalizing e with
   | nil =>
-    simp only [fill_nil, Exp.denoteYield,
-      Exp.isVal, ↓reduceIte, Exp.denote.eq_1, bind_pure]
+    simp only [fill_nil, Exp.denoteYield, Exp.isVal, ↓reduceIte, Exp.denote.eq_1, bind_pure]
   | cons Ki K IH =>
     simp only [fill_cons, fillItem]
     rw [IH, denoteYield_bind_item, bind_assoc]
@@ -300,14 +303,13 @@ theorem denoteYield_bind (K : List ECtxItem) (e : Exp) :
 
 /-- A nonempty context evaluates its hole before continuing with the resulting value. -/
 theorem denote_bind (K : List ECtxItem) (e : Exp) (hK : K ≠ []) :
-    (ProgramLogic.fill K e).denote =
-      e.denoteYield >>= fun v => (ProgramLogic.fill K (Exp.val v)).denote := by
+    (fill K e).denote =
+      e.denoteYield >>= fun v => (fill K (Exp.val v)).denote := by
   cases K using FromMathlib.List.reverseCases with
   | nil => contradiction
   | append_singleton Ks Ki =>
     simp only [fill_append, fill_cons, fill_nil, fillItem]
     rw [denote_bind_item, denoteYield_bind, LawfulMonad.bind_assoc]
-    exact congrArg _ (funext fun v =>
-      (denote_bind_item Ki (ProgramLogic.fill Ks (Exp.val v))).symm)
+    exact congrArg _ (funext fun v => (denote_bind_item Ki (fill Ks (Exp.val v))).symm)
 
 end Iris.HeapLang
