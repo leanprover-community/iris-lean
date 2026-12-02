@@ -857,10 +857,14 @@ theorem zipWith_delete {f : V → V' → V''} {m₁ : M V} {m₂ : M V'} {k : K}
     simp [get?_zipWith, get?_delete_eq rfl]
   · simp [get?_zipWith, get?_delete_ne h]
 
-theorem zipWith_comm {f : V → V' → V''} {m₁ : M V} {m₂ : M V'} :
-    (∀ v v', f v v' = f v v') →
-    zipWith f m₁ m₂ = zipWith f m₁ m₂ :=
-  fun _ => rfl
+theorem zipWith_comm {f : V → V → V'} {m₁ m₂ : M V} :
+    (∀ v₁ v₂, f v₁ v₂ = f v₂ v₁) →
+    zipWith f m₁ m₂ = zipWith f m₂ m₁ := by
+  intro hcomm
+  apply equiv_iff_eq.mp
+  intro k
+  simp only [get?_zipWith]
+  cases get? m₁ k <;> cases get? m₂ k <;> simp [hcomm]
 
 -- -- FIXME: universe issue
 -- theorem zip_comm {m₁ : M V} {m₂ : M V'} :
