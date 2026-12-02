@@ -9,9 +9,6 @@ module
 public import IrisITree.Core.Wpi
 public import IrisITree.Effects
 public import IrisITree.HeapLang.Semantics
-public import Iris.BI.WeakestPre
-public import Iris.Instances.IProp
-public import Iris.Instances.Lib.FUpd
 
 @[expose] public section
 namespace IrisITree

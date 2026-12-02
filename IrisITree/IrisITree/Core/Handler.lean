@@ -268,7 +268,6 @@ instance isoEH_adequate {E GE : Effect} {R S₁ S₂ : Type _}
     simp only [invFun_toFun]
     iframe HC Hperm HMsn Hinv' Hpre
 
-
 end adequate
 
 end IrisITree

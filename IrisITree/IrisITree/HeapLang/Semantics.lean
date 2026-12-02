@@ -7,10 +7,7 @@ Authors: Yunsong Yang, Michael Sammler
 module
 
 public import ITree
-public import IrisITree.Effects.Heap
-public import Iris.HeapLang.Semantics
 public import Iris.HeapLang.Instances
-public import Iris.Std.BitOp
 import Iris.Std.FromMathlib
 
 @[expose] public section
