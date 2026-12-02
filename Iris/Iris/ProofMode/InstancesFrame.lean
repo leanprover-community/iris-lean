@@ -26,6 +26,8 @@ end
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris.ProofMode
 open Qq Iris.BI Iris.Std
 
@@ -85,6 +87,12 @@ instance frame_here_pure [BI PROP] {a : Bool} {φ : Prop} {Q : PROP}
         _ ⊢ <affine> ⌜φ⌝   := affinely_intro .rfl
         _ ⊢ <affine>?a ⌜φ⌝ := affinely_affinelyIf
         _ ⊢ Q              := h1.1
+
+/-- Split a pure conjunction in the goal, so that each conjunct can be framed separately. -/
+@[ipm_backtrack]
+instance (priority := low) frame_pure_and [BI PROP] p (R Q : PROP) {φ1 φ2 : Prop}
+    [h : Frame p R iprop(⌜φ1⌝ ∧ ⌜φ2⌝) Q] : Frame p R iprop(⌜φ1 ∧ φ2⌝) Q where
+  frame := h.frame.trans pure_and.1
 
 @[ipm_backtrack, rocq_alias frame_wand]
 instance frame_wand [BI PROP] p (R P1 P2 Q2 : PROP)
@@ -290,6 +298,12 @@ instance frame_tforall {TT : Tele} [BI PROP] p (R : PROP) (Φ Ψ : TT.Arg → PR
     refine forall_intro fun x => ?_
     exact (sep_mono_right <| (tforall_forall Ψ).mp.trans <| forall_elim x).trans
       (h x).frame_instantiatiate_exist_disabled.frame
+
+/-- Framing the element of a singleton list leaves no `[∗list] _ ∈ []` behind. -/
+instance (priority := high) frame_bigSepL_singleton [BI PROP] {A} p (Φ : Nat → A → PROP)
+    (R Q : PROP) (x : A) [h : Frame p R (Φ 0 x) Q] :
+    Frame p R ([∗list] k ↦ y ∈ [x], Φ k y) Q where
+  frame := h.frame.trans BigSepL.bigSepL_singleton.mpr
 
 @[ipm_backtrack, rocq_alias frame_big_sepL_cons]
 instance frame_bigSepL_cons [BI PROP] {A} p (Φ : Nat → A → PROP)

@@ -22,6 +22,8 @@ public import Iris.ProgramLogic.WeakestPre
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace IrisTest
 open Iris BI ORA DFrac CancelableInvariant NonAtomicInvariant ProgramLogic
 
@@ -3188,6 +3190,22 @@ example [BI PROP] (Q : PROP) :
   Q ⊢ ⌜1 = 1⌝ := by
   iintro %heq HQ
   iframe %heq
+
+/- Tests `iframe %` with a pure conjunction in the goal. -/
+example [BI PROP] [BIAffine PROP] (P Q : Prop) (h1 : P) (h2 : Q) : ⊢@{PROP} ⌜P ∧ Q⌝ := by
+  iframe %
+
+/- Tests `iframe` with a nested pure conjunction under a separating conjunction. -/
+example [BI PROP] (P Q R : Prop) (h1 : P) (h2 : Q) (h3 : R) (A : PROP) :
+    A ⊢ A ∗ ⌜P ∧ (Q ∧ R)⌝ := by
+  iintro HA
+  iframe % HA
+
+/- Tests `iframe` with a pure conjunction that is only partially framed. -/
+example [BI PROP] (P Q : Prop) (h1 : P) (h2 : Q) : ⊢@{PROP} ⌜P ∧ Q⌝ := by
+  iframe %h1
+  ipureintro
+  exact h2
 
 /- Tests `iframe` error with pure hyp mismatch. -/
 /-- error: iframe: cannot frame ⌜1 = 2⌝ -/
