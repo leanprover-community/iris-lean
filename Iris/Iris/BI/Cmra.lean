@@ -257,8 +257,8 @@ instance _root_.SiProp.cmraOrder_timeless [ORA.Discrete A] {a b : A} :
     Timeless (SiProp.cmraOrder a b) where
   timeless := fun n h => by
     cases n with
-    | zero => left; trivial
-    | succ n => right; exact ordN_of_ord _ (discrete_ord (ord0_of_ordN h))
+    | zero => exact .inl fun m hm => absurd hm (SIdx.not_lt_zero m)
+    | succ n => right; exact ordN_of_ord _ (discrete_ord (ord0_of_ordN (h n (SIdx.lt_succ_self n))))
 
 /-- The internal order `a ≼ₒ b`, holding at step index `n` when `a ≼ₒ{n} b`; ownership is
 monotone along it (`ownM_mono`). -/
