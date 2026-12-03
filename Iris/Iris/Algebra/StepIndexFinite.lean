@@ -29,7 +29,7 @@ instance natSIdx : SIdx Nat where
     | 0 => .inr fun _ _ h => absurd h (by omega)
     | m + 1 => .inl ⟨m, by omega, fun ⟨_, _, _⟩ => by omega⟩
 
-@[rocq_alias nat_sidx_succ]
+-- @[rocq_alias nat_sidx_succ]
 instance natSIdxSucc : SIdxSucc Nat where
   succ := Nat.succ
   succ_isSucc _ := ⟨by omega, fun ⟨_, _, _⟩ => by omega⟩

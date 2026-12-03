@@ -11,7 +11,7 @@ public import Iris.Std.Classes
 
 namespace Iris
 
-@[rocq_alias is_succ]
+-- @[rocq_alias is_succ]
 def IsSucc {I : Type u} [LT I] (n sn : I) : Prop := n < sn ∧ ¬∃ k, n < k ∧ k < sn
 
 @[rocq_alias sidx, rocq_alias SIdxMixin]
@@ -24,7 +24,7 @@ class SIdx (I : Type u) extends LT I, LE I, Zero I where
   weak_case : ∀ n : I, (Σ' m : I, IsSucc m n) ⊕' ∀ m sm : I, m < n → IsSucc m sm → sm < n
 
 /-- No step-indexing: `0` is the only index. -/
-@[rocq_alias SIdx.SIdxZero]
+-- @[rocq_alias SIdx.SIdxZero]
 class SIdxZero (I : Type u) [SIdx I] where
   all_0 : ∀ n : I, n = 0
 
@@ -33,7 +33,7 @@ class SIdxFinite (I : Type u) [SIdx I] where
   finite_index : ∀ n : I, n = 0 ∨ ∃ m, IsSucc m n
 
 /-- Non-trivial step-indexing: every index has a successor. -/
-@[rocq_alias SIdx.SIdxSucc]
+-- @[rocq_alias SIdx.SIdxSucc]
 class SIdxSucc (I : Type u) [SIdx I] where
   succ : I → I
   succ_isSucc : ∀ n : I, IsSucc n (succ n)
@@ -41,7 +41,7 @@ class SIdxSucc (I : Type u) [SIdx I] where
 /-- The step-indexing successor operator. -/
 scoped prefix:max "succᵢ" => SIdxSucc.succ
 
-@[rocq_alias SIdx.zero_finite]
+-- @[rocq_alias SIdx.zero_finite]
 instance {I : Type u} [SIdx I] [SIdxZero I] : SIdxFinite I := ⟨fun n => .inl (SIdxZero.all_0 n)⟩
 
 #rocq_ignore SIdx.lt_trans "Lifting of mixin properties not required as they are part of the type class SIdx"
@@ -242,13 +242,13 @@ instance (priority := low) (n m : I) : Decidable (n ≤ m) :=
     intro h'
     exact lt_irrefl m <| lt_le_trans h h'
 
-@[rocq_alias SIdx.is_succ_lt]
+-- @[rocq_alias SIdx.is_succ_lt]
 theorem isSucc_lt (h : IsSucc n m) : n < m := h.1
 
-@[rocq_alias SIdx.is_succ_gt_l]
+-- @[rocq_alias SIdx.is_succ_gt_l]
 theorem isSucc_gt_l (h : IsSucc n m) (hp : n < p) : m ≤ p := le_ngt.mpr fun h' => h.2 ⟨p, hp, h'⟩
 
-@[rocq_alias SIdx.is_succ_lt_r]
+-- @[rocq_alias SIdx.is_succ_lt_r]
 theorem isSucc_lt_r (h : IsSucc n m) (hp : p < m) : p ≤ n := le_ngt.mpr fun h' => h.2 ⟨p, h', hp⟩
 
 @[rocq_alias SIdx.limit]
@@ -264,7 +264,7 @@ theorem limit_0 : ¬Limit (0 : I) := by
 @[rocq_alias SIdx.limit_lt_0]
 theorem Limit.limit_lt_0 (h : Limit n) : 0 < n := neq_0_lt_0.mp h.ne_zero
 
-@[rocq_alias SIdx.limit_is_succ]
+-- @[rocq_alias SIdx.limit_is_succ]
 theorem limit_isSucc (h : IsSucc m n) : ¬Limit n :=
   fun hl => lt_irrefl n (hl.gt_succ m n (isSucc_lt h) h)
 
@@ -292,7 +292,7 @@ theorem lt_succ_self (n : I) : n < succᵢ n := (SIdxSucc.succ_isSucc n).1
 @[rocq_alias SIdx.le_succ_l_2]
 theorem succ_le_of_lt (h : n < m) : succᵢ n ≤ m := isSucc_gt_l (SIdxSucc.succ_isSucc n) h
 
-@[rocq_alias SIdx.is_succ_S]
+-- @[rocq_alias SIdx.is_succ_S]
 theorem isSucc_S : IsSucc n m ↔ m = succᵢ n :=
   ⟨fun h => le_antisymm (isSucc_gt_l h (lt_succ_self n)) (succ_le_of_lt (isSucc_lt h)),
    fun h => h ▸ SIdxSucc.succ_isSucc n⟩
@@ -351,7 +351,7 @@ theorem Limit.succ_lt (h : Limit n) (m : I) (hm : m < n) : succᵢ m < n :=
 @[simp, rocq_alias SIdx.limit_S]
 theorem limit_S (n : I) : ¬Limit (succᵢ n) := limit_isSucc (SIdxSucc.succ_isSucc n)
 
-@[rocq_alias SIdx.case_succ]
+-- @[rocq_alias SIdx.case_succ]
 def caseSucc (n : I) : (n = 0) ⊕' (Σ' m, n = succᵢ m) ⊕' Limit n :=
   match case n with
   | .inl h => .inl h

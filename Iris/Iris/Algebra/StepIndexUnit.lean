@@ -12,7 +12,7 @@ public import Iris.Algebra.StepIndex
 namespace Iris
 
 /-- No step-indexing: `()` is the only index. -/
-@[rocq_alias unitSI, rocq_alias unit_sidx_mixin]
+-- @[rocq_alias unitSI, rocq_alias unit_sidx_mixin]
 instance unitSIdx : SIdx Unit where
   lt _ _ := False
   le _ _ := True
@@ -24,7 +24,7 @@ instance unitSIdx : SIdx Unit where
   not_lt_zero _ h := h
   weak_case _ := .inr fun _ _ h => h.elim
 
-@[rocq_alias unit_sidx_zero]
+-- @[rocq_alias unit_sidx_zero]
 instance unitSIdxZero : SIdxZero Unit := ⟨fun _ => rfl⟩
 
 end Iris
