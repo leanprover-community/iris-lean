@@ -271,8 +271,8 @@ instance instORA_GenMap : ORA (GenMap β) where
     obtain rfl := Option.some.inj e
     exact increasing_of_car β (inferInstance : Increasing (core x.car))
   increasing_closed h h' := increasing_of_car β (increasing_closed (increasing_car β h) h')
-  ordN_extend {n x y} v h :=
-    let ⟨z, hz, ez⟩ := ordN_extend v h
+  ordN_extend {n sn x y} hs v h :=
+    let ⟨z, hz, ez⟩ := ordN_extend hs v h
     let ⟨N, hN⟩ := x.bound
     ⟨⟨z, N, fun k hk => dist_none.mp (hN k hk ▸ ez k)⟩, hz, ez⟩
 

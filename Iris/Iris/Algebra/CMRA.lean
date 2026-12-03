@@ -104,7 +104,7 @@ export HasValid (Valid)
 @[inherit_doc] prefix:50 "✓ " => Valid.Valid
 @[inherit_doc] notation:50 "✓{" n "} " x:51 => Valid.ValidN n x
 
-theorem validN_succ [OFE α] [Iris.Valid α] {n} {x : α} : ✓{succᵢ n} x → ✓{n} x :=
+theorem validN_succ [SIdxSucc SI] [OFE α] [Iris.Valid α] {n} {x : α} : ✓{succᵢ n} x → ✓{n} x :=
   (validN_lt · (SIdx.lt_succ_self n))
 
 end Valid
@@ -138,7 +138,7 @@ export HasOrder (Order)
 
 variable [OFE α] [Ordered α]
 
-theorem ordN_succ {n} {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y :=
+theorem ordN_succ [SIdxSucc SI] {n} {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y :=
   (ordN_lt · (SIdx.lt_succ_self n))
 
 /-- The reflexive closure of the step-indexed order. -/
@@ -160,7 +160,7 @@ theorem OrderNR.ne {n} {x x' y y' : α} (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ 
   | .inl e => .inl (ex.symm.trans (e.trans ey))
   | .inr h => .inr (ordN_ne ex ey h)
 
-theorem OrderNR.succ {n} {x y : α} : x ≼ₒ*{succᵢ n} y → x ≼ₒ*{n} y
+theorem OrderNR.succ [SIdxSucc SI] {n} {x y : α} : x ≼ₒ*{succᵢ n} y → x ≼ₒ*{n} y
   | .inl e => .inl (e.le SIdx.le_succ_diag_r)
   | .inr h => .inr (ordN_succ h)
 
@@ -374,7 +374,7 @@ theorem incN_of_incN_le {n n'} {x y : α} (l1 : n' ≤ n) : x ≼{n} y → x ≼
 theorem inc0_of_incN {n} {x y : α} : x ≼{n} y → x ≼{0} y := incN_of_incN_le (SIdx.le_0_l)
 
 @[rocq_alias cmra.cmra_includedN_S]
-theorem incN_of_incN_succ {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y :=
+theorem incN_of_incN_succ [SIdxSucc SI] {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y :=
   incN_of_incN_le SIdx.le_succ_diag_r
 
 @[rocq_alias cmra_includedN_l]
@@ -487,7 +487,7 @@ class ORA (α : Type _) extends OFE α, Op α, PCore α, Valid α, Ordered α wh
   pcore_order_op {x cx : α} : pcore x = some cx → ∀ y, ∃ cxy, pcore (x • y) = some cxy ∧ cx ≼ₒ cxy
   pcore_increasing {x cx : α} : pcore x = some cx → Increasing cx
   increasing_closed {n} {x y : α} : Increasing x → x ≼ₒ*{n} y → Increasing y
-  ordN_extend {n} {x y : α} : ✓{n} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{succᵢ n} y ∧ z ≡{n}≡ x
+  ordN_extend {n sn} {x y : α} : IsSucc n sn → ✓{n} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{sn} y ∧ z ≡{n}≡ x
 
 variable (SI) in
 abbrev ORAᵢ (α : Type _) := ORA α
@@ -813,8 +813,8 @@ theorem not_valid_of_exclN_inc {n} {x : α} [Exclusive x] {y} : x ≼{n} y → �
 theorem not_valid_of_excl_inc {x : α} [Exclusive x] {y} : x ≼ y → ¬✓ y
   | ⟨_, hz⟩, v => Exclusive.exclusive0_l _ <| hz ▸ v.validN
 
-theorem incN_extend {n} {x y : α} (v : ✓{n} y) :
-    x ≼{n} y → ∃ z, z ≼{succᵢ n} y ∧ z ≡{n}≡ x
+theorem incN_extend {n m} {x y : α} (v : ✓{n} y) :
+    x ≼{n} y → ∃ z, z ≼{m} y ∧ z ≡{n}≡ x
   | ⟨_, hw⟩ =>
     let ⟨z₁, z₂, hy, hz₁, _⟩ := extend v hw
     ⟨z₁, ⟨z₂, hy.dist⟩, hz₁⟩
@@ -912,8 +912,8 @@ variable [OFE α] [CMRAData α]
 theorem validN_of_incN {n} {x y : α} : x ≼{n} y → ✓{n} y → ✓{n} x
   | ⟨_, hz⟩, v => validN_op_left (validN_ne hz v)
 
-theorem incN_extend {n} {x y : α} (v : ✓{n} y) :
-    x ≼{n} y → ∃ z, z ≼{succᵢ n} y ∧ z ≡{n}≡ x
+theorem incN_extend {n m} {x y : α} (v : ✓{n} y) :
+    x ≼{n} y → ∃ z, z ≼{m} y ∧ z ≡{n}≡ x
   | ⟨_, hw⟩ =>
     let ⟨z₁, z₂, hy, hz₁, _⟩ := extend v hw
     ⟨z₁, ⟨z₂, hy.dist⟩, hz₁⟩
@@ -985,7 +985,7 @@ instance instOrderRefl [IsTotal α] : OrderRefl α where
     ⟨cx • cy, hcy, inc_op_left cx cy⟩
   pcore_increasing _ := increasing _
   increasing_closed _ _ := increasing _
-  ordN_extend := incN_extend
+  ordN_extend _ := incN_extend
 
 theorem isInc : @IsInc _ _ α _ _ (toORA (α := α)).toOrdered :=
   { inc_ord := id, ord_inc := id, ordN_incN := id }
@@ -1022,7 +1022,7 @@ theorem Included.incN {n} {x y : α} : x ≼ y → x ≼{n} y := incN_of_inc _
 theorem Included.trans : (x : α) ≼ y → y ≼ z → x ≼ z := inc_trans
 theorem IncludedN.trans : (x : α) ≼{n} y → y ≼{n} z → x ≼{n} z := incN_trans
 theorem IncludedN.le {n n'} {x y : α} : n' ≤ n → x ≼{n} y → x ≼{n'} y := incN_of_incN_le
-theorem IncludedN.succ {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y := incN_of_incN_succ
+theorem IncludedN.succ [SIdxSucc SI] {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y := incN_of_incN_succ
 
 end
 
@@ -1174,8 +1174,9 @@ theorem ord0_of_ordN {n} {x y : α} : x ≼ₒ{n} y → x ≼ₒ{0} y := ordN_of
 theorem _root_.Iris.Ordered.OrderN.le {n n'} {x y : α} :
     n' ≤ n → x ≼ₒ{n} y → x ≼ₒ{n'} y := ordN_of_ordN_le
 
-theorem ordN_of_ordN_succ {n} {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y := ordN_succ
-theorem _root_.Iris.Ordered.OrderN.succ {n} {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y := ordN_succ
+theorem ordN_of_ordN_succ [SIdxSucc SI] {n} {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y := ordN_succ
+theorem _root_.Iris.Ordered.OrderN.succ [SIdxSucc SI] {n} {x y : α} :
+    x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y := ordN_succ
 
 section ordRefl
 variable [OrderRefl α]
@@ -1278,10 +1279,10 @@ theorem _root_.Iris.Ordered.OrderR.validN {n} {x y : α} : x ≼ₒ* y → ✓{n
   | .inl e, v => e ▸ v
   | .inr h, v => validN_of_ord h v
 
-theorem op_extend_ord {n} {x y₁ y₂ : α} (v : ✓{n} x) (h : y₁ • y₂ ≼ₒ{n} x) :
-    ∃ z₁ z₂ : α, z₁ • z₂ ≼ₒ{succᵢ n} x ∧ z₁ ≡{n}≡ y₁ ∧ z₂ ≡{n}≡ y₂ :=
-  let ⟨_, hx', e⟩ := ordN_extend v h
-  let ⟨z₁, z₂, hz, hz₁, hz₂⟩ := extend (validN_of_ordN (ordN_succ hx') v) e
+theorem op_extend_ord {n sn} {x y₁ y₂ : α} (hs : IsSucc n sn) (v : ✓{n} x) (h : y₁ • y₂ ≼ₒ{n} x) :
+    ∃ z₁ z₂ : α, z₁ • z₂ ≼ₒ{sn} x ∧ z₁ ≡{n}≡ y₁ ∧ z₂ ≡{n}≡ y₂ :=
+  let ⟨_, hx', e⟩ := ordN_extend hs v h
+  let ⟨z₁, z₂, hz, hz₁, hz₂⟩ := extend (validN_of_ordN (ordN_lt hx' hs.1) v) e
   ⟨z₁, z₂, hz ▸ hx', hz₁, hz₂⟩
 
 end ORA
@@ -2076,8 +2077,8 @@ instance cmraDiscreteFunO : ORA (∀ x, β x) where
   pcore_increasing := by rintro f _ ⟨⟩; exact increasing_iff.mpr fun x => inferInstance
   increasing_closed H₁ H₂ :=
     increasing_iff.mpr fun x => increasing_closed (increasing_apply H₁ x) (ordNR_apply H₂ x)
-  ordN_extend V H :=
-    let ⟨z, hz⟩ := Classical.skolem.mp fun x => ordN_extend (V x) (H x)
+  ordN_extend hs V H :=
+    let ⟨z, hz⟩ := Classical.skolem.mp fun x => ordN_extend hs (V x) (H x)
     ⟨z, fun x => (hz x).1, fun x => (hz x).2⟩
 
 end
@@ -2454,13 +2455,13 @@ instance cmraOption : ORA (Option α) where
     | some _, none, .inr i => False.elim i
     | some _, some _, h' =>
       increasing_some_iff.mpr ((increasing_some_iff.mp h).of_ordNR (h'.elim .inl id))
-  ordN_extend {n x y} v h := match x, y, h with
+  ordN_extend {n sn x y} hs v h := match x, y, h with
     | none, none, _ => ⟨none, trivial, .rfl⟩
     | none, some _, h => ⟨none, h, .rfl⟩
     | some _, none, h => False.elim h
     | some _, some y, .inl e => ⟨some y, Or.inl .rfl, e.symm⟩
     | some _, some _, .inr i =>
-      let ⟨z, hz, ez⟩ := ordN_extend v i
+      let ⟨z, hz, ez⟩ := ordN_extend hs v i
       ⟨some z, Or.inr hz, ez⟩
 
 #rocq_ignore option_unit_instance "Use UCMRA instance"
@@ -3173,9 +3174,9 @@ instance cmraProd : ORA (α × β) where
   increasing_closed h h' :=
     let ⟨h₁, h₂⟩ := increasing_iff.mp h
     increasing_iff.mpr ⟨increasing_closed h₁ (ordNR_fst h'), increasing_closed h₂ (ordNR_snd h')⟩
-  ordN_extend v h :=
-    let ⟨z₁, h₁, e₁⟩ := ordN_extend v.1 h.1
-    let ⟨z₂, h₂, e₂⟩ := ordN_extend v.2 h.2
+  ordN_extend hs v h :=
+    let ⟨z₁, h₁, e₁⟩ := ordN_extend hs v.1 h.1
+    let ⟨z₂, h₂, e₂⟩ := ordN_extend hs v.2 h.2
     ⟨(z₁, z₂), ⟨h₁, h₂⟩, dist_prod_ext e₁ e₂⟩
 
 end
@@ -3798,7 +3799,7 @@ namespace ORA
     increasing_closed {_ x y} hx h := ⟨fun z => match h with
         | .inl e => (OFE.discrete e) ▸ hx.increasing z
         | .inr ho => d.increasing_closed x y (fun w => hx.increasing w) ho z⟩
-    ordN_extend _ h := ⟨_, h, .rfl⟩ }
+    ordN_extend _ _ h := ⟨_, h, .rfl⟩ }
 
 instance ofDiscreteORAData_discrete [OFE α] [OFE.Discrete α] (d : DiscreteORAData α) :
     @Discrete _ _ α (ofDiscreteORAData d) :=

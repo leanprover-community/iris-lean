@@ -370,9 +370,9 @@ instance instORA : ORA (View R) where
     increasing_mk
       (increasing_closed (increasing_auth h) (Or.imp (·.1) (·.1) h'))
       (increasing_closed (increasing_frag h) (Or.imp (·.2) (·.2) h'))
-  ordN_extend {n x y} v h := by
-    obtain ⟨za, hza, ea⟩ := ordN_extend v.pair.1 h.1
-    obtain ⟨zf, hzf, ef⟩ := ordN_extend v.pair.2 h.2
+  ordN_extend {n sn x y} hs v h := by
+    obtain ⟨za, hza, ea⟩ := ordN_extend hs v.pair.1 h.1
+    obtain ⟨zf, hzf, ef⟩ := ordN_extend hs v.pair.2 h.2
     exact ⟨⟨za, zf⟩, ⟨hza, hzf⟩, ea, ef⟩
 
 end

@@ -513,8 +513,8 @@ instance instStoreORA : ORA (M V) where
     increasing_iff.mpr fun k => (get?_core x k).symm ▸ increasing_core _
   increasing_closed h h' := increasing_iff.mpr fun k =>
       increasing_closed (increasing_get? h k) (h'.imp (fun e => (get?_ne k).ne e) (· k))
-  ordN_extend {n x y} v h :=
-    let ⟨f, hf⟩ := Classical.axiomOfChoice fun k => ordN_extend (v k) (h k)
+  ordN_extend {n sn x y} hs v h :=
+    let ⟨f, hf⟩ := Classical.axiomOfChoice fun k => ordN_extend hs (v k) (h k)
     have hfx : ∀ k, get? (bindAlter (fun k _ => f k) x) k = f k := fun k => by
       rw [get?_bindAlter]
       cases hx : get? x k
