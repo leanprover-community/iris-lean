@@ -10,7 +10,7 @@ public import Iris.Algebra.StepIndexFinite
 
 @[expose] public section
 
-variable {SI : Type _} [Iris.SIdx SI]
+variable {SI : Type _} [Iris.SIdx SI] [Iris.SIdxSucc SI]
 local stepindex SI
 
 /-!
@@ -21,7 +21,7 @@ See `Dom.unfold_fold` and `Dom.fold_unfold`.
 `DomF` is a concrete example: a domain for a simple language with values, errors,
 delayed computations, and function values. Its fixed point `Dom V E` satisfies
 `Dom V E ≅ V ⊕ E ⊕ Later(Dom V E) ⊕ Later(Dom V E -n> Dom V E)` up to propositional equality,
-for any OFEs `V` and `E`, over any step-index type, using the classical truncations.
+for any OFEs `V` and `E`, over any step-index type with successors, using the classical truncations.
 
 This should provide better support for rewriting by relying on the default Lean
 tactics for simplification/rewriting.

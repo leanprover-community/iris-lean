@@ -130,6 +130,8 @@ structure Chain (A : Type v) [OFE A] (P : Site) where
 
 def IsLimit (P : Site) : Prop := P.mem 0 ∧ ∀ {n}, P.mem n → ∃ m, n < m ∧ P.mem m
 
+variable [SIdxSucc SI]
+
 theorem IsLimit.succ_mem (hP : P.IsLimit) {k : SI} (hk : P.mem k) : P.mem (succᵢ k) := by
   obtain ⟨m, h1, h2⟩ := hP.2 hk
   exact P.down (SIdx.le_succ_l.mpr h1) h2
@@ -198,6 +200,10 @@ theorem map_dist {Obj : Type u} [EnrichedCat Obj] (F : Obj → Obj → Obj) [EFu
     (hg : g ≡{n}≡ g') : EFunctor.map (F := F) f g ≡{n}≡ EFunctor.map f' g' :=
   EFunctor.map_contractive fun _ hm => ⟨hf.lt hm, hg.lt hm⟩
 
+section Seg
+
+variable [SIdxSucc SI]
+
 def seg (c : SI) : LimitCut where
   mem n := ¬ ∃ l, SIdx.Limit l ∧ c < l ∧ l ≤ n
   zero := fun ⟨l, hl, _, h⟩ => SIdx.limit_0 (SIdx.le_0_r.mp h ▸ hl)
@@ -225,7 +231,7 @@ theorem _root_.Iris.LimitCut.mem_of_mem_seg (K : LimitCut) {c : SI} (hc : K.mem 
     intro hm
     rcases SIdx.le_total (n := m) (m := c) with h | h
     · exact K.down h hc
-    · match SIdx.case m with
+    · match SIdx.caseSucc m with
       | .inl h0 => exact h0 ▸ K.zero
       | .inr (.inl ⟨k, hk⟩) =>
         subst hk
@@ -236,6 +242,8 @@ theorem _root_.Iris.LimitCut.mem_of_mem_seg (K : LimitCut) {c : SI} (hc : K.mem 
         rcases SIdx.le_lteq.mp h with h | rfl
         · exact absurd ⟨m, hl, h, SIdx.le_refl⟩ hm
         · exact hc
+
+end Seg
 
 section Determined
 
@@ -260,7 +268,7 @@ structure Tower (P : Site) where
   emb {β δ} (hβ : P.mem β) (hδ : P.mem δ) : β < δ → X hβ ⟶ₑ X hδ
   proj {β δ} (hβ : P.mem β) (hδ : P.mem δ) : β < δ → X hδ ⟶ₑ X hβ
 
-structure Tower.Lawful {P : Site} (T : Tower Obj P) : Prop where
+structure Tower.Lawful [SIdxSucc SI] {P : Site} (T : Tower Obj P) : Prop where
   proj_comp_emb {β δ} {hβ : P.mem β} {hδ : P.mem δ} (h : β < δ) :
     T.proj hβ hδ h ⊚ T.emb hβ hδ h = EnrichedCat.id _
   emb_comp_proj {β δ} {hβ : P.mem β} {hδ : P.mem δ} (h : β < δ) {m} (hm : m < β) :
@@ -304,7 +312,7 @@ theorem hom_gt {β n : SI} {hβ : P.mem β} {hn : P.mem n} (h : n < β) :
   | .inr (.inl h') => absurd (h' ▸ h) (SIdx.lt_irrefl _)
   | .inr (.inr _) => rfl
 
-theorem proj_comp_hom {T : Tower Obj P} (hT : T.Lawful) {β δ n : SI} {hβ : P.mem β}
+theorem proj_comp_hom [SIdxSucc SI] {T : Tower Obj P} (hT : T.Lawful) {β δ n : SI} {hβ : P.mem β}
     {hδ : P.mem δ} {hn : P.mem n} (hlt : β < δ) :
     T.proj hβ hδ hlt ⊚ T.hom hδ hn = T.hom hβ hn := by
   rcases SIdx.lt_trichotomyT δ n with h1 | rfl | h1
@@ -323,7 +331,7 @@ end Tower
 end
 
 @[indexed SI]
-class HasTowerLimits (Obj : Type u) [EnrichedCat Obj] where
+class HasTowerLimits (Obj : Type u) [EnrichedCat Obj] [SIdxSucc SI] where
   lim {P : Site} {T : Tower Obj P} : T.Lawful → Obj
   π {P : Site} {T : Tower Obj P} (hT : T.Lawful) {β} (hβ : P.mem β) : lim hT ⟶ₑ T.X hβ
   proj_comp_π {P : Site} {T : Tower Obj P} (hT : T.Lawful) {β δ} {hβ : P.mem β} {hδ : P.mem δ}
@@ -342,7 +350,7 @@ namespace InvLim
 
 open HasTowerLimits
 
-variable {Obj : Type u} [EnrichedCat Obj] [HasTowerLimits Obj] {P : Site}
+variable {Obj : Type u} [EnrichedCat Obj] [SIdxSucc SI] [HasTowerLimits Obj] {P : Site}
   {T : Tower Obj P} (hT : T.Lawful)
 
 def emb {n : SI} (hn : P.mem n) : T.X hn ⟶ₑ lim hT :=
@@ -415,7 +423,7 @@ instance finiteTruncatable [SIdxFinite SI] {Obj : Type u} [EnrichedCat Obj]
 
 section Solver
 
-variable {Obj : Type u} [EnrichedCat Obj]
+variable {Obj : Type u} [EnrichedCat Obj] [SIdxSucc SI]
 variable {F : Obj → Obj → Obj} [EFunctor F]
 
 variable (F) in
@@ -871,7 +879,7 @@ section Recursion
 variable [HasTerminal Obj] [HasSeed F] [ETruncatable F] [HasTowerLimits Obj]
 
 def closeTop (α : SI) (f : PartialSol F (Site.below α)) (hf : f.Lawful) : Extension f :=
-  match SIdx.case α with
+  match SIdx.caseSucc α with
   | .inl h0 => zeroTop h0 f
   | .inr (.inl ⟨_, hm⟩) => succTop hm hf
   | .inr (.inr hl) => limitTop hl f hf
@@ -879,7 +887,7 @@ def closeTop (α : SI) (f : PartialSol F (Site.below α)) (hf : f.Lawful) : Exte
 theorem closeTop_lawful (α : SI) (f : PartialSol F (Site.below α)) (hf : f.Lawful) :
     (closeTop α f hf).Lawful := by
   unfold closeTop
-  exact match SIdx.case α with
+  exact match SIdx.caseSucc α with
   | .inl h0 => zeroTop_lawful h0 f
   | .inr (.inl ⟨_, hm⟩) => succTop_lawful hm hf
   | .inr (.inr hl) => limitTop_lawful hl f hf
@@ -887,7 +895,7 @@ theorem closeTop_lawful (α : SI) (f : PartialSol F (Site.below α)) (hf : f.Law
 def zeroPoint (f : PartialSol F (Site.below (0 : SI))) (hf : f.Lawful) :
     HasTerminal.terminal SI ⟶ₑ (closeTop 0 f hf).X := by
   unfold closeTop
-  exact match SIdx.case (0 : SI) with
+  exact match SIdx.caseSucc (0 : SI) with
   | .inl _ => EnrichedCat.id _
   | .inr (.inl ⟨_, hm⟩) => absurd hm.symm SIdx.neq_succ_0
   | .inr (.inr hl) => absurd hl SIdx.limit_0
