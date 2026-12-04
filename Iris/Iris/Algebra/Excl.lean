@@ -149,7 +149,7 @@ instance [OFE α] [IsCOFE α] : IsCOFE (Excl α) where
     constructor
     · intro h n; cases x <;> trivial
     · intro h; cases x <;> simp_all
-  validN_succ {x n} h := by cases x <;> trivial
+  validN_lt {n m x} h _ := by cases x <;> trivial
   assoc := by simp
   comm := by simp
   pcore_op_left := by simp

@@ -43,7 +43,7 @@ scoped instance : LawfulLeftIdentity (Add.add (α := Credit)) (0 : Credit) := �
 scoped instance : LeftCancelAdd Credit := ⟨Nat.add_left_cancel⟩
 
 scoped instance : COFE Credit := COFE.ofDiscrete _
-scoped instance : Discrete Credit := ⟨fun h => h⟩
+scoped instance : OFE.Discrete Credit := ⟨fun h => h⟩
 scoped instance : UCMRA Credit := CommMonoidLike.instUCMRA
 scoped instance instIncOrdCredit : IncOrd Credit := inferInstance
 scoped instance : ORA.Discrete Credit := CommMonoidLike.instDiscrete
