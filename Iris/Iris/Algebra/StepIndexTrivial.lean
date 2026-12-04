@@ -24,7 +24,7 @@ instance unitSIdx : SIdx Unit where
   not_lt_zero _ h := h
   weak_case _ := .inr fun _ _ h => h.elim
 
--- @[rocq_alias unit_sidx_zero]
-instance unitSIdxZero : SIdxZero Unit := ⟨fun _ => rfl⟩
+-- @[rocq_alias unit_sidx_trivial]
+instance unitSIdxZero : SIdxTrivial Unit := ⟨fun _ => rfl⟩
 
 end Iris
