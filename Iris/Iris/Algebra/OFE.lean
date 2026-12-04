@@ -1238,6 +1238,10 @@ export IsCOFE (compl conv_compl)
 theorem conv_compl' [COFE α] {c : Chain α} {n i} (h : n ≤ i) : compl c ≡{n}≡ c i :=
   conv_compl.trans (c.cauchy h).symm
 
+@[rocq_alias ofe.conv_compl_S]
+theorem conv_compl_S [SIdxSucc SI] [COFE α] n (c : Chain α) : compl c ≡{n}≡ c (succᵢ n) := by
+  grind [conv_compl']
+
 /-- Chain maps commute with completion. -/
 @[rocq_alias compl_chain_map]
 theorem compl_map [COFE α] [COFE β] (f : α -n> β) (c : Chain α) :

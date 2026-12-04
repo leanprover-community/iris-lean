@@ -11,7 +11,7 @@ public import Iris.Std.Classes
 
 namespace Iris
 
--- @[rocq_alias is_succ]
+-- @[rocq_alias SIdx.is_succ]
 def IsSucc {I : Type u} [LT I] (n sn : I) : Prop := n < sn ∧ ¬∃ k, n < k ∧ k < sn
 
 @[rocq_alias sidx, rocq_alias SIdxMixin]
@@ -24,8 +24,8 @@ class SIdx (I : Type u) extends LT I, LE I, Zero I where
   weak_case : ∀ n : I, (Σ' m : I, IsSucc m n) ⊕' ∀ m sm : I, m < n → IsSucc m sm → sm < n
 
 /-- No step-indexing: `0` is the only index. -/
--- @[rocq_alias SIdx.SIdxZero]
-class SIdxZero (I : Type u) [SIdx I] where
+-- @[rocq_alias SIdx.Trivial]
+class SIdxTrivial (I : Type u) [SIdx I] where
   all_0 : ∀ n : I, n = 0
 
 @[rocq_alias SIdxFinite]
@@ -33,7 +33,7 @@ class SIdxFinite (I : Type u) [SIdx I] where
   finite_index : ∀ n : I, n = 0 ∨ ∃ m, IsSucc m n
 
 /-- Non-trivial step-indexing: every index has a successor. -/
--- @[rocq_alias SIdx.SIdxSucc]
+-- @[rocq_alias SIdx.Succ]
 class SIdxSucc (I : Type u) [SIdx I] where
   succ : I → I
   succ_isSucc : ∀ n : I, IsSucc n (succ n)
@@ -41,8 +41,8 @@ class SIdxSucc (I : Type u) [SIdx I] where
 /-- The step-indexing successor operator. -/
 scoped prefix:max "succᵢ" => SIdxSucc.succ
 
--- @[rocq_alias SIdx.zero_finite]
-instance {I : Type u} [SIdx I] [SIdxZero I] : SIdxFinite I := ⟨fun n => .inl (SIdxZero.all_0 n)⟩
+-- @[rocq_alias SIdx.trivial_finite]
+instance {I : Type u} [SIdx I] [SIdxTrivial I] : SIdxFinite I := ⟨fun n => .inl (SIdxTrivial.all_0 n)⟩
 
 #rocq_ignore SIdx.lt_trans "Lifting of mixin properties not required as they are part of the type class SIdx"
 #rocq_ignore SIdx.lt_wf "Lifting of mixin properties not required as they are part of the type class SIdx"
@@ -61,6 +61,7 @@ variable {I : Type u} [inst : SIdx I] {m n p : I}
 instance inhabited : Inhabited I where
   default := 0
 
+@[grind .]
 theorem lt_irrefl (n : I) : ¬n < n := by
   intro h
   induction n using inst.lt_wf.induction with
@@ -69,10 +70,8 @@ theorem lt_irrefl (n : I) : ¬n < n := by
 instance : Std.Irrefl ((· < ·) : I → I → Prop) where
   irrefl := lt_irrefl
 
-theorem lt_asymm (h : n < m) : ¬m < n := by
-  intro h1
-  apply lt_irrefl n
-  exact inst.lt_trans h h1
+@[grind .]
+theorem lt_asymm (h : n < m) : ¬m < n := by grind [inst.lt_trans]
 
 instance : Std.Asymm ((· < ·) : I → I → Prop) where
   asymm _ _ := lt_asymm
@@ -83,7 +82,7 @@ instance : Trans (· < ·) (· < ·) ((· < ·) : I → I → Prop) where
 @[rocq_alias SIdx.lt_strict]
 instance : IsStrictOrder ((· < ·) : I → I → Prop) where
 
-@[rocq_alias SIdx.lt_le_incl]
+@[grind ., rocq_alias SIdx.lt_le_incl]
 theorem lt_le_incl (h : n < m) : n ≤ m := by
   apply le_lteq.mpr; left; assumption
 
@@ -103,7 +102,7 @@ theorem le_trans (h1 : n ≤ m) (h2 : m ≤ p) : n ≤ p := by
 
 instance : Trans (· ≤ ·) (· ≤ ·) ((· ≤ ·) : I → I → Prop) where
   trans := le_trans
-
+@[grind .]
 theorem le_antisymm (h1 : m ≤ n) (h2 : n ≤ m) : m = n := by
   rcases le_lteq.mp h2 with (h2 | h2)
   · rcases le_lteq.mp h1 with (h1 | h1)
@@ -127,7 +126,7 @@ theorem lt_ge_cases (m n : I) : n < m ∨ m ≤ n := by
 @[rocq_alias SIdx.le_gt_cases]
 theorem le_gt_cases (m n : I) : n ≤ m ∨ m < n := lt_ge_cases n m |>.symm
 
-@[rocq_alias SIdx.le_total]
+@[grind ., rocq_alias SIdx.le_total]
 theorem le_total : n ≤ m ∨ m ≤ n := by
   rcases lt_ge_cases m n with (h | h)
   · left; exact lt_le_incl h
@@ -136,7 +135,7 @@ theorem le_total : n ≤ m ∨ m ≤ n := by
 instance : Std.Total ((· ≤ ·) : I → I → Prop) where
   total _ _ := le_total
 
-@[rocq_alias SIdx.lt_le_trans]
+@[grind ., rocq_alias SIdx.lt_le_trans]
 theorem lt_le_trans (h1 : n < m) (h2 : m ≤ p) : n < p := by
   rcases inst.le_lteq.mp h2 with (h2 | h2)
   · exact inst.lt_trans h1 h2
@@ -145,7 +144,7 @@ theorem lt_le_trans (h1 : n < m) (h2 : m ≤ p) : n < p := by
 instance : Trans (· < ·) (· ≤ ·) ((· < ·) : I → I → Prop) where
   trans := lt_le_trans
 
-@[rocq_alias SIdx.le_lt_trans]
+@[grind ., rocq_alias SIdx.le_lt_trans]
 theorem le_lt_trans (h1 : n ≤ m) (h2 : m < p) : n < p := by
   rcases inst.le_lteq.mp h1 with (h1 | h1)
   · exact inst.lt_trans h1 h2
@@ -154,52 +153,31 @@ theorem le_lt_trans (h1 : n ≤ m) (h2 : m < p) : n < p := by
 instance : Trans (· ≤ ·) (· < ·) ((· < ·) : I → I → Prop) where
   trans := le_lt_trans
 
-@[rocq_alias SIdx.le_ngt]
+@[grind ., rocq_alias SIdx.le_ngt]
 theorem le_ngt : n ≤ m ↔ ¬ m < n := by
   constructor <;> intro h0
   · intro h1
     exact lt_irrefl m (lt_le_trans h1 h0)
   · rcases lt_ge_cases n m <;> trivial
 
-@[rocq_alias SIdx.lt_nge]
+@[grind ., rocq_alias SIdx.lt_nge]
 theorem lt_nge : n < m ↔ ¬ m ≤ n := by
   constructor <;> intro h0
   · intro h1
     exact lt_irrefl n <| lt_le_trans h0 h1
   · rcases lt_ge_cases m n <;> trivial
 
-@[rocq_alias SIdx.le_neq]
-theorem le_neq : n < m ↔ n ≤ m ∧ n ≠ m := by
-  constructor <;> intro h
-  · refine ⟨lt_le_incl h, ?_⟩
-    rintro rfl
-    exact lt_irrefl n h
-  · rcases h with ⟨h1, h2⟩
-    apply lt_nge.mpr
-    intro h3
-    apply h2
-    exact le_antisymm h1 h3
+@[grind ., rocq_alias SIdx.le_neq]
+theorem le_neq : n < m ↔ n ≤ m ∧ n ≠ m := by grind
 
-@[rocq_alias SIdx.le_0_l]
+@[grind ., rocq_alias SIdx.le_0_l]
 theorem le_0_l : 0 ≤ n := le_ngt.mpr <| inst.not_lt_zero n
 
-@[rocq_alias SIdx.le_0_r]
-theorem le_0_r : n ≤ 0 ↔ n = 0 := by
-  constructor <;> intro h
-  · apply le_antisymm
-    · assumption
-    · exact le_0_l
-  · subst h; rfl
+@[grind ., rocq_alias SIdx.le_0_r]
+theorem le_0_r : n ≤ 0 ↔ n = 0 := by grind
 
-@[rocq_alias SIdx.neq_0_lt_0]
-theorem neq_0_lt_0 : n ≠ 0 ↔ 0 < n := by
-  constructor
-  · intro h
-    rcases lt_ge_cases n 0 with (h1 | h1)
-    · assumption
-    · exact absurd (le_0_r.mp h1) h
-  · rintro h rfl
-    exact inst.not_lt_zero 0 h
+@[grind ., rocq_alias SIdx.neq_0_lt_0]
+theorem neq_0_lt_0 : n ≠ 0 ↔ 0 < n := by grind
 
 @[rocq_alias SIdx.eq_dec]
 instance (priority := low) eqDec : DecidableEq I := fun n m =>
@@ -243,12 +221,15 @@ instance (priority := low) (n m : I) : Decidable (n ≤ m) :=
     exact lt_irrefl m <| lt_le_trans h h'
 
 -- @[rocq_alias SIdx.is_succ_lt]
+@[grind .]
 theorem isSucc_lt (h : IsSucc n m) : n < m := h.1
 
 -- @[rocq_alias SIdx.is_succ_gt_l]
+@[grind .]
 theorem isSucc_gt_l (h : IsSucc n m) (hp : n < p) : m ≤ p := le_ngt.mpr fun h' => h.2 ⟨p, hp, h'⟩
 
 -- @[rocq_alias SIdx.is_succ_lt_r]
+@[grind .]
 theorem isSucc_lt_r (h : IsSucc n m) (hp : p < m) : p ≤ n := le_ngt.mpr fun h' => h.2 ⟨p, h', hp⟩
 
 @[rocq_alias SIdx.limit]
@@ -286,69 +267,50 @@ section Succ
 
 variable [SIdxSucc I]
 
-@[rocq_alias SIdx.lt_succ_diag_r]
-theorem lt_succ_self (n : I) : n < succᵢ n := (SIdxSucc.succ_isSucc n).1
+@[grind! ., rocq_alias SIdx.lt_succ_diag_r]
+theorem lt_succ_self (n : I) : n < succᵢ n :=  by grind [SIdxSucc.succ_isSucc]
 
-@[rocq_alias SIdx.le_succ_l_2]
-theorem succ_le_of_lt (h : n < m) : succᵢ n ≤ m := isSucc_gt_l (SIdxSucc.succ_isSucc n) h
+@[grind ., rocq_alias SIdx.le_succ_l_2]
+theorem succ_le_of_lt (h : n < m) : succᵢ n ≤ m := by grind [SIdxSucc.succ_isSucc]
 
--- @[rocq_alias SIdx.is_succ_S]
-theorem isSucc_S : IsSucc n m ↔ m = succᵢ n :=
-  ⟨fun h => le_antisymm (isSucc_gt_l h (lt_succ_self n)) (succ_le_of_lt (isSucc_lt h)),
-   fun h => h ▸ SIdxSucc.succ_isSucc n⟩
+-- @[rocq_alias SIdx.is_succ_succ]
+theorem isSucc_S : IsSucc n m ↔ m = succᵢ n := by grind [SIdxSucc.succ_isSucc]
 
 @[rocq_alias SIdx.lt_succ_diag_r']
-theorem lt_succ_diag_r' (h : n = succᵢ m) : m < n := h ▸ lt_succ_self m
+theorem lt_succ_diag_r' (h : n = succᵢ m) : m < n := by grind
 
 @[rocq_alias SIdx.le_succ_diag_r]
-theorem le_succ_diag_r : n ≤ succᵢ n := lt_le_incl (lt_succ_self n)
+theorem le_succ_diag_r : n ≤ succᵢ n := by grind
 
 @[rocq_alias SIdx.le_succ_l]
-theorem le_succ_l : succᵢ n ≤ m ↔ n < m := by
-  constructor <;> intro h
-  · exact lt_le_trans (lt_succ_self n) h
-  · exact succ_le_of_lt h
+theorem le_succ_l : succᵢ n ≤ m ↔ n < m := by grind
 
 @[rocq_alias SIdx.lt_succ_r]
-theorem lt_succ_r : n < succᵢ m ↔ n ≤ m := by
-  constructor <;> intro h
-  · refine le_ngt.mpr ?_
-    intro h1
-    apply lt_irrefl n
-    apply lt_le_trans h
-    exact succ_le_of_lt h1
-  · exact le_lt_trans h <| lt_succ_self m
+theorem lt_succ_r : n < succᵢ m ↔ n ≤ m := by grind
 
 @[rocq_alias SIdx.succ_le_mono]
-theorem succ_le_mono : n ≤ m ↔ succᵢ n ≤ succᵢ m := by
-  rewrite [le_succ_l, lt_succ_r]; rfl
+theorem succ_le_mono : n ≤ m ↔ succᵢ n ≤ succᵢ m := by grind
 
 @[rocq_alias SIdx.succ_lt_mono]
-theorem succ_lt_mono : n < m ↔ succᵢ n < succᵢ m := by
-  rewrite [lt_succ_r, le_succ_l]; rfl
+theorem succ_lt_mono : n < m ↔ succᵢ n < succᵢ m := by grind
 
 @[rocq_alias SIdx.succ_inj]
-theorem succ_inj (h : succᵢ n = succᵢ m) : n = m := by
-  apply le_antisymm <;> apply succ_le_mono.mpr <;> rw [h]
+theorem succ_inj (h : succᵢ n = succᵢ m) : n = m := by grind
 
 @[rocq_alias SIdx.nlt_succ_r]
-theorem nlt_succ_r : ¬ m < succᵢ n ↔ n < m := by
-  rw [lt_succ_r, lt_nge]
+theorem nlt_succ_r : ¬ m < succᵢ n ↔ n < m := by grind
 
 @[rocq_alias SIdx.neq_succ_0]
-theorem neq_succ_0 : succᵢ n ≠ 0 := neq_0_lt_0.mpr <| lt_succ_r.mpr le_0_l
+theorem neq_succ_0 : succᵢ n ≠ 0 := by grind
 
 @[rocq_alias SIdx.succ_neq]
-theorem succ_neq : n ≠ succᵢ n := by
-  intro h
-  have hlt := lt_succ_self n
-  rw [← h] at hlt
-  exact lt_irrefl n hlt
+theorem succ_neq : n ≠ succᵢ n := by grind
 
 theorem Limit.succ_lt (h : Limit n) (m : I) (hm : m < n) : succᵢ m < n :=
   h.gt_succ m _ hm (SIdxSucc.succ_isSucc m)
 
 @[simp, rocq_alias SIdx.limit_S]
+-- @[rocq_alias SIdx.limit_succ]
 theorem limit_S (n : I) : ¬Limit (succᵢ n) := limit_isSucc (SIdxSucc.succ_isSucc n)
 
 -- @[rocq_alias SIdx.case_succ]
@@ -389,9 +351,7 @@ theorem rec_zero {P : I → Sort v} (s : P 0) (f : ∀ n, P n → P (succᵢ n))
   | inl EQ => rfl
   | inr h =>
     cases h with
-    | inl h =>
-      let ⟨m, EQ⟩ := h
-      exact absurd EQ.symm neq_succ_0
+    | inl h => grind
     | inr Hlim => exact absurd Hlim limit_0
 
 @[rocq_alias SIdx.rec_succ]
@@ -403,10 +363,7 @@ theorem rec_succ {P : I → Sort v} (s : P 0) (f : ∀ n, P n → P (succᵢ n))
   | inl EQ => exact absurd EQ neq_succ_0
   | inr h =>
     cases h with
-    | inl h =>
-      obtain ⟨m, EQ⟩ := h
-      obtain rfl := succ_inj EQ
-      rfl
+    | inl h => grind
     | inr Hlim => exact absurd Hlim (limit_S n)
 
 @[rocq_alias SIdx.rec_lim]
