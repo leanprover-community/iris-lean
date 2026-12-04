@@ -171,7 +171,7 @@ theorem DistLater.dist_lt [OFE α] {m n} {x y : α} (h : DistLater n x y) (hm : 
 
 /-- `DistLater n`-equivalence is equivalent to `(n + 1)`-equivalence. -/
 @[rocq_alias ofe.dist_later_S]
-theorem distLater_succ [OFE α] {n} {x y : α} : DistLater (SIdx.succ n) x y ↔ x ≡{n}≡ y :=
+theorem distLater_succ [SIdxSucc SI] [OFE α] {n} {x y : α} : DistLater (succᵢ n) x y ↔ x ≡{n}≡ y :=
   ⟨(·.dist_lt (SIdx.lt_succ_self _)), fun h1 _ h2 => h1.le (SIdx.lt_succ_r.mp h2)⟩
 
 theorem distLater_soundness [OFE α] {x y : α} (H : ∀ n, DistLater n x y → x ≡{n}≡ y) : x = y :=
@@ -191,8 +191,8 @@ abbrev Contractiveᵢ [OFE α] [OFE β] (f : α → β) := Contractive f
   Contractive.distLater_dist distLater_zero
 
 @[rocq_alias ofe.contractive_S]
-theorem Contractive.succ [OFE α] [OFE β] (f : α → β) [Contractive f] {n} {x y}
-    (h : x ≡{n}≡ y) : f x ≡{SIdx.succ n}≡ f y :=
+theorem Contractive.succ [SIdxSucc SI] [OFE α] [OFE β] (f : α → β) [Contractive f] {n} {x y}
+    (h : x ≡{n}≡ y) : f x ≡{succᵢ n}≡ f y :=
   Contractive.distLater_dist (distLater_succ.2 h)
 
 /-- A contractive function is non-expansive. -/
@@ -1237,6 +1237,10 @@ export IsCOFE (compl conv_compl)
 @[rocq_alias conv_compl_le]
 theorem conv_compl' [COFE α] {c : Chain α} {n i} (h : n ≤ i) : compl c ≡{n}≡ c i :=
   conv_compl.trans (c.cauchy h).symm
+
+@[rocq_alias ofe.conv_compl_S]
+theorem conv_compl_S [SIdxSucc SI] [COFE α] n (c : Chain α) : compl c ≡{n}≡ c (succᵢ n) := by
+  grind [conv_compl']
 
 /-- Chain maps commute with completion. -/
 @[rocq_alias compl_chain_map]
@@ -2299,7 +2303,7 @@ variable [COFE α] [Inhabited α]
 def bcompl (n) (c : BChain α n) : α :=
   match SIdx.case n with
   | .inl _              => default
-  | .inr (.inl ⟨m, hm⟩) => c.bchain m (SIdx.lt_succ_diag_r' hm)
+  | .inr (.inl ⟨m, hm⟩) => c.bchain m (SIdx.isSucc_lt hm)
   | .inr (.inr hlim)    => IsCOFE.lbcompl hlim c
 
 @[rocq_alias conv_bcompl]
@@ -2308,7 +2312,7 @@ theorem conv_bcompl {n} (c : BChain α n) {m} (hm : m < n) :
   unfold bcompl
   rcases hcase : SIdx.case n with h0 | ⟨p, hp⟩ | hlim
   · exact absurd (h0 ▸ hm) (SIdx.not_lt_zero m)
-  · exact c.bcauchy _ _ (SIdx.lt_succ_r.mp (hp ▸ hm))
+  · exact c.bcauchy _ _ (SIdx.isSucc_lt_r hp hm)
   · exact IsCOFE.conv_lbcompl hlim c hm
 
 @[rocq_alias bcompl_ne]
@@ -2634,6 +2638,8 @@ end FixpointAB
 
 section Later
 
+variable [SIdxSucc SI]
+
 @[rocq_alias later] structure Later (A : Type u) : Type u where
   next :: car : A
 
@@ -2644,7 +2650,7 @@ instance isOFE_later [OFE A] : OFE (Later A) where
   eq_dist' {x y} := by
     obtain ⟨a⟩ := x; obtain ⟨b⟩ := y
     rw [Later.next.injEq, eq_dist]
-    exact ⟨fun H n => (H n).distLater, fun H n => (H (SIdx.succ n)).dist_lt (SIdx.lt_succ_self n)⟩
+    exact ⟨fun H n => (H n).distLater, fun H n => (H (succᵢ n)).dist_lt (SIdx.lt_succ_self n)⟩
   dist_lt Hxy Hmn _ Hkm := Hxy _ (SIdx.lt_trans Hkm Hmn)
 #rocq_ignore laterO "Use the later type"
 
@@ -2673,7 +2679,7 @@ theorem contractive_alt [OFE A] [OFE B] (f : A → B) :
 
 @[rocq_alias later_chain]
 def laterChain [OFE A] (c : Chain (Later A)) : Chain A where
-  chain n := (c (SIdx.succ n)).car
+  chain n := (c (succᵢ n)).car
   cauchy Hle := c.cauchy (SIdx.succ_le_mono.mp Hle) _ (SIdx.lt_succ_self _)
 
 @[rocq_alias later_limit_bchain]
@@ -2734,6 +2740,8 @@ end Later
 
 section LaterOF
 open COFE
+
+variable [SIdxSucc SI]
 
 abbrev LaterOF (F : OFunctorPre) : OFunctorPre :=
   fun A B _ _ => Later (F A B)
