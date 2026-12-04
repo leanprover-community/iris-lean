@@ -222,8 +222,8 @@ def raOp [ORA α] [ORA β] : Op (Csum α β) where
   op := Csum.op
   op_ne {x} := ⟨fun {n y₁ y₂} hy => by cases x <;> cases y₁ <;> cases y₂ <;>
     first | exact OFE.Dist.op_r hy | exact hy | trivial⟩
-  assoc {x y z} := by grind [assoc']
-  comm {x y} := by grind [comm']
+  assoc {x y z} := by grind [assoc' (α := α), assoc' (α := β)]
+  comm {x y} := by grind [comm' (α := α), comm' (α := β)]
 
 @[reducible] def raPCore [ORA α] [ORA β] : PCore (Csum α β) where
   pcore := Csum.pcore
@@ -251,7 +251,7 @@ def raOp [ORA α] [ORA β] : Op (Csum α β) where
   ValidN := Csum.validN
   validN_ne {n x y} h hv := by change Csum.Dist n x y at h; grind [Csum.Dist, validN_ne]
   valid_iff_validN {x} := by cases x <;> simp [valid_iff_validN]
-  validN_succ {x _} h := by grind [validN_succ]
+  validN_lt {n m x} h hlt := by grind [validN_lt]
 
 @[reducible] def raOrdered [ORA α] [ORA β] : Ordered (Csum α β) where
   OrderN := OrderN
@@ -259,9 +259,11 @@ def raOp [ORA α] [ORA β] : Op (Csum α β) where
   ordN_ne {n x x' y y'} ex ey h := by
     cases x <;> cases x' <;> cases y <;> cases y' <;>
       first | trivial | exact ex.elim | exact ey.elim | exact h.elim | exact ordN_ne ex ey h
-  ordN_succ {n x y} h := by grind [ordN_succ]
+  ordN_lt {n m x y} h hlt := by grind [ordN_lt]
   ordN_trans {n x y z} h₁ h₂ := by grind [ordN_trans]
-  ord_trans {x y z} h₁ h₂ := by grind [ord_trans]
+  ord_trans {x y z} h₁ h₂ := by
+    cases x <;> cases y <;> cases z <;>
+      first | trivial | exact h₁.elim | exact h₂.elim | exact ord_trans h₁ h₂
   ordN_of_ord {x y} n h := by grind [ordN_of_ord]
 
 section
@@ -361,13 +363,13 @@ instance instORA : ORA (Csum α β) where
       exact increasing_inr_iff.mpr ((increasing_inr_iff.mp h).of_ordNR (ordNR_inr h'))
     | inl _, inr _, h' | inr _, inl _, h' | invalid, inl _, h' | invalid, inr _, h' =>
       exact h'.elim (·.elim) (·.elim)
-  ordN_extend {n x y} v h := by
+  ordN_extend {n sn x y} hs v h := by
     match x, y, h with
     | inl _, inl _, h =>
-      obtain ⟨z, hz, ez⟩ := ordN_extend v h
+      obtain ⟨z, hz, ez⟩ := ordN_extend hs v h
       exact ⟨inl z, hz, ez⟩
     | inr _, inr _, h =>
-      obtain ⟨z, hz, ez⟩ := ordN_extend v h
+      obtain ⟨z, hz, ez⟩ := ordN_extend hs v h
       exact ⟨inr z, hz, ez⟩
     | _, invalid, _ => exact v.elim
     | inl _, inr _, h | inr _, inl _, h | invalid, inl _, h | invalid, inr _, h => exact h.elim

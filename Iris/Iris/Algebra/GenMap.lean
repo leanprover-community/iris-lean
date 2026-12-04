@@ -213,13 +213,13 @@ def pcore_genmap (x : GenMap β) : Option (GenMap β) := some ⟨fun k => core (
   Valid x := ✓ x.car
   validN_ne {_n _x _y H} := Dist.validN H |>.mp
   valid_iff_validN {_x} := ⟨fun Hv _ => Hv.validN, fun H => valid_iff_validN.mpr (H ·)⟩
-  validN_succ {_x _n} := validN_succ
+  validN_lt := validN_lt
 
 @[reducible] def GenMap.raOrdered : Ordered (GenMap β) where
   OrderN n x y := x.car ≼ₒ{n} y.car
   Order x y := x.car ≼ₒ y.car
   ordN_ne ex ey h := ordN_ne ex ey h
-  ordN_succ := ordN_succ
+  ordN_lt := ordN_lt
   ordN_trans := ordN_trans
   ord_trans := ord_trans
   ordN_of_ord n h := ordN_of_ord n h
@@ -271,8 +271,8 @@ instance instORA_GenMap : ORA (GenMap β) where
     obtain rfl := Option.some.inj e
     exact increasing_of_car β (inferInstance : Increasing (core x.car))
   increasing_closed h h' := increasing_of_car β (increasing_closed (increasing_car β h) h')
-  ordN_extend {n x y} v h :=
-    let ⟨z, hz, ez⟩ := ordN_extend v h
+  ordN_extend {n sn x y} hs v h :=
+    let ⟨z, hz, ez⟩ := ordN_extend hs v h
     let ⟨N, hN⟩ := x.bound
     ⟨⟨z, N, fun k hk => dist_none.mp (hN k hk ▸ ez k)⟩, hz, ez⟩
 
@@ -312,7 +312,7 @@ theorem GenMap.singleton_ord_mono {x : Nat} {y y' : β} (h : y ≼ₒ y') :
     (singleton x y : GenMap β) ≼ₒ singleton x y' := fun x' => by
   by_cases hx : x' = x
   · subst hx; rw [singleton_map_in, singleton_map_in]; exact .inr h
-  · rw [singleton_map_none hx, singleton_map_none hx]
+  · rw [singleton_map_none hx, singleton_map_none hx]; exact HasOrder.Order.rfl
 
 theorem GenMap.alter_valid {g : GenMap β} (Hb : ✓{n} b) (Hg : ✓{n} g) :
     ✓{n} g.alter a b := by

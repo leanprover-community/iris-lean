@@ -81,7 +81,7 @@ variable {S : Type _} [LawfulSet S A] [DecidableDisj S]
   pcore_ne {_ _ _ cx} _ H := ⟨cx, H, .rfl⟩
   validN_ne H G := (H : _ = _) ▸ G
   valid_iff_validN := ⟨(fun _ => ·), (· 0)⟩
-  validN_succ := id
+  validN_lt h _ := h
   validN_op_left {_ x y} := by rcases x <;> rcases y <;> simp
   assoc {x y z} := by
     rcases x with (x|_) <;> rcases y with (y|_) <;> rcases z with (z|_) <;> (try · simp)
@@ -330,7 +330,7 @@ variable {S : Type _} [LawfulSet S A]
   pcore_ne {_ _ _} _ H1 H2 :=  ⟨_, rfl, .trans (.of_eq <| Option.some.injEq _ _ ▸ H2.symm) H1⟩
   validN_ne _ _ := by simp
   valid_iff_validN := by simp
-  validN_succ _ := by simp
+  validN_lt _ _ := by simp
   validN_op_left _ := by simp
   assoc := by simp [union_assoc]
   comm := by simp [union_comm]
