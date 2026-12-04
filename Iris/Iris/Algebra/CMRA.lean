@@ -813,11 +813,11 @@ theorem not_valid_of_exclN_inc {n} {x : α} [Exclusive x] {y} : x ≼{n} y → �
 theorem not_valid_of_excl_inc {x : α} [Exclusive x] {y} : x ≼ y → ¬✓ y
   | ⟨_, hz⟩, v => Exclusive.exclusive0_l _ <| hz ▸ v.validN
 
-theorem incN_extend {n m} {x y : α} (v : ✓{n} y) :
-    x ≼{n} y → ∃ z, z ≼{m} y ∧ z ≡{n}≡ x
+theorem incN_extend {n} {x y : α} (v : ✓{n} y) :
+    x ≼{n} y → ∃ z, z ≼ y ∧ z ≡{n}≡ x
   | ⟨_, hw⟩ =>
     let ⟨z₁, z₂, hy, hz₁, _⟩ := extend v hw
-    ⟨z₁, ⟨z₂, hy.dist⟩, hz₁⟩
+    ⟨z₁, ⟨z₂, hy⟩, hz₁⟩
 
 theorem incN_map {β : Type _} [ORA β] (f : α → β) [NonExpansive f]
     (hop : ∀ x y, f (x • y) = f x • f y) {n} {x y : α} : x ≼{n} y → f x ≼{n} f y
@@ -912,11 +912,11 @@ variable [OFE α] [CMRAData α]
 theorem validN_of_incN {n} {x y : α} : x ≼{n} y → ✓{n} y → ✓{n} x
   | ⟨_, hz⟩, v => validN_op_left (validN_ne hz v)
 
-theorem incN_extend {n m} {x y : α} (v : ✓{n} y) :
-    x ≼{n} y → ∃ z, z ≼{m} y ∧ z ≡{n}≡ x
+theorem incN_extend {n} {x y : α} (v : ✓{n} y) :
+    x ≼{n} y → ∃ z, z ≼ y ∧ z ≡{n}≡ x
   | ⟨_, hw⟩ =>
     let ⟨z₁, z₂, hy, hz₁, _⟩ := extend v hw
-    ⟨z₁, ⟨z₂, hy.dist⟩, hz₁⟩
+    ⟨z₁, ⟨z₂, hy⟩, hz₁⟩
 
 theorem pcore_mono {x y : α} :
     x ≼ y → pcore x = some cx → ∃ cy, pcore y = some cy ∧ cx ≼ cy
@@ -985,7 +985,9 @@ instance instOrderRefl [IsTotal α] : OrderRefl α where
     ⟨cx • cy, hcy, inc_op_left cx cy⟩
   pcore_increasing _ := increasing _
   increasing_closed _ _ := increasing _
-  ordN_extend _ := incN_extend
+  ordN_extend _ v h :=
+    let ⟨z, hz, e⟩ := incN_extend v h
+    ⟨z, incN_of_inc _ hz, e⟩
 
 theorem isInc : @IsInc _ _ α _ _ (toORA (α := α)).toOrdered :=
   { inc_ord := id, ord_inc := id, ordN_incN := id }
@@ -1428,7 +1430,7 @@ section idFreeElements
 
 theorem IdFree.of_dist {x₁ x₂ : α} {n} (e : x₁ ≡{n}≡ x₂) (h : IdFree x₁) : IdFree x₂ where
   id_free0_r z v := fun h₂ =>
-    have ee := Dist.le e (SIdx.le_0_l)
+    have ee := Dist.le e SIdx.le_0_l
     have := calc
       x₁ • z ≡{0}≡ x₂ • z := op_left_dist z ee
       _      ≡{0}≡ x₂ := h₂
@@ -1443,7 +1445,7 @@ theorem _root_.Iris.OFE.Dist.idFree {x₁ x₂ : α} (e : x₁ ≡{n}≡ x₂) :
 
 @[rocq_alias id_freeN_r]
 theorem id_freeN_r {n n'} {x : α} [IdFree x] {y} (v : ✓{n} x) : ¬(x • y ≡{n'}≡ x) :=
-  id_free0_r _ (validN_of_le (SIdx.le_0_l) v) |>.imp (·.le (SIdx.le_0_l))
+  id_free0_r _ (validN_of_le SIdx.le_0_l v) |>.imp (·.le SIdx.le_0_l)
 
 @[rocq_alias id_freeN_l]
 theorem id_freeN_l {n n'} {x : α} [IdFree x] {y} (v : ✓{n} x) : ¬(y • x ≡{n'}≡ x) :=
