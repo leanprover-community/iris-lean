@@ -4332,13 +4332,14 @@ theorem NTree.Rel.induction_principle {α β} {R : α → β → Prop}
     (h_base : p .leaf)
     (h_step : ∀ a b ts1 ts2 ra f2,
       List.Forall₂ (fun t1 t2 => ∀ h : NTree.Rel R t1 t2, p h) ts1 ts2 →
-      p (.node a b ts1 ts2 ra f2)) :
-    ∀ t1 t2 (h : NTree.Rel R t1 t2), p h :=
+      p (.node a b ts1 ts2 ra f2))
+    {t1 : NTree α} {t2 : NTree β}
+    (h : NTree.Rel R t1 t2) : p h :=
   @NTree.Rel.rec α β R
     (fun _ _ h => p h)
     (fun a b _ => List.Forall₂ (fun t1 t2 => ∀ h : NTree.Rel R t1 t2, p h) a b)
     h_base h_step .nil
-    (fun _ _ ih_h ih_hs => .cons (fun _ => ih_h) ih_hs)
+    (fun _ _ ih_h ih_hs => .cons (fun _ => ih_h) ih_hs) t1 t2 h
 
 /-- Tests `iinduction` with induction that uses the type class instance `intoIH_listForall₂`. -/
 example [BI PROP] {α β} {R : α → β → Prop}
@@ -4562,6 +4563,19 @@ example [BI PROP] {P : PROP} {m n : Nat} {T : Nat → Prop}
   iinduction n generalizing %m with
   | zero
   | succ n IH => itrivial
+
+/-- Tests `iinduction` with explicit recursor. -/
+example [BI PROP] (Ms : Iris.Std.ListPerm Nat) : ⊢@{PROP} ⌜Ms = Ms⌝ := by
+  iinduction Ms using Iris.Std.multiset_ind <;> itrivial
+
+section
+open Iris.Std
+
+/-- Tests `iinduction` with explicit recursor without namespace prefix. -/
+example [BI PROP] (Ms : ListPerm Nat) : ⊢@{PROP} ⌜Ms = Ms⌝ := by
+  iinduction Ms using multiset_ind <;> itrivial
+
+end
 
 end iinduction
 
