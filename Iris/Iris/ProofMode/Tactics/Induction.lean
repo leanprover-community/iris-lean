@@ -416,7 +416,7 @@ elab_rules : tactic
   | `(tactic| iinduction $x $[using $r]? generalizing $genSelPats* $[$alts]?) => do
     let fvar ← generalizeTermWithFVar x
     -- Parse the recursor name provided by the user
-    let recName := r.map (·.getId)
+    let recName ← r.mapM (realizeGlobalConstNoOverloadWithInfo ·)
 
     ProofModeM.runTactic `iinduction fun mvar { hyps, goal, .. } => do
       -- Parse the list of alternative names supplied by the user
@@ -437,7 +437,7 @@ elab_rules : tactic
   | `(tactic| iinduction $x $[using $r]? $[generalizing! $genSelPats*]? $[$alts]?) => do
     let fvar ← generalizeTermWithFVar x
     -- Parse the recursor name provided by the user
-    let recName := r.map (·.getId)
+    let recName ← r.mapM (realizeGlobalConstNoOverloadWithInfo ·)
 
     ProofModeM.runTactic `iinduction fun mvar { hyps, goal, .. } => do
       -- Parse the list of alternative names supplied by the user
