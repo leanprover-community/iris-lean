@@ -189,7 +189,7 @@ theorem wp_lift_pure_det_base_step_no_fork [Inhabited State] (E₂ : CoPset) (h 
     (Hbred : ∀ σ₁, BaseStep.Reducible (e₁, σ₁))
     (Hpure : ∀ σ₁ obs e₂' σ₂ eₜ',
       (e₁, σ₁) -<obs>->ᵇ (e₂', σ₂, eₜ') → obs = [] ∧ σ₂ = σ₁ ∧ e₂' = e₂ ∧ eₜ' = []) :
-    (|={E}[E₂]▷=> £ 1 -∗ WP e₂ @ s; E {{ Φ }}) ⊢ WP e₁ @ s; E {{ Φ }} := by
+    (|={E}[E₂]▷=> (£ 1 -∗ WP e₂ @ s; E {{ Φ }})) ⊢ WP e₁ @ s; E {{ Φ }} := by
   iintro _
   apply wp_lift_pure_det_step_no_fork
   · grind [primStep_reducible_of_baseStep_reducible]

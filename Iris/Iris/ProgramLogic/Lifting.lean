@@ -188,7 +188,7 @@ theorem wp_lift_pure_det_step_no_fork [Inhabited State] (E₂ : CoPset)
     (Hsafe : ∀ σ₁, match s with | .NotStuck => PrimStep.Reducible (e₁, σ₁) | _ => toVal e₁ = none)
     (Hpuredet : ∀ {σ₁ obs e₂' σ₂ eₜ'}, (e₁, σ₁) -<obs>-> (e₂', σ₂, eₜ') →
       obs = [] ∧ σ₂ = σ₁ ∧ e₂' = e₂ ∧ eₜ' = []) :
-    (|={E}[E₂]▷=> £ 1 -∗ WP e₂ @ s; E {{ Φ }}) ⊢ WP e₁ @ s; E {{ Φ }} := by
+    (|={E}[E₂]▷=> (£ 1 -∗ WP e₂ @ s; E {{ Φ }})) ⊢ WP e₁ @ s; E {{ Φ }} := by
   iintro H
   iapply wp_lift_pure_step_no_fork E₂ Hsafe (by grind only)
   iapply step_fupd_wand $$ H
@@ -200,7 +200,7 @@ theorem wp_lift_pure_det_step_no_fork [Inhabited State] (E₂ : CoPset)
 @[rocq_alias wp_pure_step_fupd]
 theorem wp_pure_step_fupd [Inhabited State] (E₂ : CoPset)
     [Hexec : PureExec φ n e₁ e₂] (Hφ : φ) :
-    (|={E}[E₂]▷=>^[n] £ n -∗ WP e₂ @ s; E {{ Φ }}) ⊢ WP e₁ @ s; E {{ Φ }} := by
+    (|={E}[E₂]▷=>^[n] (£ n -∗ WP e₂ @ s; E {{ Φ }})) ⊢ WP e₁ @ s; E {{ Φ }} := by
   replace Hexec := Hexec.pureExec Hφ
   iinduction Hexec using Relation.Iterate.head_induction_on with simp only [step_fupdN]
   | rfl =>

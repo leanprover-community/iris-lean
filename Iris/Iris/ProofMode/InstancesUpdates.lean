@@ -153,9 +153,9 @@ instance intoWand_fupd E (p q : Bool) m (R P Q : PROP)
   into_wand := by
     refine intuitionisticallyIf_elim.trans <| wand_intro ?_
     calc
-      _ ⊢ (|={E}=> P -∗ Q) ∗ |={E}=> P := sep_mono (mono h.into_wand) intuitionisticallyIf_elim
-      _ ⊢ |={E}=> (P -∗ Q) ∗ P         := fupd_sep
-      _ ⊢ |={E}=> Q                    := mono wand_elim_left
+      _ ⊢ (|={E}=> (P -∗ Q)) ∗ |={E}=> P := sep_mono (mono h.into_wand) intuitionisticallyIf_elim
+      _ ⊢ |={E}=> (P -∗ Q) ∗ P           := fupd_sep
+      _ ⊢ |={E}=> Q                      := mono wand_elim_left
 
 @[rocq_alias into_wand_fupd_persistent]
 instance intoWand_fupd_persistent E1 E2 (p q : Bool) m (R P Q : PROP)
@@ -164,9 +164,9 @@ instance intoWand_fupd_persistent E1 E2 (p q : Bool) m (R P Q : PROP)
   into_wand := by
     refine intuitionisticallyIf_elim.trans <| wand_intro ?_
     calc
-      _ ⊢ (|={E1, E2}=> □?q P -∗ Q) ∗ □?q P := sep_mono_left <| mono h.into_wand
-      _ ⊢ |={E1, E2}=> (□?q P -∗ Q) ∗ □?q P := fupd_frame_right
-      _ ⊢ |={E1, E2}=> Q                    := mono wand_elim_left
+      _ ⊢ (|={E1, E2}=> (□?q P -∗ Q)) ∗ □?q P := sep_mono_left <| mono h.into_wand
+      _ ⊢ |={E1, E2}=> (□?q P -∗ Q) ∗ □?q P   := fupd_frame_right
+      _ ⊢ |={E1, E2}=> Q                      := mono wand_elim_left
 
 -- The `set_option` is needed because the masks `E1`/`E2` are not determined by the argument
 -- and result slots.

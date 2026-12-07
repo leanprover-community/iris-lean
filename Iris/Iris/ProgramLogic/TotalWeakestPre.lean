@@ -354,7 +354,7 @@ Since total weakest preconditions do not use up later credits, the premise recei
 theorem to_wp_fupdN_strong {s : Stuckness} {E₁ E₂ : CoPset} {e : Expr} {P : IProp GF}
     {Φ : Val → IProp GF} {n : Nat} (toVal_e : toVal e = none) (HSub : E₂ ⊆ E₁) :
     (∀ (σ : State) ns obs nt, stateInterp σ ns obs nt ={E₁,∅}=∗ ⌜n ≤ ι.numLatersPerStep ns + 1⌝)
-    ∧ ((|={E₁,E₂}=> £ n ={∅}▷=∗^[n] |={E₂,E₁}=> P)
+    ∧ ((|={E₁,E₂}=> (£ n ={∅}▷=∗^[n] |={E₂,E₁}=> P))
     ∗ WP e @ s ; E₂ [{ v, P ={E₁}=∗ Φ v }]) ⊢
     WP e @ s ; E₁ {{ Φ }} := by
   match n with

@@ -73,10 +73,10 @@ class FUpd (PROP : Type _) where
 export FUpd (fupd)
 
 attribute [inherit_doc FUpd] FUpd.fupd
-syntax "|={" term "," term "}=> " term : term
-syntax:25 term:26 " ={" term "," term "}=∗ " term:25 : term
-syntax "|={" term "}=> " term : term
-syntax:25 term:26 " ={" term "}=∗ " term:25 : term
+syntax "|={" term "," term "}=> " term:26 : term
+syntax:25 term:26 " ={" term "," term "}=∗ " term:26 : term
+syntax "|={" term "}=> " term:26 : term
+syntax:25 term:26 " ={" term "}=∗ " term:26 : term
 
 macro_rules
   | `(iprop(|={%$tk1 $E1,$E2 }=>%$tk2 $P))   => do
@@ -100,10 +100,10 @@ delab_rule BIBase.wand
   | `($_ $P iprop(|={$E₁,$E₂}=> $Q)) => do `(iprop($(← unpackIprop P) ={$E₁,$E₂}=∗ $Q))
   | `($_ $P iprop(|={$E₁}=> $Q)) => do `(iprop($(← unpackIprop P) ={$E₁}=∗ $Q))
 
-syntax "|={" term "}[" term "]▷=> " term : term
-syntax:25 term:26 " ={" term "}[" term "]▷=∗ " term:25 : term
-syntax "|={" term "}▷=> " term : term
-syntax:25 term:26 " ={" term "}▷=∗ " term:25 : term
+syntax "|={" term "}[" term "]▷=> " term:26 : term
+syntax:25 term:26 " ={" term "}[" term "]▷=∗ " term:26 : term
+syntax "|={" term "}▷=> " term:26 : term
+syntax:25 term:26 " ={" term "}▷=∗ " term:26 : term
 
 macro_rules
   | `(iprop(|={%$tk $E1}[$E2]▷=> $P))   =>
@@ -129,10 +129,10 @@ delab_rule BIBase.wand
   | `($_ $Q iprop(|={$E₁}▷=> $P)) => do
     `(iprop($(← unpackIprop Q) ={$E₁}▷=∗ $P))
 
-syntax "|={" term "}[" term "]▷^" term "=> " term : term
-syntax:25 term:26 " ={" term "}[" term "]▷^" term "=∗ " term:25 : term
-syntax "|={" term "}▷^" term "=> " term : term
-syntax:25 term:26 " ={" term "}▷^" term "=∗ " term:25 : term
+syntax "|={" term "}[" term "]▷^" term "=> " term:26 : term
+syntax:25 term:26 " ={" term "}[" term "]▷^" term "=∗ " term:26 : term
+syntax "|={" term "}▷^" term "=> " term:26 : term
+syntax:25 term:26 " ={" term "}▷^" term "=∗ " term:26 : term
 
 macro_rules
   | `(iprop(|={%$tk $E1}[$E2]▷^$n=> $P))   =>
@@ -158,10 +158,10 @@ delab_rule BIBase.wand
   | `($_ $Q iprop(|={$E₁}▷^$n=> $P)) => do
     `(iprop($(← unpackIprop Q) ={$E₁}▷^$n=∗ $P))
 
-syntax "|={" term "}[" term "]▷=>^[" term "] " term : term
-syntax:25 term:26 " ={" term "}[" term "]▷=∗^[" term "] " term:25 : term
-syntax "|={" term "}▷=>^[" term "] " term : term
-syntax:25 term:26 " ={" term "}▷=∗^[" term "] " term:25 : term
+syntax "|={" term "}[" term "]▷=>^[" term "] " term:26 : term
+syntax:25 term:26 " ={" term "}[" term "]▷=∗^[" term "] " term:26 : term
+syntax "|={" term "}▷=>^[" term "] " term:26 : term
+syntax:25 term:26 " ={" term "}▷=∗^[" term "] " term:26 : term
 
 /-- Iterated step-taking fancy update `|={Eo}[Ei]▷=>^[n] P`. -/
 @[rocq_alias step_fupdN]
@@ -209,7 +209,7 @@ class BIFUpdate (PROP : Type _) [BI PROP] extends FUpd PROP where
   mono {E1 E2 : CoPset} {P Q : PROP} : (P ⊢ Q) → (|={E1,E2}=> P) ⊢ |={E1,E2}=> Q
   trans {E1 E2 E3 : CoPset} {P : PROP} : (|={E1,E2}=> |={E2,E3}=> P) ⊢ |={E1,E3}=> P
   mask_frame_right_strong {E1 E2 Ef : CoPset} {P : PROP} :
-    E1 ## Ef → (|={E1,E2}=> ⌜E2 ## Ef⌝ → P) ⊢ |={E1 ∪ Ef,E2 ∪ Ef}=> P
+    E1 ## Ef → (|={E1,E2}=> (⌜E2 ## Ef⌝ → P)) ⊢ |={E1 ∪ Ef,E2 ∪ Ef}=> P
   frame_right {E1 E2 : CoPset} {P R : PROP} : (|={E1,E2}=> P) ∗ R ⊢ |={E1,E2}=> P ∗ R
 
 attribute [instance] BIFUpdate.ne
@@ -421,7 +421,7 @@ theorem fupd_mask_subseteq {E1 E2 : CoPset} (h : E2 ⊆ E1) : ⊢ |={E1,E2}=> |=
 
 @[rocq_alias fupd_mask_frame_r']
 theorem fupd_mask_frame_right_strong {E1 E2 Ef : CoPset} {P : PROP} :
-    E1 ## Ef → (|={E1,E2}=> ⌜E2 ## Ef⌝ → P) ⊢ |={E1 ∪ Ef,E2 ∪ Ef}=> P :=
+    E1 ## Ef → (|={E1,E2}=> (⌜E2 ## Ef⌝ → P)) ⊢ |={E1 ∪ Ef,E2 ∪ Ef}=> P :=
   mask_frame_right_strong
 
 @[rocq_alias updates.fupd_intro]
@@ -540,7 +540,7 @@ theorem fupd_mask_frame {E E' E1 E2 : CoPset} {P : PROP} :
 @[rocq_alias fupd_mask_frame_acc]
 theorem fupd_mask_frame_acc {E E' E1 E2 : CoPset} {P Q : PROP} :
     E1 ⊆ E → (|={E1,E1 \ E2}=> Q) ⊢
-    (Q -∗ |={E \ E2,E'}=> (∀ R, (|={E1 \ E2,E1}=> R) -∗ |={E \ E2,E}=> R) -∗ P) -∗
+    (Q -∗ |={E \ E2,E'}=> ((∀ R, (|={E1 \ E2,E1}=> R) -∗ |={E \ E2,E}=> R) -∗ P)) -∗
     (|={E,E'}=> P) := fun hE => by
   have hmask : E \ E2 ⊆ (E1 \ E2) ∪ (E \ E1) := by
     intro x hx; rw [mem_diff] at hx
