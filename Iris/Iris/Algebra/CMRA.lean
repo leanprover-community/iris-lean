@@ -196,37 +196,31 @@ class OrderRefl (α : Type _) [HasOrder α] : Prop where
 
 /-- An element `x` is increasing if composing with it never shrinks a resource. Cores and units
 are increasing; in an affine algebra every element is. -/
-@[indexed SI]
-class Increasing {α : Type _} [OFE α] [Op α] [Ordered α] (x : α) : Prop where
+class Increasing {α : Type _} [HasOp α] [HasOrder α] (x : α) : Prop where
   increasing (y : α) : y ≼ₒ x • y
-
-variable (SI) in
-abbrev Increasingᵢ {α : Type _} [OFE α] [Op α] [Ordered α] (x : α) := Increasing x
 
 /-- The step-indexed extension inclusion: `y` is `x` composed with some frame. This is the
 inclusion of classical resource algebras. -/
 @[rocq_alias includedN]
-def IncludedN {α : Type _} [OFE α] [Op α] (n : SI) (x y : α) : Prop := ∃ z : α, y ≡{n}≡ x • z
+def IncludedN {α : Type _} [HasDist α] [HasOp α] (n : SI) (x y : α) : Prop :=
+  ∃ z : α, y ≡{n}≡ x • z
+
 @[inherit_doc] notation:50 x " ≼{" n "} " y:51 => IncludedN n x y
 
 /-- The extension inclusion: `y` is `x` composed with some frame. -/
 @[rocq_alias included]
-def Included {α : Type _} [OFE α] [Op α] (x y : α) : Prop := ∃ z : α, y = x • z
+def Included {α : Type _} [HasOp α] (x y : α) : Prop := ∃ z : α, y = x • z
 @[inherit_doc] infix:50 " ≼ " => Included
 
 /-- The extension inclusion is contained in the order: every element is increasing. -/
-@[indexed SI]
-class IncOrd (α : Type _) [OFE α] [Op α] [Ordered α] : Prop where
+class IncOrd (α : Type _) [HasOp α] [HasOrder α] : Prop where
   inc_ord {x y : α} : x ≼ y → x ≼ₒ y
 
-variable (SI) in
-abbrev IncOrdᵢ (α : Type _) [OFE α] [Op α] [Ordered α] := IncOrd α
-
-@[reducible] def ORA.Affine (α : Type _) [OFE α] [Op α] [Ordered α] : Prop := IncOrd α
+@[reducible] def ORA.Affine (α : Type _) [HasOp α] [HasOrder α] : Prop := IncOrd α
 
 /-- The order is contained in the extension inclusion: every ordered pair has a frame. -/
 @[indexed SI]
-class OrdInc (α : Type _) [OFE α] [Op α] [Ordered α] : Prop where
+class OrdInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop where
   ord_inc {x y : α} : x ≼ₒ y → x ≼ y
   ordN_incN {n} {x y : α} : x ≼ₒ{n} y → x ≼{n} y
 
