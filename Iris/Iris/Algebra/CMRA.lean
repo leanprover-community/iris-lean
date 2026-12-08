@@ -24,11 +24,11 @@ class HasOp (α : Type _) where
 
 /-- The underlying operation of a resource. -/
 @[indexed SI, rocq_alias Op]
-class Op (α : Type _) [OFE α] extends HasOp α where
-  op_ne : NonExpansive (op x)
+class Op (α : Type _) [OFE α] [HasOp α] : Prop where
+  op_ne {x : α} : NonExpansive (HasOp.op x)
 
 variable (SI) in
-abbrev Opᵢ (α : Type _) [OFE α] := Op α
+abbrev Opᵢ (α : Type _) [OFE α] [HasOp α] := Op α
 
 namespace Op
 
@@ -52,11 +52,12 @@ class HasPCore (α : Type _) where
 
 /-- The partial core operator for a resource algebra. -/
 @[indexed SI, rocq_alias PCore]
-class PCore (α : Type _) [OFE α] extends HasPCore α where
-  pcore_ne : x ≡{n}≡ y → pcore x = some cx → ∃ cy, pcore y = some cy ∧ cx ≡{n}≡ cy
+class PCore (α : Type _) [OFE α] [HasPCore α] : Prop where
+  pcore_ne {x y cx : α} : x ≡{n}≡ y → HasPCore.pcore x = some cx →
+    ∃ cy, HasPCore.pcore y = some cy ∧ cx ≡{n}≡ cy
 
 variable (SI) in
-abbrev PCoreᵢ (α : Type _) [OFE α] := PCore α
+abbrev PCoreᵢ (α : Type _) [OFE α] [HasPCore α] := PCore α
 
 namespace PCore
 
@@ -67,7 +68,7 @@ export HasPCore (pcore pcore_idem)
 def core [HasPCore α] (x : α) := (pcore x).getD x
 
 @[rocq_alias cmra_pcore_ne']
-instance instNonExpansivePcore [OFE α] [PCore α] : NonExpansive (pcore (α := α)) where
+instance instNonExpansivePcore [OFE α] [HasPCore α] [PCore α] : NonExpansive (pcore (α := α)) where
   ne n x {y} e := by
     suffices ∀ ox oy, pcore x = ox → pcore y = oy → pcore x ≡{n}≡ pcore y from
       this (pcore x) (pcore y) rfl rfl
@@ -111,30 +112,33 @@ class HasValid (α : Type _) where
   /-- The validity predicate. -/
   Valid : α → Prop
 
-/-- The validity predicates of a resource algebra.  -/
-@[indexed SI, rocq_alias Valid]
-class Valid (α : Type _) [OFE α] extends HasValid α where
+/-- The step-indexed ORA terms related to `Valid`. Prefer the `Valid` class instead. -/
+@[indexed SI, rocq_alias ValidN]
+class HasValidN (α : Type _) where
   /-- The step-indexed validity predicate. -/
   ValidN : SI → α → Prop
-  validN_ne : x ≡{n}≡ y → ValidN n x → ValidN n y
-  valid_iff_validN : Valid x ↔ ∀ n, ValidN n x
   validN_lt {n m : SI} {x : α} : ValidN n x → m < n → ValidN m x
 
-variable (SI) in
-abbrev Validᵢ (α : Type _) [OFE α] := Valid α
+/-- The validity predicates of a resource algebra.  -/
+@[indexed SI, rocq_alias Valid]
+class Valid (α : Type _) [OFE α] [HasValid α] [HasValidN α] : Prop where
+  validN_ne {n} {x y : α} : x ≡{n}≡ y → HasValidN.ValidN n x → HasValidN.ValidN n y
+  valid_iff_validN {x : α} : HasValid.Valid x ↔ ∀ n, HasValidN.ValidN n x
 
-#rocq_ignore ValidN "Merged into the `Valid` type class"
+variable (SI) in
+abbrev Validᵢ (α : Type _) [OFE α] [HasValid α] [HasValidN α] := Valid α
 
 namespace Valid
 
 -- NOTE: The linter here complains that `Valid` is duplicted here.
 set_option linter.iris.dupNamespace false in
 export HasValid (Valid)
+export HasValidN (ValidN validN_lt)
 
 @[inherit_doc] prefix:50 "✓ " => Valid.Valid
 @[inherit_doc] notation:50 "✓{" n "} " x:51 => Valid.ValidN n x
 
-theorem validN_succ [SIdxSucc SI] [OFE α] [Iris.Valid α] {n} {x : α} : ✓{succᵢ n} x → ✓{n} x :=
+theorem validN_succ [SIdxSucc SI] [HasValidN α] {n} {x : α} : ✓{succᵢ n} x → ✓{n} x :=
   (validN_lt · (SIdx.lt_succ_self n))
 
 end Valid
@@ -146,61 +150,68 @@ class HasOrder (α : Type _) where
   Order : α → α → Prop
   ord_trans {x y z : α} : Order x y → Order y z → Order x z
 
-/-- The ordering predicate on a resource algebra. -/
+/-- The step-indexed ORA terms related to `Order`. Prefer the `Ordered` class instead. -/
 @[indexed SI]
-class Ordered (α : Type _) [OFE α] extends HasOrder α where
+class HasOrderN (α : Type _) where
   /-- The indexed ordering predicate. This is the generic ORA order predicate; if your ORA is
-  `OrdInc`, the lemma `ordN_incN` converts it to the extension order typical of Iris CMRAs. -/
+  `OrdIncN`, the lemma `ordN_incN` converts it to the extension order typical of Iris CMRAs. -/
   OrderN : SI → α → α → Prop
-  ordN_ne {n} {x x' y y' : α} : x ≡{n}≡ x' → y ≡{n}≡ y' → OrderN n x y → OrderN n x' y'
   ordN_lt {n m : SI} {x y : α} : OrderN n x y → m < n → OrderN m x y
   ordN_trans {n} {x y z : α} : OrderN n x y → OrderN n y z → OrderN n x z
-  ordN_of_ord {x y : α} (n) : Order x y → OrderN n x y
+
+/-- The ordering predicate on a resource algebra. -/
+@[indexed SI]
+class Ordered (α : Type _) [OFE α] [HasOrder α] [HasOrderN α] : Prop where
+  ordN_ne {n} {x x' y y' : α} : x ≡{n}≡ x' → y ≡{n}≡ y' →
+    HasOrderN.OrderN n x y → HasOrderN.OrderN n x' y'
+  ordN_of_ord {x y : α} (n) : HasOrder.Order x y → HasOrderN.OrderN n x y
 
 variable (SI) in
-abbrev Orderedᵢ (α : Type _) [OFE α] := Ordered α
+abbrev Orderedᵢ (α : Type _) [OFE α] [HasOrder α] [HasOrderN α] := Ordered α
 
 namespace Ordered
 
 export HasOrder (Order ord_trans)
+export HasOrderN (OrderN ordN_lt ordN_trans)
 
 @[inherit_doc] notation:50 x " ≼ₒ{" n "} " y:51 => OrderN n x y
 @[inherit_doc] infix:50 " ≼ₒ " => Order
 
-variable [OFE α]
-
-theorem ordN_succ [SIdxSucc SI] {n} [Ordered α] {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y :=
+theorem ordN_succ [SIdxSucc SI] [HasOrderN α] {n} {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y :=
   (ordN_lt · (SIdx.lt_succ_self n))
 
+variable [OFE α] [HasOrderN α]
+
 /-- The reflexive closure of the step-indexed order. -/
-def OrderNR (n : SI) [Ordered α] (x y : α) : Prop := x ≡{n}≡ y ∨ x ≼ₒ{n} y
+def OrderNR (n : SI) (x y : α) : Prop := x ≡{n}≡ y ∨ x ≼ₒ{n} y
 @[inherit_doc] notation:50 x " ≼ₒ*{" n "} " y:51 => OrderNR n x y
 
 /-- The reflexive closure of the order. -/
 def OrderR [HasOrder α] (x y : α) : Prop := x = y ∨ x ≼ₒ y
 @[inherit_doc] infix:50 " ≼ₒ* " => OrderR
 
-theorem OrderN.ordNR {n} [Ordered α] {x y : α} : x ≼ₒ{n} y → x ≼ₒ*{n} y := .inr
+theorem _root_.Iris.HasOrderN.OrderN.ordNR {n} {x y : α} : x ≼ₒ{n} y → x ≼ₒ*{n} y := .inr
 
 theorem _root_.Iris.HasOrder.Order.ordR [HasOrder α] {x y : α} : x ≼ₒ y → x ≼ₒ* y := .inr
 
-@[refl] theorem OrderNR.rfl {n} [Ordered α] {x : α} : x ≼ₒ*{n} x := .inl .rfl
+@[refl] theorem OrderNR.rfl {n} {x : α} : x ≼ₒ*{n} x := .inl .rfl
 @[refl] theorem OrderR.rfl [HasOrder α] {x : α} : x ≼ₒ* x := .inl (Eq.refl x)
 
-theorem OrderNR.ne {n} [Ordered α] {x x' y y' : α} (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ y') :
-    x ≼ₒ*{n} y → x' ≼ₒ*{n} y'
+theorem OrderNR.ne {n} [HasOrder α] [Ordered α] {x x' y y' : α} (ex : x ≡{n}≡ x')
+    (ey : y ≡{n}≡ y') : x ≼ₒ*{n} y → x' ≼ₒ*{n} y'
   | .inl e => .inl (ex.symm.trans (e.trans ey))
   | .inr h => .inr (ordN_ne ex ey h)
 
-theorem OrderNR.succ [SIdxSucc SI] {n} [Ordered α] {x y : α} : x ≼ₒ*{succᵢ n} y → x ≼ₒ*{n} y
+theorem OrderNR.succ [SIdxSucc SI] {n} {x y : α} : x ≼ₒ*{succᵢ n} y → x ≼ₒ*{n} y
   | .inl e => .inl (e.le SIdx.le_succ_diag_r)
   | .inr h => .inr (ordN_succ h)
 
-theorem OrderNR.lt {n m} [Ordered α] {x y : α} : x ≼ₒ*{n} y → m < n → x ≼ₒ*{m} y
+theorem OrderNR.lt {n m} {x y : α} : x ≼ₒ*{n} y → m < n → x ≼ₒ*{m} y
   | .inl e, h => .inl (e.lt h)
   | .inr o, h => .inr (ordN_lt o h)
 
-theorem OrderNR.trans {n} [Ordered α] {x y z : α} : x ≼ₒ*{n} y → y ≼ₒ*{n} z → x ≼ₒ*{n} z
+theorem OrderNR.trans {n} [HasOrder α] [Ordered α] {x y z : α} :
+    x ≼ₒ*{n} y → y ≼ₒ*{n} z → x ≼ₒ*{n} z
   | .inl e₁, .inl e₂ => .inl (e₁.trans e₂)
   | .inl e₁, .inr h₂ => .inr (ordN_ne e₁.symm .rfl h₂)
   | .inr h₁, .inl e₂ => .inr (ordN_ne .rfl e₂ h₁)
@@ -211,7 +222,7 @@ theorem OrderR.trans [HasOrder α] {x y z : α} : x ≼ₒ* y → y ≼ₒ* z �
   | h₁, .inl e₂ => e₂ ▸ h₁
   | .inr h₁, .inr h₂ => .inr (ord_trans h₁ h₂)
 
-theorem OrderR.ordNR (n) [Ordered α] {x y : α} : x ≼ₒ* y → x ≼ₒ*{n} y
+theorem OrderR.ordNR (n) [HasOrder α] [Ordered α] {x y : α} : x ≼ₒ* y → x ≼ₒ*{n} y
   | .inl e => .inl (e ▸ .rfl)
   | .inr h => .inr (ordN_of_ord n h)
 
@@ -281,6 +292,11 @@ theorem op_mono [HasOp α] {x x' y y' : α} (hx : x ≼ x') (hy : y ≼ y') :
 
 #rocq_ignore cmra_mono' "Use cmra_mono"
 
+/-- The extension order as a `HasOrder` instance. -/
+@[reducible] def extHasOrder [HasOp α] : HasOrder α where
+  Order := Included
+  ord_trans := inc_trans
+
 end ORA
 
 /-- The extension inclusion is contained in the order: every element is increasing. -/
@@ -290,20 +306,24 @@ class IncOrd (α : Type _) [HasOp α] [HasOrder α] : Prop where
 @[reducible] def ORA.Affine (α : Type _) [HasOp α] [HasOrder α] : Prop := IncOrd α
 
 /-- The order is contained in the extension inclusion: every ordered pair has a frame. -/
-@[indexed SI]
-class OrdInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop where
+class OrdInc (α : Type _) [HasOp α] [HasOrder α] : Prop where
   ord_inc {x y : α} : x ≼ₒ y → x ≼ y
+
+/-- The step-indexed order is contained in the step-indexed extension inclusion. -/
+@[indexed SI]
+class OrdIncN (α : Type _) [OFE α] [HasOp α] [HasOrderN α] : Prop where
   ordN_incN {n} {x y : α} : x ≼ₒ{n} y → x ≼{n} y
 
 variable (SI) in
-abbrev OrdIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := OrdInc α
+abbrev OrdIncNᵢ (α : Type _) [OFE α] [HasOp α] [HasOrderN α] := OrdIncN α
 
 /-- The order is the extension inclusion. -/
 @[indexed SI]
-class abbrev IsInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop := IncOrd α, OrdInc α
+class abbrev IsInc (α : Type _) [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] : Prop :=
+  IncOrd α, OrdInc α, OrdIncN α
 
 variable (SI) in
-abbrev IsIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := IsInc α
+abbrev IsIncᵢ (α : Type _) [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] := IsInc α
 
 namespace IncOrd
 
@@ -318,21 +338,23 @@ theorem of_increasing [HasOp α] [HasOrder α] (h : ∀ x : α, Increasing x) : 
 instance instIncreasingOfIncOrd [HasOp α] [HasOrder α] [IncOrd α] (x : α) : Increasing x :=
   increasing x
 
-theorem incN_ordN [OFE α] [HasOp α] [Ordered α] [IncOrd α] {n} {x y : α} : x ≼{n} y → x ≼ₒ{n} y
+theorem incN_ordN [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] [Ordered α] [IncOrd α] {n}
+    {x y : α} : x ≼{n} y → x ≼ₒ{n} y
   | ⟨z, hz⟩ => Ordered.ordN_ne .rfl hz.symm (Ordered.ordN_of_ord n (IncOrd.inc_ord ⟨z, rfl⟩))
 
 end IncOrd
 
-theorem inc_iff_ord [OFE α] [HasOp α] [Ordered α] [IsInc α] {x y : α} :
+theorem inc_iff_ord [HasOp α] [HasOrder α] [IncOrd α] [OrdInc α] {x y : α} :
     x ≼ y ↔ x ≼ₒ y :=
   ⟨IncOrd.inc_ord, OrdInc.ord_inc⟩
 
-theorem incN_iff_ordN [OFE α] [HasOp α] [Ordered α] [IsInc α] {n} {x y : α} :
+theorem incN_iff_ordN [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] [Ordered α] [IsInc α] {n}
+    {x y : α} :
     x ≼{n} y ↔ x ≼ₒ{n} y :=
-  ⟨IncOrd.incN_ordN, OrdInc.ordN_incN⟩
+  ⟨IncOrd.incN_ordN, OrdIncN.ordN_incN⟩
 
 namespace ORA
-variable [OFE α]
+variable [OFE α] [HasOp α]
 
 export Op (op assoc comm op? op_ne)
 export PCore (pcore pcore_ne pcore_idem core)
@@ -345,9 +367,9 @@ theorem op_right_dist [Op α] (x : α) {y z : α} (e : y ≡{n}≡ z) : x • y 
 theorem _root_.Iris.OFE.Dist.op_r [Op α] {x y z : α} : y ≡{n}≡ z → x • y ≡{n}≡ x • z :=
   op_right_dist _
 
-theorem op_commN [HasOp α] {x y : α} : x • y ≡{n}≡ y • x := .of_eq comm
+theorem op_commN {x y : α} : x • y ≡{n}≡ y • x := .of_eq comm
 
-theorem op_assocN [HasOp α] {x y z : α} : x • (y • z) ≡{n}≡ (x • y) • z := .of_eq assoc
+theorem op_assocN {x y z : α} : x • (y • z) ≡{n}≡ (x • y) • z := .of_eq assoc
 
 theorem op_left_dist [Op α] {x y : α} (z : α) (e : x ≡{n}≡ y) : x • z ≡{n}≡ y • z :=
   op_commN.trans <| e.op_r.trans op_commN
@@ -373,7 +395,7 @@ theorem opM_left_dist [Op α] {n} {x y : α} (z : Option α) (e : x ≡{n}≡ y)
 theorem opM_right_dist [Op α] {n} (x : α) {y z : Option α} (e : y ≡{n}≡ z) : x •? y ≡{n}≡ x •? z :=
   Dist.rfl.opM e
 
-theorem op_opM_assoc_dist [HasOp α] (x y : α) (mz : Option α) :
+theorem op_opM_assoc_dist (x y : α) (mz : Option α) :
     (x • y) •? mz ≡{n}≡ x • (y •? mz) := by
   unfold op?; cases mz <;> simp [op_assocN, Dist.symm]
 
@@ -394,7 +416,7 @@ instance [Op α] {n : SI} : Trans (Dist (α := α) n) (IncludedN n) (IncludedN n
   trans := incN_of_dist_of_incN
 
 @[rocq_alias cmra_included_includedN]
-theorem incN_of_inc [HasOp α] (n) {x y : α} : x ≼ y → x ≼{n} y
+theorem incN_of_inc (n) {x y : α} : x ≼ y → x ≼{n} y
   | ⟨z, hz⟩ => ⟨z, hz.dist⟩
 
 #rocq_ignore cmra_included_proper "OFE is Leibniz; use equality"
@@ -430,20 +452,20 @@ instance [Op α] : Trans (IncludedN (α := α) n) (IncludedN n) (IncludedN n) wh
   trans := incN_trans
 
 @[rocq_alias cmra_includedN_le]
-theorem incN_of_incN_le [HasOp α] {n n'} {x y : α} (l1 : n' ≤ n) : x ≼{n} y → x ≼{n'} y
+theorem incN_of_incN_le {n n'} {x y : α} (l1 : n' ≤ n) : x ≼{n} y → x ≼{n'} y
   | ⟨z, hz⟩ => ⟨z, Dist.le hz l1⟩
 
-theorem inc0_of_incN [HasOp α] {n} {x y : α} : x ≼{n} y → x ≼{0} y := incN_of_incN_le (SIdx.le_0_l)
+theorem inc0_of_incN {n} {x y : α} : x ≼{n} y → x ≼{0} y := incN_of_incN_le (SIdx.le_0_l)
 
 @[rocq_alias cmra.cmra_includedN_S]
-theorem incN_of_incN_succ [SIdxSucc SI] [HasOp α] {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y :=
+theorem incN_of_incN_succ [SIdxSucc SI] {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y :=
   incN_of_incN_le SIdx.le_succ_diag_r
 
 @[rocq_alias cmra_includedN_l]
-theorem incN_op_left [HasOp α] (n) (x y : α) : x ≼{n} x • y := ⟨y, Dist.rfl⟩
+theorem incN_op_left (n) (x y : α) : x ≼{n} x • y := ⟨y, Dist.rfl⟩
 
 @[rocq_alias cmra_includedN_r]
-theorem incN_op_right [HasOp α] (n) (x y : α) : y ≼{n} x • y := ⟨x, op_commN⟩
+theorem incN_op_right (n) (x y : α) : y ≼{n} x • y := ⟨x, op_commN⟩
 
 @[rocq_alias cmra_monoN_l]
 theorem op_monoN_right [Op α] {n x y} (z : α) : x ≼{n} y → z • x ≼{n} z • y
@@ -460,17 +482,22 @@ theorem op_monoN [Op α] {n} {x x' y y' : α} (hx : x ≼{n} x') (hy : y ≼{n} 
 
 #rocq_ignore cmra_monoN' "Use cmra_monoN"
 
-/-- The extension order as an `Ordered` instance. Use this to set an extension order on your ORA. -/
-@[reducible] def extOrdered [Op α] : Ordered α where
+/-- The step-indexed extension order as a `HasOrderN` instance. -/
+@[reducible] def extHasOrderN [Op α] : HasOrderN α where
   OrderN := IncludedN
-  Order := Included
-  ordN_ne := incN_ne
   ordN_lt h hlt := incN_of_incN_le (SIdx.lt_le_incl hlt) h
   ordN_trans := incN_trans
-  ord_trans := inc_trans
-  ordN_of_ord n h := incN_of_inc n h
+
+/-- The extension order as an `Ordered` instance. Use this to set an extension order on your ORA. -/
+theorem extOrdered [Op α] :
+    letI := extHasOrder (α := α); letI := extHasOrderN (α := α); Ordered α :=
+  letI := extHasOrder (α := α); letI := extHasOrderN (α := α)
+  { ordN_ne := incN_ne
+    ordN_of_ord n h := incN_of_inc n h }
 
 end ORA
+
+/-
 
 /-! ## Ordered resource algebras -/
 
@@ -3817,3 +3844,4 @@ instance ofDiscreteORAData_discrete [OFE α] [OFE.Discrete α] (d : DiscreteORAD
 end ORA
 end CmraMixin
 end Iris
+-/
