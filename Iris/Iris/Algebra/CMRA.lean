@@ -47,20 +47,23 @@ def op? (x : α) : Option α → α
 
 end Op
 
+/-- The index-free ORA terms related to `pcore`. Prefer the `PCore` class instead. -/
 class HasPCore (α : Type _) where
   pcore : α → Option α
+  pcore_idem : pcore x = some cx → pcore cx = some cx
 
 /-- The partial core operator for a resource algebra. -/
 @[indexed SI, rocq_alias PCore]
 class PCore (α : Type _) [OFE α] extends HasPCore α where
   pcore_ne : x ≡{n}≡ y → pcore x = some cx → ∃ cy, pcore y = some cy ∧ cx ≡{n}≡ cy
-  pcore_idem : pcore x = some cx → pcore cx = some cx
 
 variable (SI) in
 abbrev PCoreᵢ (α : Type _) [OFE α] := PCore α
 
 namespace PCore
-export HasPCore (pcore)
+
+export HasPCore (pcore pcore_idem)
+
 variable [OFE α] [PCore α]
 
 /-- The total core operation. -/
