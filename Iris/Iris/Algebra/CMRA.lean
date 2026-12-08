@@ -36,7 +36,7 @@ export HasOp (op assoc comm)
 
 @[inherit_doc] infix:60 " • " => op
 
-variable [OFE α] [Op α]
+variable [OFE α] [HasOp α]
 
 /-- The composition operation with an optional right argument. -/
 @[rocq_alias opM]
@@ -64,7 +64,7 @@ namespace PCore
 
 export HasPCore (pcore pcore_idem)
 
-variable [OFE α] [HasPCore α]
+variable [HasPCore α]
 
 /-- The total core operation. -/
 @[rocq_alias core]
@@ -229,10 +229,10 @@ abbrev OrdIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := OrdInc α
 
 /-- The order is the extension inclusion. -/
 @[indexed SI]
-class IsInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop extends IncOrd α, OrdInc α
+class abbrev IsInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop := IncOrd α, OrdInc α
 
 variable (SI) in
-abbrev IsIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := IsInc α
+class abbrev IsIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := IsInc α
 
 namespace IncOrd
 
