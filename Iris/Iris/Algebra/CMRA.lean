@@ -497,29 +497,46 @@ theorem extOrdered [Op α] :
 
 end ORA
 
-/-
-
 /-! ## Ordered resource algebras -/
+
+/-- The index-free terms and laws of an ordered resource algebra. Prefer the `ORA` class instead. -/
+class HasORA (α : Type _) extends HasOp α, HasPCore α, HasValid α, HasOrder α where
+  valid_op_left {x y : α} : ✓ (x • y) → ✓ x
+  pcore_op_left {x cx : α} : pcore x = some cx → cx • x = x
+  op_mono_left_ord {x y : α} (z : α) : x ≼ₒ y → x • z ≼ₒ y • z
+  valid_of_ord {x y : α} : x ≼ₒ y → ✓ y → ✓ x
+  pcore_mono_ord {x y cx : α} : x ≼ₒ y → pcore x = some cx → ∃ cy, pcore y = some cy ∧ cx ≼ₒ cy
+  pcore_order_op {x cx : α} : pcore x = some cx → ∀ y, ∃ cxy, pcore (x • y) = some cxy ∧ cx ≼ₒ cxy
+  pcore_increasing {x cx : α} : pcore x = some cx → Increasing cx
+
+/-- The step-indexed terms of an ordered resource algebra. Prefer the `ORA` class instead. -/
+@[indexed SI]
+class ORAData (α : Type _) extends OFE α, HasORA α, HasValidN α, HasOrderN α where
+  extend {n} {x y₁ y₂ : α} : ✓{n} x → x ≡{n}≡ y₁ • y₂ →
+    Σ' z₁ z₂ : α, x = z₁ • z₂ ∧ z₁ ≡{n}≡ y₁ ∧ z₂ ≡{n}≡ y₂
+
+variable (SI) in
+abbrev ORADataᵢ (α : Type _) := ORAData α
+
+/-- The step-indexed laws of an ordered resource algebra. Prefer the `ORA` class instead. -/
+@[indexed SI]
+class IsORA (α : Type _) [ORAData α] : Prop extends Op α, PCore α, Valid α, Ordered α where
+  validN_op_left {n} {x y : α} : ✓{n} (x • y) → ✓{n} x
+  op_monoN_left_ord {n} {x y : α} (z : α) : x ≼ₒ{n} y → x • z ≼ₒ{n} y • z
+  validN_of_ordN {n} {x y : α} : x ≼ₒ{n} y → ✓{n} y → ✓{n} x
+  pcore_monoN_ord {n} {x y cx : α} : x ≼ₒ{n} y → HasPCore.pcore x = some cx →
+    ∃ cy, HasPCore.pcore y = some cy ∧ cx ≼ₒ{n} cy
+  increasing_closed {n} {x y : α} : Increasing x → x ≼ₒ*{n} y → Increasing y
+  ordN_extend {n sn} {x y : α} : IsSucc n sn → ✓{n} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{sn} y ∧ z ≡{n}≡ x
+
+variable (SI) in
+abbrev IsORAᵢ (α : Type _) [ORAData α] := IsORA α
 
 /-- An ordered resource algebra: composition, core and validity together with the laws relating
 them, and a step-indexed order that they respect. The order is neither required to be reflexive
 (`OrderRefl`) nor to contain the extension inclusion (`IncOrd`). -/
 @[indexed SI]
-class ORA (α : Type _) extends OFE α, Op α, PCore α, Valid α, Ordered α where
-  validN_op_left {n} {x y : α} : ✓{n} (x • y) → ✓{n} x
-  pcore_op_left {x cx : α} : pcore x = some cx → cx • x = x
-  extend {n} {x y₁ y₂ : α} : ✓{n} x → x ≡{n}≡ y₁ • y₂ →
-    Σ' z₁ z₂ : α, x = z₁ • z₂ ∧ z₁ ≡{n}≡ y₁ ∧ z₂ ≡{n}≡ y₂
-  op_monoN_left_ord {n} {x y : α} (z : α) : x ≼ₒ{n} y → x • z ≼ₒ{n} y • z
-  op_mono_left_ord {x y : α} (z : α) : x ≼ₒ y → x • z ≼ₒ y • z
-  validN_of_ordN {n} {x y : α} : x ≼ₒ{n} y → ✓{n} y → ✓{n} x
-  pcore_monoN_ord {n} {x y cx : α} : x ≼ₒ{n} y → pcore x = some cx →
-    ∃ cy, pcore y = some cy ∧ cx ≼ₒ{n} cy
-  pcore_mono_ord {x y cx : α} : x ≼ₒ y → pcore x = some cx → ∃ cy, pcore y = some cy ∧ cx ≼ₒ cy
-  pcore_order_op {x cx : α} : pcore x = some cx → ∀ y, ∃ cxy, pcore (x • y) = some cxy ∧ cx ≼ₒ cxy
-  pcore_increasing {x cx : α} : pcore x = some cx → Increasing cx
-  increasing_closed {n} {x y : α} : Increasing x → x ≼ₒ*{n} y → Increasing y
-  ordN_extend {n sn} {x y : α} : IsSucc n sn → ✓{n} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{sn} y ∧ z ≡{n}≡ x
+class abbrev ORA (α : Type _) := ORAData α, IsORA α
 
 variable (SI) in
 abbrev ORAᵢ (α : Type _) := ORA α
@@ -530,7 +547,16 @@ abbrev ORAᵢ (α : Type _) := ORA α
   "Bundled record of RA laws; Lean passes them as arguments to `CMRA.ofDiscrete`."
 
 namespace ORA
+
+export HasORA (valid_op_left pcore_op_left op_mono_left_ord valid_of_ord pcore_mono_ord
+  pcore_order_op pcore_increasing)
+export ORAData (extend)
+export IsORA (validN_op_left op_monoN_left_ord validN_of_ordN pcore_monoN_ord increasing_closed
+  ordN_extend)
+
 variable [ORA α]
+
+/-
 
 @[indexed SI, rocq_alias CoreId]
 class CoreId (x : α) where
