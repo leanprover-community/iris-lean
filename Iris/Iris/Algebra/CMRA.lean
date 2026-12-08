@@ -18,20 +18,20 @@ local stepindex SI
 class HasOp (α : Type _) where
   /-- The composition operation. -/
   op : α → α → α
+  assoc : op x (op y z) = op (op x y) z
+  comm : op x y = op y x
 
 /-- The underlying operation of a resource. -/
 @[indexed SI, rocq_alias Op]
 class Op (α : Type _) [OFE α] extends HasOp α where
   op_ne : NonExpansive (op x)
-  assoc : op x (op y z) = op (op x y) z
-  comm : op x y = op y x
 
 variable (SI) in
 abbrev Opᵢ (α : Type _) [OFE α] := Op α
 
 namespace Op
 
-export HasOp (op)
+export HasOp (op assoc comm)
 
 @[inherit_doc] infix:60 " • " => op
 
@@ -244,10 +244,10 @@ section
 variable {α : Type _} [OFE α] [Op α] [Ordered α]
 
 theorem IncOrd.increasing [IncOrd α] (x : α) : Increasing x :=
-  ⟨fun _ => IncOrd.inc_ord ⟨x, Op.comm⟩⟩
+  ⟨fun _ => IncOrd.inc_ord ⟨x, HasOp.comm⟩⟩
 
 theorem IncOrd.of_increasing (h : ∀ x : α, Increasing x) : IncOrd α where
-  inc_ord {x _} := fun ⟨z, e⟩ => by subst e; rw [Op.comm]; exact (h z).increasing x
+  inc_ord {x _} := fun ⟨z, e⟩ => by subst e; rw [HasOp.comm]; exact (h z).increasing x
 
 instance instIncreasingOfIncOrd [IncOrd α] (x : α) : Increasing x := IncOrd.increasing x
 
@@ -267,7 +267,7 @@ end
 namespace ORA
 variable [OFE α] [Op α]
 
-export Op (op op? op_ne assoc comm)
+export Op (op assoc comm op? op_ne)
 export PCore (pcore pcore_ne pcore_idem core)
 export Valid (Valid ValidN validN_ne valid_iff_validN validN_lt validN_succ)
 export IsTotal (total)
@@ -957,7 +957,8 @@ theorem core_mono {x y : α} (Hinc : x ≼ y) : core x ≼ core y := by
   have ⟨z, hz⟩ := Hinc
   rw [hz]; exact core_op_mono x z
 
-theorem inc_refl (x : α) : x ≼ x := ⟨core x, (Op.comm.trans (pcore_op_left (pcore_eq_core x))).symm⟩
+theorem inc_refl (x : α) : x ≼ x :=
+  ⟨core x, (HasOp.comm.trans (pcore_op_left (pcore_eq_core x))).symm⟩
 
 end total
 
@@ -1107,7 +1108,7 @@ instance (priority := low) UCMRA.ofIsInc [UORA α] [IsInc α] : UCMRA α := {}
   unit_valid := d.unit_valid
   unit_left_id := d.unit_left_id
   pcore_unit := d.pcore_unit
-  ord_refl _ := IncOrd.inc_ord ⟨d.unit, (Op.comm.trans d.unit_left_id).symm⟩
+  ord_refl _ := IncOrd.inc_ord ⟨d.unit, (HasOp.comm.trans d.unit_left_id).symm⟩
 
 @[indexed SI]
 class IsUnit [ORA α] (ε : α) : Prop where
