@@ -1413,9 +1413,9 @@ theorem of_dist {n} {x y : α} (h : Increasing x) (e : x ≡{n}≡ y) : Increasi
   h.of_ordNR (.inl e)
 theorem of_ordN {n} {x y : α} (h : Increasing x) (hxy : x ≼ₒ{n} y) : Increasing y :=
   h.of_ordNR (.inr hxy)
-theorem of_ord {x y : α} (h : Increasing x) (hxy : x ≼ₒ y) : Increasing y :=
-  h.of_ordN (ordN_of_ord 0 hxy)
-theorem of_ordR {x y : α} (h : Increasing x) : x ≼ₒ* y → Increasing y
+theorem of_ord [HasORA α] {x y : α} (h : Increasing x) (hxy : x ≼ₒ y) : Increasing y where
+  increasing z := ord_trans (h.increasing z) (op_mono_left_ord z hxy)
+theorem of_ordR [HasORA α] {x y : α} (h : Increasing x) : x ≼ₒ* y → Increasing y
   | .inl e => e ▸ h
   | .inr hxy => h.of_ord hxy
 
@@ -2293,8 +2293,6 @@ def mapCodHomC {α : Type _} {β₁ β₂ : α → Type _}
 
 end DiscreteFunO
 
-/-
-
 section DiscreteFunURF
 open ORA
 
@@ -2332,39 +2330,37 @@ section option
 
 open ORA Iris.Option Iris.OFE.Option
 
-variable [ORA α]
+@[simp]
+def optionCore [HasPCore α] (x : Option α) : Option α := x.bind pcore
 
 @[simp]
-def optionCore (x : Option α) : Option α := x.bind pcore
-
-@[simp]
-def optionOp (x y : Option α) : Option α :=
+def optionOp [HasOp α] (x y : Option α) : Option α :=
   match x, y with
   | some x', some y' => some (op x' y')
   | none, _ => y
   | _, none => x
 
 @[simp]
-def optionValidN (n : SI) : Option α → Prop
+def optionValidN [HasValidN α] (n : SI) : Option α → Prop
   | some x => ✓{n} x
   | none => True
 
 @[simp]
-def optionValid : Option α → Prop
+def optionValid [HasValid α] : Option α → Prop
   | some x => ✓ x
   | none => True
 
 /-- The step-indexed order on `Option α`: `none` lies below `none` and below every increasing
 element, `some` is monotone up to `n`-equivalence, and nothing but `none` lies below `none`. -/
 @[simp]
-def optionOrderN (n : SI) : Option α → Option α → Prop
+def optionOrderN [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] (n : SI) : Option α → Option α → Prop
   | none, none => True
   | none, some y => Increasing y
   | some x, some y => x ≼ₒ*{n} y
   | some _, none => False
 
 @[simp]
-def optionOrder : Option α → Option α → Prop
+def optionOrder [HasOp α] [HasOrder α] : Option α → Option α → Prop
   | none, none => True
   | none, some y => Increasing y
   | some x, some y => x ≼ₒ* y
@@ -2373,21 +2369,62 @@ def optionOrder : Option α → Option α → Prop
 namespace Option
 
 @[reducible, rocq_alias option_op_instance]
-def raOp : Op (Option α) where
+def raHasOp [HasOp α] : HasOp (Option α) where
   op := optionOp
-  op_ne.ne n x1 x2 H := by
-    rename_i x
-    rcases x1, x2, x with ⟨_|_, _|_, _|_⟩ <;> simp_all [op_right_dist]
   assoc {x y z} := by
     rcases x, y, z with ⟨_|_, _|_, _|_⟩ <;> first | rfl | exact congrArg some assoc
   comm {x y} := by
     rcases x, y with ⟨_|_, _|_⟩ <;> first | rfl | exact congrArg some comm
 
 @[reducible, rocq_alias option_pcore_instance]
-def raPCore : PCore (Option α) where
+def raHasPCore [HasPCore α] : HasPCore (Option α) where
   pcore x := some (optionCore x)
-  pcore_ne {n} x y cx H := by
-    simp only [Option.some.injEq]; rintro rfl
+  pcore_idem := by
+    rintro (_|x) <;> simp
+    rcases H : pcore x with _|y <;> simp
+    exact pcore_idem H
+
+@[reducible, rocq_alias option_valid_instance]
+def raHasValid [HasValid α] : HasValid (Option α) where
+  Valid := optionValid
+
+@[reducible, rocq_alias option_validN_instance]
+def raHasValidN [HasValidN α] : HasValidN (Option α) where
+  ValidN := optionValidN
+  validN_lt {_ _ x} h hlt := match x, h with
+    | none, _ => trivial
+    | some _, h => validN_lt h hlt
+
+@[reducible] def raHasOrder [HasORA α] : HasOrder (Option α) where
+  Order := optionOrder
+  ord_trans {x y z} h₁ h₂ := by
+    rcases x, y, z with ⟨_|x, _|y, _|z⟩ <;> simp_all
+    · exact h₁.of_ordR h₂
+    · exact Ordered.OrderR.trans h₁ h₂
+
+variable [ORA α]
+
+@[reducible] def raHasOrderN : HasOrderN (Option α) where
+  OrderN := optionOrderN
+  ordN_lt {n m x y} h hlt := by
+    rcases x, y with ⟨_|x, _|y⟩ <;> simp_all
+    exact Ordered.OrderNR.lt h hlt
+  ordN_trans {n x y z} h₁ h₂ := by
+    rcases x, y, z with ⟨_|x, _|y, _|z⟩ <;> simp_all
+    · exact h₁.of_ordNR h₂
+    · exact Ordered.OrderNR.trans h₁ h₂
+
+section
+attribute [local instance] raHasOp raHasPCore raHasValid raHasValidN raHasOrder raHasOrderN
+
+theorem raOp : Op (Option α) where
+  op_ne.ne n x1 x2 H := by
+    rename_i x
+    rcases x1, x2, x with ⟨_|_, _|_, _|_⟩ <;> simp_all [Op.op, op_right_dist]
+
+theorem raPCore : PCore (Option α) where
+  pcore_ne {n x y cx} H := by
+    simp only [PCore.pcore, Option.some.injEq]; rintro rfl
     refine ⟨_, rfl, ?_⟩
     rcases x, y with ⟨_|x, _|y⟩ <;> simp_all [optionCore]
     cases Hv : pcore x <;> cases Hv' : pcore y
@@ -2397,47 +2434,24 @@ def raPCore : PCore (Option α) where
     · obtain ⟨_, Hw1, Hw2⟩ := pcore_ne H Hv
       cases Hv'.symm.trans Hw1
       exact Hw2
-  pcore_idem := by
-    rintro (_|x) <;> simp
-    rcases H : pcore x with _|y <;> simp
-    exact pcore_idem H
 
-@[reducible, rocq_alias option_valid_instance, rocq_alias option_validN_instance]
-def raValid : _root_.Iris.Valid (Option α) where
-  ValidN := optionValidN
-  Valid := optionValid
-  validN_ne {n} x y H := by
-    rcases x, y with ⟨_|_, _|_⟩ <;> simp_all [Dist]
+theorem raValid : Iris.Valid (Option α) where
+  validN_ne {n x y} H := by
+    rcases x, y with ⟨_|_, _|_⟩ <;> simp_all [Valid.ValidN, Dist]
     exact Dist.validN H |>.mp
   valid_iff_validN {x} := by
-    rcases x with ⟨_|_⟩ <;> simp [valid_iff_validN]
-  validN_lt {n m x} h hlt := match x, h with
-    | none, _ => trivial
-    | some _, h => validN_lt h hlt
+    rcases x with ⟨_|_⟩ <;> simp [Valid.Valid, Valid.ValidN]
+    exact valid_iff_validN
 
-@[reducible] def raOrdered : Ordered (Option α) where
-  OrderN := optionOrderN
-  Order := optionOrder
+theorem raOrdered : Ordered (Option α) where
   ordN_ne {n x x' y y'} ex ey h := by
-    rcases x, x', y, y' with ⟨_|x, _|x', _|y, _|y'⟩ <;> simp_all [Dist]
+    rcases x, x', y, y' with ⟨_|x, _|x', _|y, _|y'⟩ <;> simp_all [Ordered.OrderN, Dist]
     · exact h.of_dist ey
     · exact Ordered.OrderNR.ne ex ey h
-  ordN_lt {n m x y} h hlt := by
-    rcases x, y with ⟨_|x, _|y⟩ <;> simp_all
-    exact Ordered.OrderNR.lt h hlt
-  ordN_trans {n x y z} h₁ h₂ := by
-    rcases x, y, z with ⟨_|x, _|y, _|z⟩ <;> simp_all
-    · exact h₁.of_ordNR h₂
-    · exact Ordered.OrderNR.trans h₁ h₂
-  ord_trans {x y z} h₁ h₂ := by
-    rcases x, y, z with ⟨_|x, _|y, _|z⟩ <;> simp_all
-    · exact h₁.of_ordR h₂
-    · exact Ordered.OrderR.trans h₁ h₂
   ordN_of_ord {x y} n h := by
-    rcases x, y with ⟨_|x, _|y⟩ <;> simp_all
+    rcases x, y with ⟨_|x, _|y⟩ <;> simp_all [Ordered.OrderN, Ordered.Order]
     exact Ordered.OrderR.ordNR n h
 
-section
 attribute [local instance] raOp raPCore raValid raOrdered
 
 theorem some_ordN_some_iff {n} {a b : α} : some a ≼ₒ{n} some b ↔ a ≡{n}≡ b ∨ a ≼ₒ{n} b := .rfl
@@ -2504,14 +2518,31 @@ end
 
 end Option
 
+variable [ORA α]
+
 section
-attribute [local instance] Option.raOp Option.raPCore Option.raValid Option.raOrdered
+attribute [local instance] Option.raHasOp Option.raHasPCore Option.raHasValid Option.raHasValidN
+  Option.raHasOrder Option.raHasOrderN Option.raOp Option.raPCore Option.raValid Option.raOrdered
 
 @[rocq_alias optionR, rocq_alias option_cmra_mixin]
 instance cmraOption : ORA (Option α) where
+  toHasOp := Option.raHasOp
+  toHasPCore := Option.raHasPCore
+  toHasValid := Option.raHasValid
+  toHasOrder := Option.raHasOrder
+  toHasValidN := Option.raHasValidN
+  toHasOrderN := Option.raHasOrderN
   toOp := Option.raOp
   toPCore := Option.raPCore
   toValid := Option.raValid
+  toOrdered := Option.raOrdered
+  valid_op_left {x y} := by
+    rcases x, y with ⟨_|_, _|_⟩ <;> simp_all [Op.op, optionOp, Valid.Valid, optionValid]
+    apply valid_op_left
+  valid_of_ord {x y} h := match x, y, h with
+    | none, _, _ => fun _ => trivial
+    | some _, some _, .inl e => e ▸ id
+    | some _, some _, .inr h => valid_of_ord h
   validN_op_left {n x y} := by
     rcases x, y with ⟨_|_, _|_⟩ <;> simp_all [Op.op, optionOp, Valid.ValidN, optionValidN]
     apply validN_op_left
@@ -2525,7 +2556,6 @@ instance cmraOption : ORA (Option α) where
     · exists some x, none
     · rcases extend Hx Hx' with ⟨mc1, mc2, hx, h1, h2⟩
       exact ⟨some mc1, some mc2, congrArg some hx, h1, h2⟩
-  toOrdered := Option.raOrdered
   op_monoN_left_ord {n x y} z h := match x, y, z, h with
     | none, none, _, _ => .rfl
     | none, some _, none, h => h
@@ -2816,9 +2846,9 @@ theorem eqv_of_ord_exclusive [OrdInc α] [Exclusive (a : α)] {b : α} (H : some
     (Hv : ✓ b) : a = b :=
   H.elim id fun h => (not_valid_of_excl_inc (OrdInc.ord_inc h) Hv).elim
 
-theorem dist_of_ord_exclusive [OrdInc α] [Exclusive (a : α)] {n} {b : α}
+theorem dist_of_ord_exclusive [OrdIncN α] [Exclusive (a : α)] {n} {b : α}
     (H : some a ≼ₒ{n} some b) (Hv : ✓{n} b) : a ≡{n}≡ b :=
-  H.elim id fun h => (not_valid_of_exclN_inc (OrdInc.ordN_incN h) Hv).elim
+  H.elim id fun h => (not_valid_of_exclN_inc (OrdIncN.ordN_incN h) Hv).elim
 
 theorem map_mono_ord {β : Type _} [ORA β] [IncOrd β] (f : α → β) {ma mb : Option α}
     (hf : ∀ x y : α, x ≼ₒ y → f x ≼ₒ f y) (h : ma ≼ₒ mb) :
@@ -2840,12 +2870,14 @@ instance instOrdInc [OrdInc α] : OrdInc (Option α) where
     | some _, some _, .inr i =>
       let ⟨z, hz⟩ := OrdInc.ord_inc i
       ⟨some z, congrArg some hz⟩
+
+instance instOrdIncN [OrdIncN α] : OrdIncN (Option α) where
   ordN_incN {_ mx my} h := match mx, my, h with
     | none, none, _ => ⟨none, .rfl⟩
     | none, some b, _ => ⟨some b, .rfl⟩
     | some _, some _, .inl e => ⟨none, OFE.some_dist_some.mpr e.symm⟩
     | some _, some _, .inr i =>
-      let ⟨z, hz⟩ := OrdInc.ordN_incN i
+      let ⟨z, hz⟩ := OrdIncN.ordN_incN i
       ⟨some z, OFE.some_dist_some.mpr hz⟩
 
 instance instIsInc [IsInc α] : IsInc (Option α) := {}
@@ -3173,42 +3205,34 @@ end empty
 namespace Prod
 open ORA
 
-variable {α β : Type _} [ORA α] [ORA β]
+variable {α β : Type _}
 
-abbrev pcore (x : α × β) : Option (α × β) := (ORA.pcore x.fst).bind fun a =>
+abbrev pcore [HasPCore α] [HasPCore β] (x : α × β) : Option (α × β) :=
+  (ORA.pcore x.fst).bind fun a =>
   (ORA.pcore x.snd).bind fun b =>
   return (a, b)
 
-abbrev op (x y : α × β) : α × β :=
+abbrev op [HasOp α] [HasOp β] (x y : α × β) : α × β :=
   (x.1 • y.1, x.2 • y.2)
 
-abbrev ValidN n (x : α × β) := ✓{n} x.fst ∧ ✓{n} x.snd
+abbrev ValidN [HasValidN α] [HasValidN β] (n : SI) (x : α × β) := ✓{n} x.fst ∧ ✓{n} x.snd
 
-abbrev Valid (x : α × β) := ✓ x.fst ∧ ✓ x.snd
+abbrev Valid [HasValid α] [HasValid β] (x : α × β) := ✓ x.fst ∧ ✓ x.snd
 
-abbrev OrderN n (x y : α × β) := x.fst ≼ₒ{n} y.fst ∧ x.snd ≼ₒ{n} y.snd
+abbrev OrderN [HasOrderN α] [HasOrderN β] (n : SI) (x y : α × β) :=
+  x.fst ≼ₒ{n} y.fst ∧ x.snd ≼ₒ{n} y.snd
 
-abbrev Order (x y : α × β) := x.fst ≼ₒ y.fst ∧ x.snd ≼ₒ y.snd
+abbrev Order [HasOrder α] [HasOrder β] (x y : α × β) := x.fst ≼ₒ y.fst ∧ x.snd ≼ₒ y.snd
 
 @[reducible, rocq_alias prod_op_instance]
-def raOp : Op (α × β) where
+def raHasOp [HasOp α] [HasOp β] : HasOp (α × β) where
   op := op
-  op_ne.ne _ _ _ h := dist_prod_ext (Dist.op_r <| dist_fst h) (Dist.op_r <| dist_snd h)
   assoc := Prod.ext assoc assoc
   comm := Prod.ext comm comm
 
 @[reducible, rocq_alias prod_pcore_instance]
-def raPCore : PCore (α × β) where
+def raHasPCore [HasPCore α] [HasPCore β] : HasPCore (α × β) where
   pcore := pcore
-  pcore_ne {n x y cx} h ph := by
-    have ⟨cx₁, hcx₁, this⟩ := Option.bind_eq_some_iff.mp ph
-    have ⟨cx₂, hcx₂, hcx⟩ := Option.bind_eq_some_iff.mp this
-    have ⟨cy₁, hcy₁, hxy₁⟩ := pcore_ne (dist_fst h) hcx₁
-    have ⟨cy₂, hcy₂, hxy₂⟩ := pcore_ne (dist_snd h) hcx₂
-    suffices g : cx ≡{n}≡ (cy₁, cy₂) by simp [hcy₁, hcy₂, g, pcore]
-    calc
-      cx ≡{n}≡ (cx₁, cx₂) := Dist.of_eq (Option.some.inj hcx).symm
-      _  ≡{n}≡ (cy₁, cy₂) := dist_prod_ext hxy₁ hxy₂
   pcore_idem {x cx} h := by
     have ⟨cx₁, hcx₁, this⟩ := Option.bind_eq_some_iff.mp h
     have ⟨cx₂, hcx₂, hcx⟩ := Option.bind_eq_some_iff.mp this
@@ -3219,29 +3243,57 @@ def raPCore : PCore (α × β) where
     simp only [ha, hb, pcore]
     exact congrArg some g
 
-@[reducible, rocq_alias prod_valid_instance, rocq_alias prod_validN_instance]
-def raValid : _root_.Iris.Valid (α × β) where
-  ValidN := ValidN
+@[reducible, rocq_alias prod_valid_instance]
+def raHasValid [HasValid α] [HasValid β] : HasValid (α × β) where
   Valid := Valid
+
+@[reducible, rocq_alias prod_validN_instance]
+def raHasValidN [HasValidN α] [HasValidN β] : HasValidN (α × β) where
+  ValidN := ValidN
+  validN_lt := fun ⟨va, vb⟩ hlt => ⟨validN_lt va hlt, validN_lt vb hlt⟩
+
+@[reducible] def raHasOrder [HasOrder α] [HasOrder β] : HasOrder (α × β) where
+  Order := Order
+  ord_trans h₁ h₂ := ⟨ord_trans h₁.1 h₂.1, ord_trans h₁.2 h₂.2⟩
+
+@[reducible] def raHasOrderN [HasOrderN α] [HasOrderN β] : HasOrderN (α × β) where
+  OrderN := OrderN
+  ordN_lt h hlt := ⟨ordN_lt h.1 hlt, ordN_lt h.2 hlt⟩
+  ordN_trans h₁ h₂ := ⟨ordN_trans h₁.1 h₂.1, ordN_trans h₁.2 h₂.2⟩
+
+variable [ORA α] [ORA β]
+
+section
+open ORA
+attribute [local instance] raHasOp raHasPCore raHasValid raHasValidN raHasOrder raHasOrderN
+
+theorem raOp : Op (α × β) where
+  op_ne.ne _ _ _ h := dist_prod_ext (Dist.op_r <| dist_fst h) (Dist.op_r <| dist_snd h)
+
+theorem raPCore : PCore (α × β) where
+  pcore_ne {n x y cx} h ph := by
+    have ⟨cx₁, hcx₁, this⟩ := Option.bind_eq_some_iff.mp ph
+    have ⟨cx₂, hcx₂, hcx⟩ := Option.bind_eq_some_iff.mp this
+    have ⟨cy₁, hcy₁, hxy₁⟩ := pcore_ne (dist_fst h) hcx₁
+    have ⟨cy₂, hcy₂, hxy₂⟩ := pcore_ne (dist_snd h) hcx₂
+    suffices g : cx ≡{n}≡ (cy₁, cy₂) from ⟨(cy₁, cy₂),
+      Option.bind_eq_some_iff.mpr ⟨cy₁, hcy₁, Option.bind_eq_some_iff.mpr ⟨cy₂, hcy₂, rfl⟩⟩, g⟩
+    calc
+      cx ≡{n}≡ (cx₁, cx₂) := Dist.of_eq (Option.some.inj hcx).symm
+      _  ≡{n}≡ (cy₁, cy₂) := dist_prod_ext hxy₁ hxy₂
+
+theorem raValid : _root_.Iris.Valid (α × β) where
   validN_ne {_} x y H := fun ⟨vx1, vx2⟩ => ⟨H.1.validN.mp vx1, H.2.validN.mp vx2⟩
   valid_iff_validN {x} := by
     refine ⟨fun ⟨va, vb⟩ n => ⟨va.validN, vb.validN⟩, fun h => ⟨?_, ?_⟩⟩
     · exact valid_iff_validN.mpr fun n => (h n).left
     · exact valid_iff_validN.mpr fun n => (h n).right
-  validN_lt := fun ⟨va, vb⟩ hlt => ⟨validN_lt va hlt, validN_lt vb hlt⟩
 
-@[reducible] def raOrdered : Ordered (α × β) where
-  OrderN := OrderN
-  Order := Order
+theorem raOrdered : Ordered (α × β) where
   ordN_ne ex ey h :=
     ⟨ordN_ne (dist_fst ex) (dist_fst ey) h.1, ordN_ne (dist_snd ex) (dist_snd ey) h.2⟩
-  ordN_lt h hlt := ⟨ordN_lt h.1 hlt, ordN_lt h.2 hlt⟩
-  ordN_trans h₁ h₂ := ⟨ordN_trans h₁.1 h₂.1, ordN_trans h₁.2 h₂.2⟩
-  ord_trans h₁ h₂ := ⟨ord_trans h₁.1 h₂.1, ord_trans h₁.2 h₂.2⟩
   ordN_of_ord n h := ⟨ordN_of_ord n h.1, ordN_of_ord n h.2⟩
 
-section
-open ORA
 attribute [local instance] raOp raPCore raValid raOrdered
 
 @[rocq_alias prod_pcore_Some, rocq_alias prod_pcore_Some']
@@ -3263,9 +3315,18 @@ theorem ordNR_snd {n} {x y : α × β} (h : x ≼ₒ*{n} y) : x.2 ≼ₒ*{n} y.2
 
 @[rocq_alias prodR, rocq_alias prod_cmra_mixin]
 instance cmraProd : ORA (α × β) where
+  toHasOp := raHasOp
+  toHasPCore := raHasPCore
+  toHasValid := raHasValid
+  toHasOrder := raHasOrder
+  toHasValidN := raHasValidN
+  toHasOrderN := raHasOrderN
   toOp := raOp
   toPCore := raPCore
   toValid := raValid
+  toOrdered := raOrdered
+  valid_op_left := fun ⟨va, vb⟩ => ⟨valid_op_left va, valid_op_left vb⟩
+  valid_of_ord h v := ⟨valid_of_ord h.1 v.1, valid_of_ord h.2 v.2⟩
   validN_op_left := fun ⟨va, vb⟩ => ⟨validN_op_left va, validN_op_left vb⟩
   pcore_op_left h :=
     let ⟨_, ha, ho⟩ := Option.bind_eq_some_iff.mp h
@@ -3275,7 +3336,6 @@ instance cmraProd : ORA (α × β) where
     let ⟨z₁, w₁, hx₁, hz₁, hw₁⟩ := extend vx₁ (OFE.dist_fst e)
     let ⟨z₂, w₂, hx₂, hz₂, hw₂⟩ := extend vx₂ (OFE.dist_snd e)
     ⟨(z₁, z₂), (w₁, w₂), Prod.ext hx₁ hx₂, ⟨hz₁, hz₂⟩, ⟨hw₁, hw₂⟩⟩
-  toOrdered := raOrdered
   op_monoN_left_ord z h := ⟨op_monoN_left_ord z.1 h.1, op_monoN_left_ord z.2 h.2⟩
   op_mono_left_ord z h := ⟨op_mono_left_ord z.1 h.1, op_mono_left_ord z.2 h.2⟩
   validN_of_ordN h v := ⟨validN_of_ordN h.1 v.1, validN_of_ordN h.2 v.2⟩
@@ -3380,7 +3440,9 @@ instance instIncOrd [IncOrd α] [IncOrd β] : IncOrd (α × β) :=
 
 instance instOrdInc [OrdInc α] [OrdInc β] : OrdInc (α × β) where
   ord_inc h := inc_def.mpr (h.imp OrdInc.ord_inc OrdInc.ord_inc)
-  ordN_incN h := incN_def.mpr (h.imp OrdInc.ordN_incN OrdInc.ordN_incN)
+
+instance instOrdIncN [OrdIncN α] [OrdIncN β] : OrdIncN (α × β) where
+  ordN_incN h := incN_def.mpr (h.imp OrdIncN.ordN_incN OrdIncN.ordN_incN)
 
 instance instIsInc [IsInc α] [IsInc β] : IsInc (α × β) := {}
 
@@ -3889,39 +3951,31 @@ class DiscreteORAData (α : Type _) where
 namespace ORA
 
 @[reducible] def ofDiscreteORAData [OFE α] [OFE.Discrete α] (d : DiscreteORAData α) : ORA α :=
-  letI : Op α :=
-    { op := d.op
-      op_ne.ne _ _ _ h := (congrArg (d.op _) (OFE.discrete h)).dist
-      assoc := d.assoc ..
-      comm := d.comm .. }
-  letI : PCore α :=
-    { pcore := d.pcore
-      pcore_ne h hcx := ⟨_, (OFE.discrete h) ▸ hcx, .rfl⟩
-      pcore_idem := d.pcore_idem _ _ }
-  letI : _root_.Iris.Valid α :=
-    { Valid := d.Valid
-      ValidN _ := d.Valid
-      validN_ne h hv := (OFE.discrete h) ▸ hv
-      valid_iff_validN := (forall_const SI).symm
-      validN_lt h _ := h }
-  letI : Ordered α :=
-    { Order := d.Order
-      OrderN _ := d.Order
-      ordN_ne ex ey h := (OFE.discrete ex) ▸ (OFE.discrete ey) ▸ h
-      ordN_lt h _ := h
-      ordN_trans := d.ord_trans _ _ _
-      ord_trans := d.ord_trans _ _ _
-      ordN_of_ord _ := id }
-  { validN_op_left := d.valid_op_left _ _
+  letI : HasOp α := { op := d.op, assoc := d.assoc .., comm := d.comm .. }
+  letI : HasPCore α := { pcore := d.pcore, pcore_idem := d.pcore_idem _ _ }
+  letI : HasValid α := { Valid := d.Valid }
+  letI : HasOrder α := { Order := d.Order, ord_trans := d.ord_trans _ _ _ }
+  letI : HasValidN α := { ValidN _ := d.Valid, validN_lt h _ := h }
+  letI : HasOrderN α :=
+    { OrderN _ := d.Order, ordN_lt h _ := h, ordN_trans := d.ord_trans _ _ _ }
+  { valid_op_left := d.valid_op_left _ _
     pcore_op_left := d.pcore_op_left _ _
-    extend _ h := ⟨_, _, OFE.discrete h, .rfl, .rfl⟩
-    op_monoN_left_ord z h := d.op_mono_left _ _ z h
     op_mono_left_ord z h := d.op_mono_left _ _ z h
-    validN_of_ordN := d.valid_of_ord _ _
-    pcore_monoN_ord h e := d.pcore_mono _ _ _ h e
+    valid_of_ord := d.valid_of_ord _ _
     pcore_mono_ord h e := d.pcore_mono _ _ _ h e
     pcore_order_op e y := d.pcore_order_op _ _ e y
     pcore_increasing e := ⟨d.pcore_increasing _ _ e⟩
+    extend _ h := ⟨_, _, OFE.discrete h, .rfl, .rfl⟩
+    op_ne.ne _ _ _ h := (congrArg (d.op _) (OFE.discrete h)).dist
+    pcore_ne h hcx := ⟨_, (OFE.discrete h) ▸ hcx, .rfl⟩
+    validN_ne h hv := (OFE.discrete h) ▸ hv
+    valid_iff_validN := (forall_const SI).symm
+    ordN_ne ex ey h := (OFE.discrete ex) ▸ (OFE.discrete ey) ▸ h
+    ordN_of_ord _ := id
+    validN_op_left := d.valid_op_left _ _
+    op_monoN_left_ord z h := d.op_mono_left _ _ z h
+    validN_of_ordN := d.valid_of_ord _ _
+    pcore_monoN_ord h e := d.pcore_mono _ _ _ h e
     increasing_closed {_ x y} hx h := ⟨fun z => match h with
         | .inl e => (OFE.discrete e) ▸ hx.increasing z
         | .inr ho => d.increasing_closed x y (fun w => hx.increasing w) ho z⟩
@@ -3935,4 +3989,3 @@ instance ofDiscreteORAData_discrete [OFE α] [OFE.Discrete α] (d : DiscreteORAD
 end ORA
 end CmraMixin
 end Iris
--/
