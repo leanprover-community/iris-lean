@@ -36,11 +36,9 @@ export HasOp (op assoc comm)
 
 @[inherit_doc] infix:60 " • " => op
 
-variable [OFE α] [HasOp α]
-
 /-- The composition operation with an optional right argument. -/
 @[rocq_alias opM]
-def op? (x : α) : Option α → α
+def op? [HasOp α] (x : α) : Option α → α
   | some y => x • y
   | none => x
 @[inherit_doc] infix:60 " •? " => op?
@@ -64,11 +62,30 @@ namespace PCore
 
 export HasPCore (pcore pcore_idem)
 
-variable [HasPCore α]
-
 /-- The total core operation. -/
 @[rocq_alias core]
-def core (x : α) := (pcore x).getD x
+def core [HasPCore α] (x : α) := (pcore x).getD x
+
+@[rocq_alias cmra_pcore_ne']
+instance instNonExpansivePcore [OFE α] [PCore α] : NonExpansive (pcore (α := α)) where
+  ne n x {y} e := by
+    suffices ∀ ox oy, pcore x = ox → pcore y = oy → pcore x ≡{n}≡ pcore y from
+      this (pcore x) (pcore y) rfl rfl
+    intro ox oy ex ey
+    match ox, oy with
+    | .some a, .some b =>
+      let ⟨w, hw, ew⟩ := pcore_ne e ex
+      calc
+        pcore x ≡{n}≡ some a  := .of_eq ex
+        _       ≡{n}≡ some w  := ew
+        _       ≡{n}≡ pcore y := .of_eq hw.symm
+    | .some a, .none =>
+      let ⟨w, hw, ew⟩ := pcore_ne e ex
+      cases hw.symm ▸ ey
+    | .none, .some b =>
+      let ⟨w, hw, ew⟩ := pcore_ne e.symm ey
+      cases hw.symm ▸ ex
+    | .none, .none => rw [ex, ey]
 
 end PCore
 
@@ -77,6 +94,17 @@ end PCore
 class IsTotal (α : Type _) [HasPCore α] : Prop where
   total (x : α) : ∃ cx, PCore.pcore x = some cx
 #rocq_ignore cmra_total_mixin "Use CMRA + IsTotal"
+
+namespace ORA -- TODO: Move me out of the ORA namespace
+
+@[rocq_alias cmra_pcore_core]
+theorem pcore_eq_core [HasPCore α] [IsTotal α] (x : α) :
+    PCore.pcore x = some (PCore.core x) := by
+  unfold PCore.core
+  have ⟨cx, hcx⟩ := IsTotal.total x
+  simp [hcx]
+
+end ORA
 
 /-- The index-free ORA terms related to `Valid`. Prefer the `Valid` class instead. -/
 class HasValid (α : Type _) where
@@ -212,6 +240,49 @@ def IncludedN {α : Type _} [HasDist α] [HasOp α] (n : SI) (x y : α) : Prop :
 def Included {α : Type _} [HasOp α] (x y : α) : Prop := ∃ z : α, y = x • z
 @[inherit_doc] infix:50 " ≼ " => Included
 
+namespace ORA -- TODO: Remove ORA namespace
+open Op
+
+@[rocq_alias cmra_comm]
+theorem comm' [HasOp α] {x y : α} : x • y = y • x := comm
+
+@[rocq_alias cmra_assoc]
+theorem assoc' [HasOp α] {x y z : α} : x • (y • z) = (x • y) • z := assoc
+
+@[rocq_alias cmra_op_opM_assoc]
+theorem op_opM_assoc [HasOp α] (x y : α) (mz : Option α) : (x • y) •? mz = x • (y •? mz) := by
+  unfold op?; cases mz <;> simp [assoc]
+
+@[rocq_alias cmra_included_trans]
+theorem inc_trans [HasOp α] {x y z : α} : x ≼ y → y ≼ z → x ≼ z
+  | ⟨w, hw⟩, ⟨t, ht⟩ => ⟨w • t, ht.trans (hw ▸ assoc.symm)⟩
+
+instance [HasOp α] : Trans (Included (α := α)) Included Included where
+  trans := inc_trans
+
+@[rocq_alias cmra_included_l]
+theorem inc_op_left [HasOp α] (x y : α) : x ≼ x • y := ⟨y, rfl⟩
+
+@[rocq_alias cmra_included_r]
+theorem inc_op_right [HasOp α] (x y : α) : y ≼ x • y := ⟨x, comm⟩
+
+@[rocq_alias cmra_mono_l]
+theorem op_mono_right [HasOp α] {x y} (z : α) : x ≼ y → z • x ≼ z • y
+  | ⟨w, hw⟩ => ⟨w, (congrArg (z • ·) hw).trans assoc⟩
+
+@[rocq_alias cmra_mono_r]
+theorem op_mono_left [HasOp α] {x y} (z : α) (h : x ≼ y) : x • z ≼ y • z := by
+  rw [comm' (x := x) (y := z), comm' (x := y) (y := z)]; exact op_mono_right z h
+
+@[rocq_alias cmra_mono]
+theorem op_mono [HasOp α] {x x' y y' : α} (hx : x ≼ x') (hy : y ≼ y') :
+    x • y ≼ x' • y' :=
+  inc_trans (op_mono_left _ hx) (op_mono_right _ hy)
+
+#rocq_ignore cmra_mono' "Use cmra_mono"
+
+end ORA
+
 /-- The extension inclusion is contained in the order: every element is increasing. -/
 class IncOrd (α : Type _) [HasOp α] [HasOrder α] : Prop where
   inc_ord {x y : α} : x ≼ y → x ≼ₒ y
@@ -232,7 +303,7 @@ abbrev OrdIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := OrdInc α
 class abbrev IsInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop := IncOrd α, OrdInc α
 
 variable (SI) in
-class abbrev IsIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := IsInc α
+abbrev IsIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := IsInc α
 
 namespace IncOrd
 
@@ -260,164 +331,137 @@ theorem incN_iff_ordN [OFE α] [HasOp α] [Ordered α] [IsInc α] {n} {x y : α}
     x ≼{n} y ↔ x ≼ₒ{n} y :=
   ⟨IncOrd.incN_ordN, OrdInc.ordN_incN⟩
 
-/-! ## Order-free theory -/
-
 namespace ORA
-variable [OFE α] [Op α]
+variable [OFE α]
 
 export Op (op assoc comm op? op_ne)
 export PCore (pcore pcore_ne pcore_idem core)
 export Valid (Valid ValidN validN_ne valid_iff_validN validN_lt validN_succ)
 export IsTotal (total)
 
-/-! ## Op -/
-
-@[rocq_alias cmra_comm]
-theorem comm' {x y : α} : x • y = y • x := comm
-
-@[rocq_alias cmra_assoc]
-theorem assoc' {x y z : α} : x • (y • z) = (x • y) • z := assoc
-
-theorem op_right_dist (x : α) {y z : α} (e : y ≡{n}≡ z) : x • y ≡{n}≡ x • z :=
+theorem op_right_dist [Op α] (x : α) {y z : α} (e : y ≡{n}≡ z) : x • y ≡{n}≡ x • z :=
   op_ne.ne e
-theorem _root_.Iris.OFE.Dist.op_r {x y z : α} : y ≡{n}≡ z → x • y ≡{n}≡ x • z := op_right_dist _
 
-theorem op_commN {x y : α} : x • y ≡{n}≡ y • x := Dist.of_eq comm
+theorem _root_.Iris.OFE.Dist.op_r [Op α] {x y z : α} : y ≡{n}≡ z → x • y ≡{n}≡ x • z :=
+  op_right_dist _
 
-theorem op_assocN {x y z : α} : x • (y • z) ≡{n}≡ (x • y) • z := Dist.of_eq assoc
+theorem op_commN [HasOp α] {x y : α} : x • y ≡{n}≡ y • x := .of_eq comm
 
-theorem op_left_dist {x y : α} (z : α) (e : x ≡{n}≡ y) : x • z ≡{n}≡ y • z :=
+theorem op_assocN [HasOp α] {x y z : α} : x • (y • z) ≡{n}≡ (x • y) • z := .of_eq assoc
+
+theorem op_left_dist [Op α] {x y : α} (z : α) (e : x ≡{n}≡ y) : x • z ≡{n}≡ y • z :=
   op_commN.trans <| e.op_r.trans op_commN
-theorem _root_.Iris.OFE.Dist.op_l {x y z : α} : x ≡{n}≡ y → x • z ≡{n}≡ y • z := op_left_dist _
 
-theorem _root_.Iris.OFE.Dist.op {x x' y y' : α}
-    (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ y') : x • y ≡{n}≡ x' • y' := ex.op_l.trans ey.op_r
+theorem _root_.Iris.OFE.Dist.op_l [Op α] {x y z : α} : x ≡{n}≡ y → x • z ≡{n}≡ y • z :=
+  op_left_dist _
+
+theorem _root_.Iris.OFE.Dist.op [Op α] {x x' y y' : α} (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ y') :
+    x • y ≡{n}≡ x' • y' :=
+  ex.op_l.trans ey.op_r
 
 #rocq_ignore cmra_op_proper' "OFE is Leibniz; use equality"
 
-theorem _root_.Iris.OFE.Dist.opM {x₁ x₂ : α} {y₁ y₂ : Option α}
-    (H1 : x₁ ≡{n}≡ x₂) (H2 : y₁ ≡{n}≡ y₂) : x₁ •? y₁ ≡{n}≡ x₂ •? y₂ :=
+theorem _root_.Iris.OFE.Dist.opM [Op α] {x₁ x₂ : α} {y₁ y₂ : Option α} (H1 : x₁ ≡{n}≡ x₂)
+    (H2 : y₁ ≡{n}≡ y₂) : x₁ •? y₁ ≡{n}≡ x₂ •? y₂ :=
   match y₁, y₂, H2 with
   | none, none, _ => H1
   | some _, some _, H2 => H1.op H2
 
-theorem opM_left_dist {n} {x y : α} (z : Option α) (e : x ≡{n}≡ y) : x •? z ≡{n}≡ y •? z :=
-  e.opM Dist.rfl
-theorem opM_right_dist {n} (x : α) {y z : Option α} (e : y ≡{n}≡ z) : x •? y ≡{n}≡ x •? z :=
+theorem opM_left_dist [Op α] {n} {x y : α} (z : Option α) (e : x ≡{n}≡ y) : x •? z ≡{n}≡ y •? z :=
+  e.opM .rfl
+
+theorem opM_right_dist [Op α] {n} (x : α) {y z : Option α} (e : y ≡{n}≡ z) : x •? y ≡{n}≡ x •? z :=
   Dist.rfl.opM e
 
-@[rocq_alias cmra_op_opM_assoc]
-theorem op_opM_assoc (x y : α) (mz : Option α) : (x • y) •? mz = x • (y •? mz) := by
-  unfold op?; cases mz <;> simp [assoc]
-
-theorem op_opM_assoc_dist (x y : α) (mz : Option α) : (x • y) •? mz ≡{n}≡ x • (y •? mz) := by
+theorem op_opM_assoc_dist [HasOp α] (x y : α) (mz : Option α) :
+    (x • y) •? mz ≡{n}≡ x • (y •? mz) := by
   unfold op?; cases mz <;> simp [op_assocN, Dist.symm]
 
-theorem incN_ne {n} {x x' y y' : α} (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ y') :
+theorem incN_ne [Op α] {n} {x x' y y' : α} (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ y') :
     x ≼{n} y → x' ≼{n} y'
   | ⟨z, hz⟩ => ⟨z, ey.symm.trans (hz.trans ex.op_l)⟩
 
-theorem incN_of_incN_of_dist (h : (a : α) ≼{n} b) (e : b ≡{n}≡ c) : a ≼{n} c := incN_ne .rfl e h
+theorem incN_of_incN_of_dist [Op α] (h : (a : α) ≼{n} b) (e : b ≡{n}≡ c) : a ≼{n} c :=
+  incN_ne .rfl e h
 
-instance {n : SI} : Trans (IncludedN (α := α) n) (Dist n) (IncludedN n) where
+instance [Op α] {n : SI} : Trans (IncludedN (α := α) n) (Dist n) (IncludedN n) where
   trans := incN_of_incN_of_dist
 
-theorem incN_of_dist_of_incN (e : (a : α) ≡{n}≡ b) (h : b ≼{n} c) : a ≼{n} c :=
+theorem incN_of_dist_of_incN [Op α] (e : (a : α) ≡{n}≡ b) (h : b ≼{n} c) : a ≼{n} c :=
   incN_ne e.symm .rfl h
 
-instance {n : SI} : Trans (Dist (α := α) n) (IncludedN n) (IncludedN n) where
+instance [Op α] {n : SI} : Trans (Dist (α := α) n) (IncludedN n) (IncludedN n) where
   trans := incN_of_dist_of_incN
 
 @[rocq_alias cmra_included_includedN]
-theorem incN_of_inc (n) {x y : α} : x ≼ y → x ≼{n} y
+theorem incN_of_inc [HasOp α] (n) {x y : α} : x ≼ y → x ≼{n} y
   | ⟨z, hz⟩ => ⟨z, hz.dist⟩
 
 #rocq_ignore cmra_included_proper "OFE is Leibniz; use equality"
 
-theorem incN_iff_left (e : (a : α) ≡{n}≡ b) : a ≼{n} c ↔ b ≼{n} c :=
+theorem incN_iff_left [Op α] (e : (a : α) ≡{n}≡ b) : a ≼{n} c ↔ b ≼{n} c :=
   ⟨incN_ne e .rfl, incN_ne e.symm .rfl⟩
-theorem _root_.Iris.OFE.Dist.incN_l : (a : α) ≡{n}≡ b → (a ≼{n} c ↔ b ≼{n} c) := incN_iff_left
 
-theorem incN_iff_right (e : (b : α) ≡{n}≡ c) : a ≼{n} b ↔ a ≼{n} c :=
+theorem _root_.Iris.OFE.Dist.incN_l [Op α] : (a : α) ≡{n}≡ b → (a ≼{n} c ↔ b ≼{n} c) :=
+  incN_iff_left
+
+theorem incN_iff_right [Op α] (e : (b : α) ≡{n}≡ c) : a ≼{n} b ↔ a ≼{n} c :=
   ⟨incN_ne .rfl e, incN_ne .rfl e.symm⟩
-theorem _root_.Iris.OFE.Dist.incN_r : (b : α) ≡{n}≡ c → (a ≼{n} b ↔ a ≼{n} c) := incN_iff_right
+
+theorem _root_.Iris.OFE.Dist.incN_r [Op α] : (b : α) ≡{n}≡ c → (a ≼{n} b ↔ a ≼{n} c) :=
+  incN_iff_right
 
 @[rocq_alias cmra_includedN_ne]
-theorem incN_dist_iff (ea : (a : α) ≡{n}≡ a') (eb : (b : α) ≡{n}≡ b') :
+theorem incN_dist_iff [Op α] (ea : (a : α) ≡{n}≡ a') (eb : (b : α) ≡{n}≡ b') :
     a ≼{n} b ↔ a' ≼{n} b' :=
   ⟨incN_ne ea eb, incN_ne ea.symm eb.symm⟩
-theorem _root_.Iris.OFE.Dist.incN :
+
+theorem _root_.Iris.OFE.Dist.incN [Op α] :
     (a : α) ≡{n}≡ a' → b ≡{n}≡ b' → (a ≼{n} b ↔ a' ≼{n} b') :=
   incN_dist_iff
 
 #rocq_ignore cmra_includedN_proper "OFE is Leibniz; use equality"
 
-@[rocq_alias cmra_included_trans]
-theorem inc_trans {x y z : α} : x ≼ y → y ≼ z → x ≼ z
-  | ⟨w, hw⟩, ⟨t, ht⟩ => ⟨w • t, ht.trans (hw ▸ assoc.symm)⟩
-
-instance : Trans (Included (α := α)) Included Included where
-  trans := inc_trans
-
 @[rocq_alias cmra_includedN_trans]
-theorem incN_trans {x y z : α} : x ≼{n} y → y ≼{n} z → x ≼{n} z
+theorem incN_trans [Op α] {x y z : α} : x ≼{n} y → y ≼{n} z → x ≼{n} z
   | ⟨w, hw⟩, ⟨t, ht⟩ => ⟨w • t, ht.trans (hw.op_l.trans op_assocN.symm)⟩
 
-instance : Trans (IncludedN (α := α) n) (IncludedN n) (IncludedN n) where
+instance [Op α] : Trans (IncludedN (α := α) n) (IncludedN n) (IncludedN n) where
   trans := incN_trans
 
 @[rocq_alias cmra_includedN_le]
-theorem incN_of_incN_le {n n'} {x y : α} (l1 : n' ≤ n) : x ≼{n} y → x ≼{n'} y
+theorem incN_of_incN_le [HasOp α] {n n'} {x y : α} (l1 : n' ≤ n) : x ≼{n} y → x ≼{n'} y
   | ⟨z, hz⟩ => ⟨z, Dist.le hz l1⟩
-theorem inc0_of_incN {n} {x y : α} : x ≼{n} y → x ≼{0} y := incN_of_incN_le (SIdx.le_0_l)
+
+theorem inc0_of_incN [HasOp α] {n} {x y : α} : x ≼{n} y → x ≼{0} y := incN_of_incN_le (SIdx.le_0_l)
 
 @[rocq_alias cmra.cmra_includedN_S]
-theorem incN_of_incN_succ [SIdxSucc SI] {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y :=
+theorem incN_of_incN_succ [SIdxSucc SI] [HasOp α] {n} {x y : α} : x ≼{succᵢ n} y → x ≼{n} y :=
   incN_of_incN_le SIdx.le_succ_diag_r
 
 @[rocq_alias cmra_includedN_l]
-theorem incN_op_left (n) (x y : α) : x ≼{n} x • y := ⟨y, Dist.rfl⟩
-
-@[rocq_alias cmra_included_l]
-theorem inc_op_left (x y : α) : x ≼ x • y := ⟨y, rfl⟩
-
-@[rocq_alias cmra_included_r]
-theorem inc_op_right (x y : α) : y ≼ x • y := ⟨x, comm⟩
+theorem incN_op_left [HasOp α] (n) (x y : α) : x ≼{n} x • y := ⟨y, Dist.rfl⟩
 
 @[rocq_alias cmra_includedN_r]
-theorem incN_op_right (n) (x y : α) : y ≼{n} x • y := ⟨x, op_commN⟩
-
-@[rocq_alias cmra_mono_l]
-theorem op_mono_right {x y} (z : α) : x ≼ y → z • x ≼ z • y
-  | ⟨w, hw⟩ => ⟨w, (congrArg (z • ·) hw).trans assoc⟩
+theorem incN_op_right [HasOp α] (n) (x y : α) : y ≼{n} x • y := ⟨x, op_commN⟩
 
 @[rocq_alias cmra_monoN_l]
-theorem op_monoN_right {n x y} (z : α) : x ≼{n} y → z • x ≼{n} z • y
+theorem op_monoN_right [Op α] {n x y} (z : α) : x ≼{n} y → z • x ≼{n} z • y
   | ⟨w, hw⟩ => ⟨w, hw.op_r.trans op_assocN⟩
 
 @[rocq_alias cmra_monoN_r]
-theorem op_monoN_left {n x y} (z : α) (h : x ≼{n} y) : x • z ≼{n} y • z :=
+theorem op_monoN_left [Op α] {n x y} (z : α) (h : x ≼{n} y) : x • z ≼{n} y • z :=
   (op_commN.incN op_commN).1 (op_monoN_right z h)
 
-@[rocq_alias cmra_mono_r]
-theorem op_mono_left {x y} (z : α) (h : x ≼ y) : x • z ≼ y • z := by
-  rw [comm' (x := x) (y := z), comm' (x := y) (y := z)]; exact op_mono_right z h
-
 @[rocq_alias cmra_monoN]
-theorem op_monoN {n} {x x' y y' : α} (hx : x ≼{n} x') (hy : y ≼{n} y') :
+theorem op_monoN [Op α] {n} {x x' y y' : α} (hx : x ≼{n} x') (hy : y ≼{n} y') :
     x • y ≼{n} x' • y' :=
   incN_trans (op_monoN_left _ hx) (op_monoN_right _ hy)
 
 #rocq_ignore cmra_monoN' "Use cmra_monoN"
 
-@[rocq_alias cmra_mono]
-theorem op_mono {x x' y y' : α} (hx : x ≼ x') (hy : y ≼ y') :
-    x • y ≼ x' • y' :=
-  inc_trans (op_mono_left _ hx) (op_mono_right _ hy)
-
-#rocq_ignore cmra_mono' "Use cmra_mono"
-
-@[reducible] def extOrdered : Ordered α where
+/-- The extension order as an `Ordered` instance. Use this to set an extension order on your ORA. -/
+@[reducible] def extOrdered [Op α] : Ordered α where
   OrderN := IncludedN
   Order := Included
   ordN_ne := incN_ne
@@ -425,43 +469,6 @@ theorem op_mono {x x' y y' : α} (hx : x ≼ x') (hy : y ≼ y') :
   ordN_trans := incN_trans
   ord_trans := inc_trans
   ordN_of_ord n h := incN_of_inc n h
-
-section pcore
-variable [PCore α]
-
-@[rocq_alias cmra_pcore_ne']
-instance : NonExpansive (pcore (α := α)) where
-  ne n x {y} e := by
-    suffices ∀ ox oy, pcore x = ox → pcore y = oy → pcore x ≡{n}≡ pcore y from
-      this (pcore x) (pcore y) rfl rfl
-    intro ox oy ex ey
-    match ox, oy with
-    | .some a, .some b =>
-      let ⟨w, hw, ew⟩ := pcore_ne e ex
-      calc
-        pcore x ≡{n}≡ some a  := .of_eq ex
-        _       ≡{n}≡ some w  := ew
-        _       ≡{n}≡ pcore y := .of_eq hw.symm
-    | .some a, .none =>
-      let ⟨w, hw, ew⟩ := pcore_ne e ex
-      cases hw.symm ▸ ey
-    | .none, .some b =>
-      let ⟨w, hw, ew⟩ := pcore_ne e.symm ey
-      cases hw.symm ▸ ex
-    | .none, .none => rw [ex, ey]
-
-section total
-variable [IsTotal α]
-
-omit [Op α] in
-@[rocq_alias cmra_pcore_core]
-theorem pcore_eq_core (x : α) : pcore x = some (core x) := by
-  unfold core
-  have ⟨cx, hcx⟩ := IsTotal.total x
-  simp [hcx]
-
-end total
-end pcore
 
 end ORA
 
