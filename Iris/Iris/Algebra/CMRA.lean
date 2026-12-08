@@ -362,7 +362,7 @@ variable [OFE α] [HasOp α]
 
 export Op (op assoc comm op? op_ne)
 export PCore (pcore pcore_ne pcore_idem core)
-export Valid (Valid ValidN validN_ne valid_iff_validN validN_lt validN_succ)
+export Valid (Valid ValidN validN_ne validN_lt validN_succ)
 export IsTotal (total)
 
 theorem op_right_dist [Op α] (x : α) {y z : α} (e : y ≡{n}≡ z) : x • y ≡{n}≡ x • z :=
@@ -602,6 +602,14 @@ export IsORA (validN_op_left op_monoN_left_ord validN_of_ordN pcore_monoN_ord in
   ordN_extend)
 
 variable [ORA α]
+
+namespace Lemmas
+
+/-- `Valid.valid_iff_validN`, stated for an `ORA` so that rewriting with it fixes the step index. -/
+theorem valid_iff_validN {x : α} : ✓ x ↔ ∀ n, ✓{n} x := Valid.valid_iff_validN
+
+end Lemmas
+export Lemmas (valid_iff_validN)
 
 @[indexed SI, rocq_alias CoreId]
 class CoreId (x : α) where
@@ -1012,7 +1020,7 @@ theorem validN_of_incN {n} {x y : α} : x ≼{n} y → ✓{n} y → ✓{n} x
   | ⟨_, hz⟩, v => validN_op_left (validN_ne hz v)
 
 theorem valid_op_left {x y : α} (v : ✓ (x • y)) : ✓ x :=
-  valid_iff_validN.mpr fun n => validN_op_left (valid_iff_validN.mp v n)
+  Valid.valid_iff_validN.mpr fun n => validN_op_left (Valid.valid_iff_validN.mp v n)
 
 theorem valid_of_inc {x y : α} : x ≼ y → ✓ y → ✓ x
   | ⟨_, hz⟩, v => valid_op_left (hz ▸ v)
