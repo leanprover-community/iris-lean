@@ -15,6 +15,7 @@ open OFE
 variable {SI : Type _} [SIdx SI]
 local stepindex SI
 
+/-- The index-free ORA terms related to `op`. Prefer the `Op` class instead. -/
 class HasOp (α : Type _) where
   /-- The composition operation. -/
   op : α → α → α
@@ -244,10 +245,10 @@ section
 variable {α : Type _} [OFE α] [Op α] [Ordered α]
 
 theorem IncOrd.increasing [IncOrd α] (x : α) : Increasing x :=
-  ⟨fun _ => IncOrd.inc_ord ⟨x, HasOp.comm⟩⟩
+  ⟨fun _ => IncOrd.inc_ord ⟨x, Op.comm⟩⟩
 
 theorem IncOrd.of_increasing (h : ∀ x : α, Increasing x) : IncOrd α where
-  inc_ord {x _} := fun ⟨z, e⟩ => by subst e; rw [HasOp.comm]; exact (h z).increasing x
+  inc_ord {x _} := fun ⟨z, e⟩ => by subst e; rw [Op.comm]; exact (h z).increasing x
 
 instance instIncreasingOfIncOrd [IncOrd α] (x : α) : Increasing x := IncOrd.increasing x
 
@@ -958,7 +959,7 @@ theorem core_mono {x y : α} (Hinc : x ≼ y) : core x ≼ core y := by
   rw [hz]; exact core_op_mono x z
 
 theorem inc_refl (x : α) : x ≼ x :=
-  ⟨core x, (HasOp.comm.trans (pcore_op_left (pcore_eq_core x))).symm⟩
+  ⟨core x, (Op.comm.trans (pcore_op_left (pcore_eq_core x))).symm⟩
 
 end total
 
@@ -1108,7 +1109,7 @@ instance (priority := low) UCMRA.ofIsInc [UORA α] [IsInc α] : UCMRA α := {}
   unit_valid := d.unit_valid
   unit_left_id := d.unit_left_id
   pcore_unit := d.pcore_unit
-  ord_refl _ := IncOrd.inc_ord ⟨d.unit, (HasOp.comm.trans d.unit_left_id).symm⟩
+  ord_refl _ := IncOrd.inc_ord ⟨d.unit, (Op.comm.trans d.unit_left_id).symm⟩
 
 @[indexed SI]
 class IsUnit [ORA α] (ε : α) : Prop where
