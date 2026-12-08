@@ -110,3 +110,38 @@ variable [BI PROP] [BUpd PROP] [FUpd PROP] (P Q : PROP) (E₁ E₂ : CoPset)
 /-- info: iprop(P ={E₁}▷=∗^[2] P) : PROP -/
 #guard_msgs in
 #check iprop(P ={E₁}[E₁]▷=∗^[2] P)
+
+/-- info: |={E}=> P ⊢ Q : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q : PROP) in
+#check |={E}=> P ⊢ Q
+
+/-- info: ⊢ |={E}=> P → Q : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q : PROP) in
+#check ⊢ |={E}=> P → Q
+
+/-- info: ⊢ |={E}=> (P → Q) : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q : PROP) in
+#check ⊢ |={E}=> (P → Q)
+
+/-- info: ⊢ |={E}=> P → Q : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q : PROP) in
+#check ⊢ (|={E}=> P) → Q
+
+/-- info: ⊢ |={E}=> (P -∗ Q) : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q : PROP) in
+#check ⊢ |={E}=> (P -∗ Q)
+
+/-- info: ⊢ |={E}=> P -∗ Q : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q : PROP) in
+#check ⊢ |={E}=> P -∗ Q
+
+/-- info: ⊢ |={E}=> P -∗ Q : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q : PROP) in
+#check ⊢ (|={E}=> P) -∗ Q
