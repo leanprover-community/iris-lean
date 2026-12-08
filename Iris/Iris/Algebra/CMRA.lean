@@ -64,7 +64,7 @@ namespace PCore
 
 export HasPCore (pcore pcore_idem)
 
-variable [OFE α] [PCore α]
+variable [OFE α] [HasPCore α]
 
 /-- The total core operation. -/
 @[rocq_alias core]
@@ -78,6 +78,7 @@ class IsTotal (α : Type _) [HasPCore α] : Prop where
   total (x : α) : ∃ cx, PCore.pcore x = some cx
 #rocq_ignore cmra_total_mixin "Use CMRA + IsTotal"
 
+/-- The index-free ORA terms related to `Valid`. Prefer the `Valid` class instead. -/
 class HasValid (α : Type _) where
   /-- The validity predicate. -/
   Valid : α → Prop
@@ -110,10 +111,12 @@ theorem validN_succ [SIdxSucc SI] [OFE α] [Iris.Valid α] {n} {x : α} : ✓{su
 
 end Valid
 
+/-- The index-free ORA terms related to `Order`. Prefer the `Ordered` class instead. -/
 class HasOrder (α : Type _) where
   /-- The ordering predicate. This is the generic ORA order predicate; if your ORA is `OrdInc`,
   the lemma `ord_inc` converts it to the extension order typical of Iris CMRAs. -/
   Order : α → α → Prop
+  ord_trans {x y z : α} : Order x y → Order y z → Order x z
 
 /-- The ordering predicate on a resource algebra. -/
 @[indexed SI]
@@ -124,7 +127,6 @@ class Ordered (α : Type _) [OFE α] extends HasOrder α where
   ordN_ne {n} {x x' y y' : α} : x ≡{n}≡ x' → y ≡{n}≡ y' → OrderN n x y → OrderN n x' y'
   ordN_lt {n m : SI} {x y : α} : OrderN n x y → m < n → OrderN m x y
   ordN_trans {n} {x y z : α} : OrderN n x y → OrderN n y z → OrderN n x z
-  ord_trans {x y z : α} : Order x y → Order y z → Order x z
   ordN_of_ord {x y : α} (n) : Order x y → OrderN n x y
 
 variable (SI) in
@@ -132,55 +134,56 @@ abbrev Orderedᵢ (α : Type _) [OFE α] := Ordered α
 
 namespace Ordered
 
-export HasOrder (Order)
+export HasOrder (Order ord_trans)
 
 @[inherit_doc] notation:50 x " ≼ₒ{" n "} " y:51 => OrderN n x y
 @[inherit_doc] infix:50 " ≼ₒ " => Order
 
-variable [OFE α] [Ordered α]
+variable [OFE α]
 
-theorem ordN_succ [SIdxSucc SI] {n} {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y :=
+theorem ordN_succ [SIdxSucc SI] {n} [Ordered α] {x y : α} : x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y :=
   (ordN_lt · (SIdx.lt_succ_self n))
 
 /-- The reflexive closure of the step-indexed order. -/
-def OrderNR (n : SI) (x y : α) : Prop := x ≡{n}≡ y ∨ x ≼ₒ{n} y
+def OrderNR (n : SI) [Ordered α] (x y : α) : Prop := x ≡{n}≡ y ∨ x ≼ₒ{n} y
 @[inherit_doc] notation:50 x " ≼ₒ*{" n "} " y:51 => OrderNR n x y
 
 /-- The reflexive closure of the order. -/
-def OrderR (x y : α) : Prop := x = y ∨ x ≼ₒ y
+def OrderR [HasOrder α] (x y : α) : Prop := x = y ∨ x ≼ₒ y
 @[inherit_doc] infix:50 " ≼ₒ* " => OrderR
 
-theorem OrderN.ordNR {n} {x y : α} : x ≼ₒ{n} y → x ≼ₒ*{n} y := .inr
-theorem _root_.Iris.HasOrder.Order.ordR {x y : α} : x ≼ₒ y → x ≼ₒ* y := .inr
+theorem OrderN.ordNR {n} [Ordered α] {x y : α} : x ≼ₒ{n} y → x ≼ₒ*{n} y := .inr
 
-@[refl] theorem OrderNR.rfl {n} {x : α} : x ≼ₒ*{n} x := .inl .rfl
-@[refl] theorem OrderR.rfl {x : α} : x ≼ₒ* x := .inl (Eq.refl x)
+theorem _root_.Iris.HasOrder.Order.ordR [HasOrder α] {x y : α} : x ≼ₒ y → x ≼ₒ* y := .inr
 
-theorem OrderNR.ne {n} {x x' y y' : α} (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ y') :
+@[refl] theorem OrderNR.rfl {n} [Ordered α] {x : α} : x ≼ₒ*{n} x := .inl .rfl
+@[refl] theorem OrderR.rfl [HasOrder α] {x : α} : x ≼ₒ* x := .inl (Eq.refl x)
+
+theorem OrderNR.ne {n} [Ordered α] {x x' y y' : α} (ex : x ≡{n}≡ x') (ey : y ≡{n}≡ y') :
     x ≼ₒ*{n} y → x' ≼ₒ*{n} y'
   | .inl e => .inl (ex.symm.trans (e.trans ey))
   | .inr h => .inr (ordN_ne ex ey h)
 
-theorem OrderNR.succ [SIdxSucc SI] {n} {x y : α} : x ≼ₒ*{succᵢ n} y → x ≼ₒ*{n} y
+theorem OrderNR.succ [SIdxSucc SI] {n} [Ordered α] {x y : α} : x ≼ₒ*{succᵢ n} y → x ≼ₒ*{n} y
   | .inl e => .inl (e.le SIdx.le_succ_diag_r)
   | .inr h => .inr (ordN_succ h)
 
-theorem OrderNR.lt {n m} {x y : α} : x ≼ₒ*{n} y → m < n → x ≼ₒ*{m} y
+theorem OrderNR.lt {n m} [Ordered α] {x y : α} : x ≼ₒ*{n} y → m < n → x ≼ₒ*{m} y
   | .inl e, h => .inl (e.lt h)
   | .inr o, h => .inr (ordN_lt o h)
 
-theorem OrderNR.trans {n} {x y z : α} : x ≼ₒ*{n} y → y ≼ₒ*{n} z → x ≼ₒ*{n} z
+theorem OrderNR.trans {n} [Ordered α] {x y z : α} : x ≼ₒ*{n} y → y ≼ₒ*{n} z → x ≼ₒ*{n} z
   | .inl e₁, .inl e₂ => .inl (e₁.trans e₂)
   | .inl e₁, .inr h₂ => .inr (ordN_ne e₁.symm .rfl h₂)
   | .inr h₁, .inl e₂ => .inr (ordN_ne .rfl e₂ h₁)
   | .inr h₁, .inr h₂ => .inr (ordN_trans h₁ h₂)
 
-theorem OrderR.trans {x y z : α} : x ≼ₒ* y → y ≼ₒ* z → x ≼ₒ* z
+theorem OrderR.trans [HasOrder α] {x y z : α} : x ≼ₒ* y → y ≼ₒ* z → x ≼ₒ* z
   | .inl e₁, h₂ => e₁ ▸ h₂
   | h₁, .inl e₂ => e₂ ▸ h₁
   | .inr h₁, .inr h₂ => .inr (ord_trans h₁ h₂)
 
-theorem OrderR.ordNR (n) {x y : α} : x ≼ₒ* y → x ≼ₒ*{n} y
+theorem OrderR.ordNR (n) [Ordered α] {x y : α} : x ≼ₒ* y → x ≼ₒ*{n} y
   | .inl e => .inl (e ▸ .rfl)
   | .inr h => .inr (ordN_of_ord n h)
 
@@ -188,12 +191,8 @@ end Ordered
 
 /-- Reflexivity of the order: the order law of unital algebras (`UORA`), also enjoyed by
 total algebras under their extension inclusion. -/
-@[indexed SI]
-class OrderRefl (α : Type _) [OFE α] [Ordered α] : Prop where
+class OrderRefl (α : Type _) [HasOrder α] : Prop where
   ord_refl (x : α) : x ≼ₒ x
-
-variable (SI) in
-abbrev OrderReflᵢ (α : Type _) [OFE α] [Ordered α] := OrderRefl α
 
 /-- An element `x` is increasing if composing with it never shrinks a resource. Cores and units
 are increasing; in an affine algebra every element is. -/
