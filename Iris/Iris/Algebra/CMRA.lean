@@ -225,36 +225,40 @@ class OrdInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop where
   ordN_incN {n} {x y : α} : x ≼ₒ{n} y → x ≼{n} y
 
 variable (SI) in
-abbrev OrdIncᵢ (α : Type _) [OFE α] [Op α] [Ordered α] := OrdInc α
+abbrev OrdIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := OrdInc α
 
 /-- The order is the extension inclusion. -/
 @[indexed SI]
-class IsInc (α : Type _) [OFE α] [Op α] [Ordered α] : Prop extends IncOrd α, OrdInc α
+class IsInc (α : Type _) [OFE α] [HasOp α] [Ordered α] : Prop extends IncOrd α, OrdInc α
 
 variable (SI) in
-abbrev IsIncᵢ (α : Type _) [OFE α] [Op α] [Ordered α] := IsInc α
+abbrev IsIncᵢ (α : Type _) [OFE α] [HasOp α] [Ordered α] := IsInc α
 
-section
-variable {α : Type _} [OFE α] [Op α] [Ordered α]
+namespace IncOrd
 
-theorem IncOrd.increasing [IncOrd α] (x : α) : Increasing x :=
+variable {α : Type _}
+
+theorem increasing [HasOp α] [HasOrder α] [IncOrd α] (x : α) : Increasing x :=
   ⟨fun _ => IncOrd.inc_ord ⟨x, Op.comm⟩⟩
 
-theorem IncOrd.of_increasing (h : ∀ x : α, Increasing x) : IncOrd α where
+theorem of_increasing [HasOp α] [HasOrder α] (h : ∀ x : α, Increasing x) : IncOrd α where
   inc_ord {x _} := fun ⟨z, e⟩ => by subst e; rw [Op.comm]; exact (h z).increasing x
 
-instance instIncreasingOfIncOrd [IncOrd α] (x : α) : Increasing x := IncOrd.increasing x
+instance instIncreasingOfIncOrd [HasOp α] [HasOrder α] [IncOrd α] (x : α) : Increasing x :=
+  increasing x
 
-theorem inc_iff_ord [IncOrd α] [OrdInc α] {x y : α} : x ≼ y ↔ x ≼ₒ y :=
-  ⟨IncOrd.inc_ord, OrdInc.ord_inc⟩
-
-theorem IncOrd.incN_ordN [IncOrd α] {n} {x y : α} : x ≼{n} y → x ≼ₒ{n} y
+theorem incN_ordN [OFE α] [HasOp α] [Ordered α] [IncOrd α] {n} {x y : α} : x ≼{n} y → x ≼ₒ{n} y
   | ⟨z, hz⟩ => Ordered.ordN_ne .rfl hz.symm (Ordered.ordN_of_ord n (IncOrd.inc_ord ⟨z, rfl⟩))
 
-theorem incN_iff_ordN [IncOrd α] [OrdInc α] {n} {x y : α} : x ≼{n} y ↔ x ≼ₒ{n} y :=
-  ⟨IncOrd.incN_ordN, OrdInc.ordN_incN⟩
+end IncOrd
 
-end
+theorem inc_iff_ord [OFE α] [HasOp α] [Ordered α] [IsInc α] {x y : α} :
+    x ≼ y ↔ x ≼ₒ y :=
+  ⟨IncOrd.inc_ord, OrdInc.ord_inc⟩
+
+theorem incN_iff_ordN [OFE α] [HasOp α] [Ordered α] [IsInc α] {n} {x y : α} :
+    x ≼{n} y ↔ x ≼ₒ{n} y :=
+  ⟨IncOrd.incN_ordN, OrdInc.ordN_incN⟩
 
 /-! ## Order-free theory -/
 
