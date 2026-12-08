@@ -73,13 +73,10 @@ def core (x : α) := (pcore x).getD x
 end PCore
 
 /-- A resource algebra whose core is total. -/
-@[indexed SI, rocq_alias CmraTotal]
-class IsTotal (α : Type _) [OFE α] [PCore α] : Prop where
+@[rocq_alias CmraTotal]
+class IsTotal (α : Type _) [HasPCore α] : Prop where
   total (x : α) : ∃ cx, PCore.pcore x = some cx
 #rocq_ignore cmra_total_mixin "Use CMRA + IsTotal"
-
-variable (SI) in
-abbrev IsTotalᵢ (α : Type _) [OFE α] [PCore α] := IsTotal α
 
 class HasValid (α : Type _) where
   /-- The validity predicate. -/
