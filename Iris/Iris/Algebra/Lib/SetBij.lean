@@ -131,12 +131,12 @@ theorem auth_one_empty_valid : ✓ (auth (.own 1) (∅ : S) : SetBij S) := by
 @[rocq_alias gset_bij_auth_dfrac_op_valid]
 theorem auth_op_auth_valid_iff : ✓ (auth dq₁ L₁ • auth dq₂ L₂)
     ↔ ✓ (dq₁ • dq₂) ∧ L₁ = L₂ ∧ SetBijective L₁ := by
-  grind [View.auth_op_auth_valid_iff, valid_op_left (α := SetBij S)]
+  grind [View.auth_op_auth_valid_iff, valid_op_left]
 
 @[rocq_alias gset_bij_auth_op_valid]
 theorem auth_one_op_auth_one_valid_iff :
     ✓ ((auth (.own 1) L₁ : SetBij S) • auth (.own 1) L₂) ↔ False := by
-  grind [View.auth_one_op_auth_one_valid_iff, valid_op_left (α := SetBij S)]
+  grind [View.auth_one_op_auth_one_valid_iff, valid_op_left]
 
 @[rocq_alias bij_both_dfrac_valid]
 theorem auth_op_elem_valid_iff : ✓ (auth dq L • elem a b) ↔ ✓ dq ∧ SetBijective L ∧ (a, b) ∈ L := by

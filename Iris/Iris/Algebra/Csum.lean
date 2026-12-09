@@ -222,8 +222,8 @@ def raOp [ORA α] [ORA β] : OpData (Csum α β) where
   op := Csum.op
   op_ne {x} := ⟨fun {n y₁ y₂} hy => by cases x <;> cases y₁ <;> cases y₂ <;>
     first | exact OFE.Dist.op_r hy | exact hy | trivial⟩
-  assoc {x y z} := by grind [assoc' (α := α), assoc' (α := β)]
-  comm {x y} := by grind [comm' (α := α), comm' (α := β)]
+  assoc {x y z} := by grind [assoc']
+  comm {x y} := by grind [comm']
 
 @[reducible] def raPCore [ORA α] [ORA β] : PCoreData (Csum α β) where
   pcore := Csum.pcore
