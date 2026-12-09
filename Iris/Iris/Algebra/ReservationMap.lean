@@ -232,13 +232,13 @@ theorem validN_mono {n} {x y : ReservationMap A H} (hd : ✓{n} y.data → ✓{n
 #rocq_ignore reservation_map_ucmra_mixin "Not needed"
 #rocq_ignore reservation_mapR "Derivable using UCMRA"
 
-@[reducible] def raOp : Op (ReservationMap A H) where
+@[reducible] def raOp : OpData (ReservationMap A H) where
   op := op
   op_ne := ⟨fun _ _ _ h => ⟨Dist.op_r h.left, Dist.op_r h.right⟩⟩
   assoc := ReservationMap.ext assoc assoc
   comm := ReservationMap.ext comm comm
 
-@[reducible] def raPCore : PCore (ReservationMap A H) where
+@[reducible] def raPCore : PCoreData (ReservationMap A H) where
   pcore := some ∘ core
   pcore_ne {n x y cx} e pe := by
     cases Option.some_inj.mp pe.symm
@@ -249,7 +249,7 @@ theorem validN_mono {n} {x y : ReservationMap A H} (hd : ✓{n} y.data → ✓{n
     cases Option.some_inj.mp h
     exact congrArg some (ReservationMap.ext (core_idem x.data) (core_idem x.token))
 
-@[reducible] def raValid : _root_.Iris.Valid (ReservationMap A H) where
+@[reducible] def raValid : ValidData (ReservationMap A H) where
   Valid := Valid
   ValidN := ValidN
   validN_ne {n x y} h v := by
@@ -276,17 +276,17 @@ theorem validN_mono {n} {x y : ReservationMap A H} (hd : ✓{n} y.data → ✓{n
       · exact valid_iff_validN.mpr (fun n => validN_data_of_validN (v n))
       · exact valid_iff_validN.mpr (fun n => validN_token_of_validN (v n))
       · exact validN_disj (v 0)
-  validN_succ {x n} v := by
+  validN_lt {n m x} v hlt := by
     refine validN_iff.mpr ⟨?_, ?_, ?_⟩
-    · exact validN_succ (validN_data_of_validN v)
-    · exact (valid_0_iff_validN n).mp (validN_token_of_validN (n := n.succ) v)
+    · exact validN_lt (validN_data_of_validN v) hlt
+    · exact (valid_0_iff_validN m).mp (validN_token_of_validN (n := n) v)
     · exact validN_disj v
 
-@[reducible] def raOrdered : Ordered (ReservationMap A H) where
+@[reducible] def raOrdered : OrderedData (ReservationMap A H) where
   OrderN n x y := x.data ≼ₒ{n} y.data ∧ x.token ≼ₒ{n} y.token
   Order x y := x.data ≼ₒ y.data ∧ x.token ≼ₒ y.token
   ordN_ne ex ey h := ⟨ordN_ne ex.1 ey.1 h.1, ordN_ne ex.2 ey.2 h.2⟩
-  ordN_succ h := ⟨ordN_succ h.1, ordN_succ h.2⟩
+  ordN_lt h hlt := ⟨ordN_lt h.1 hlt, ordN_lt h.2 hlt⟩
   ordN_trans h1 h2 := ⟨ordN_trans h1.1 h2.1, ordN_trans h1.2 h2.2⟩
   ord_trans h1 h2 := ⟨ord_trans h1.1 h2.1, ord_trans h1.2 h2.2⟩
   ordN_of_ord n h := ⟨ordN_of_ord n h.1, ordN_of_ord n h.2⟩
@@ -305,10 +305,10 @@ theorem increasing_mk {v : ReservationMap A H}
   increasing w := ⟨hd.increasing w.data, ht.increasing w.token⟩
 
 open ReservationMap in
-instance instORAReservationMap : ORA (ReservationMap A H) where
-  toOp := raOp
-  toPCore := raPCore
-  toValid := raValid
+@[reducible] def oraMixin : ORAMixin (ReservationMap A H) where
+  toOpData := raOp
+  toPCoreData := raPCore
+  toValidData := raValid
   validN_op_left {_ x y} := validN_mono validN_op_left
     (fun _ h => Option.eq_none_of_op_eq_none_left ((Heap.get?_op _ _).symm.trans h)) ⟨y.token, rfl⟩
   pcore_op_left | rfl => ReservationMap.ext (core_op _) (core_op _)
@@ -316,7 +316,7 @@ instance instORAReservationMap : ORA (ReservationMap A H) where
     obtain ⟨z₁, z₂, xzz, zy₁, zy₂⟩ := extend (validN_data_of_validN v) exy.left
     refine ⟨mk z₁ y₁.token, mk z₂ y₂.token, OFE.eq_dist.mpr ?_, ⟨zy₁, rfl⟩, ⟨zy₂, rfl⟩⟩
     exact fun m => ⟨xzz.dist, exy.right⟩
-  toOrdered := raOrdered
+  toOrderedData := raOrdered
   op_monoN_left_ord z h := ⟨op_monoN_left_ord z.data h.1, op_monoN_left_ord z.token h.2⟩
   op_mono_left_ord z h := ⟨op_mono_left_ord z.data h.1, op_mono_left_ord z.token h.2⟩
   validN_of_ordN h := validN_mono (validN_of_ordN h.1)
@@ -333,10 +333,12 @@ instance instORAReservationMap : ORA (ReservationMap A H) where
     increasing_mk
       (increasing_closed (increasing_data h) (Or.imp (·.1) (·.1) h'))
       (increasing_closed (increasing_token h) (Or.imp (·.2) (·.2) h'))
-  ordN_extend {n x y} v h := by
-    obtain ⟨zd, hzd, ed⟩ := ordN_extend (validN_data_of_validN v) h.1
-    obtain ⟨zt, hzt, et⟩ := ordN_extend (validN_token_of_validN v) h.2
+  ordN_extend {n sn x y} hs v h := by
+    obtain ⟨zd, hzd, ed⟩ := ordN_extend hs (validN_data_of_validN v) h.1
+    obtain ⟨zt, hzt, et⟩ := ordN_extend hs (validN_token_of_validN v) h.2
     exact ⟨mk zd zt, ⟨hzd, hzt⟩, ed, et⟩
+
+instance instORAReservationMap : ORA (ReservationMap A H) := ORA.ofORAMixin oraMixin
 
 end
 
@@ -376,9 +378,11 @@ theorem ordN_iff {n} {x y : ReservationMap A H} :
 
 instance instOrdInc [OrdInc A] : OrdInc (ReservationMap A H) where
   ord_inc h := inc_iff.mpr ⟨OrdInc.ord_inc h.1, OrdInc.ord_inc h.2⟩
+
+instance instOrdIncN [OrdIncN A] : OrdIncN (ReservationMap A H) where
   ordN_incN h :=
-    let ⟨z₁, h₁⟩ := OrdInc.ordN_incN h.1
-    let ⟨z₂, h₂⟩ := OrdInc.ordN_incN h.2
+    let ⟨z₁, h₁⟩ := OrdIncN.ordN_incN h.1
+    let ⟨z₂, h₂⟩ := OrdIncN.ordN_incN h.2
     ⟨mk z₁ z₂, h₁, h₂⟩
 
 instance instIsInc [IsInc A] : IsInc (ReservationMap A H) := {}

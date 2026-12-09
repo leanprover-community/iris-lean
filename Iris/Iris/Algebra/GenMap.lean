@@ -183,7 +183,7 @@ def pcore_genmap (x : GenMap β) : Option (GenMap β) := some ⟨fun k => core (
     refine ⟨N, fun k hk => ?_⟩
     simp [core, pcore, optionCore, hN k hk]⟩
 
-@[reducible] def GenMap.raOp : Op (GenMap β) where
+@[reducible] def GenMap.raOp : OpData (GenMap β) where
   op x y := ⟨x.car • y.car, op_bound β x y⟩
   op_ne.ne {_ _ _} H := op_ne (α := Nat → Option β) |>.ne H
   assoc {x y z} := OFE.eq_dist.mpr fun _ a => by
@@ -195,7 +195,7 @@ def pcore_genmap (x : GenMap β) : Option (GenMap β) := some ⟨fun k => core (
     simp_all [op, optionOp]
     exact comm.dist
 
-@[reducible] def GenMap.raPCore : PCore (GenMap β) where
+@[reducible] def GenMap.raPCore : PCoreData (GenMap β) where
   pcore := pcore_genmap β
   pcore_ne {n x y cx} H Hm := by
     refine ⟨⟨fun k => core (y.car k), ?_⟩, by simp [pcore_genmap], fun k => ?_⟩
@@ -208,18 +208,18 @@ def pcore_genmap (x : GenMap β) : Option (GenMap β) := some ⟨fun k => core (
     obtain rfl := Option.some.inj H
     exact congrArg some (GenMap.ext (funext fun k => core_idem (x.car k)))
 
-@[reducible] def GenMap.raValid : _root_.Iris.Valid (GenMap β) where
+@[reducible] def GenMap.raValid : ValidData (GenMap β) where
   ValidN n x := ✓{n} x.car
   Valid x := ✓ x.car
   validN_ne {_n _x _y H} := Dist.validN H |>.mp
   valid_iff_validN {_x} := ⟨fun Hv _ => Hv.validN, fun H => valid_iff_validN.mpr (H ·)⟩
-  validN_succ {_x _n} := validN_succ
+  validN_lt := validN_lt
 
-@[reducible] def GenMap.raOrdered : Ordered (GenMap β) where
+@[reducible] def GenMap.raOrdered : OrderedData (GenMap β) where
   OrderN n x y := x.car ≼ₒ{n} y.car
   Order x y := x.car ≼ₒ y.car
   ordN_ne ex ey h := ordN_ne ex ey h
-  ordN_succ := ordN_succ
+  ordN_lt := ordN_lt
   ordN_trans := ordN_trans
   ord_trans := ord_trans
   ordN_of_ord n h := ordN_of_ord n h
@@ -240,10 +240,10 @@ theorem GenMap.increasing_car {x : GenMap β} (h : Increasing x) : Increasing x.
 theorem GenMap.increasing_of_car {x : GenMap β} (h : Increasing x.car) : Increasing x where
   increasing z := h.increasing z.car
 
-instance instORA_GenMap : ORA (GenMap β) where
-  toOp := GenMap.raOp β
-  toPCore := GenMap.raPCore β
-  toValid := GenMap.raValid β
+@[reducible] def GenMap.oraMixin : ORAMixin (GenMap β) where
+  toOpData := GenMap.raOp β
+  toPCoreData := GenMap.raPCore β
+  toValidData := GenMap.raValid β
   validN_op_left {n x y} h := validN_op_left (x := x.car) (y := y.car) h
   pcore_op_left {x _} H := by
     obtain rfl := Option.some.inj H
@@ -254,7 +254,7 @@ instance instORA_GenMap : ORA (GenMap β) where
     let F k := extend (Hv k) (H k)
     exact ⟨⟨fun k => (F k).1, eb.1⟩, ⟨fun k => (F k).2.1, eb.2⟩,
       OFE.eq_dist.mpr fun _ k => ((F k).2.2.1).dist, fun k => (F k).2.2.2.1, fun k => (F k).2.2.2.2⟩
-  toOrdered := GenMap.raOrdered β
+  toOrderedData := GenMap.raOrdered β
   op_monoN_left_ord z h := op_monoN_left_ord z.car h
   op_mono_left_ord z h := op_mono_left_ord z.car h
   validN_of_ordN {_ x y} h v := validN_of_ordN (x := x.car) (y := y.car) h v
@@ -271,10 +271,12 @@ instance instORA_GenMap : ORA (GenMap β) where
     obtain rfl := Option.some.inj e
     exact increasing_of_car β (inferInstance : Increasing (core x.car))
   increasing_closed h h' := increasing_of_car β (increasing_closed (increasing_car β h) h')
-  ordN_extend {n x y} v h :=
-    let ⟨z, hz, ez⟩ := ordN_extend v h
+  ordN_extend {n sn x y} hs v h :=
+    let ⟨z, hz, ez⟩ := ordN_extend hs v h
     let ⟨N, hN⟩ := x.bound
     ⟨⟨z, N, fun k hk => dist_none.mp (hN k hk ▸ ez k)⟩, hz, ez⟩
+
+instance instORA_GenMap : ORA (GenMap β) := ORA.ofORAMixin (GenMap.oraMixin β)
 
 end
 
@@ -300,8 +302,10 @@ instance instOrdIncGenMap [OrdInc β] : OrdInc (GenMap β) where
     let ⟨N, hN⟩ := y.bound
     ⟨⟨z, N, fun k hk => Option.eq_none_of_op_eq_none_right ((congrFun hz k).symm.trans (hN k hk))⟩,
       GenMap.ext hz⟩
+
+instance instOrdIncNGenMap [OrdIncN β] : OrdIncN (GenMap β) where
   ordN_incN {_ _ y} h :=
-    let ⟨z, hz⟩ := OrdInc.ordN_incN (α := Nat → Option β) h
+    let ⟨z, hz⟩ := OrdIncN.ordN_incN (α := Nat → Option β) h
     let ⟨N, hN⟩ := y.bound
     ⟨⟨z, N, fun k hk =>
       Option.eq_none_of_op_eq_none_right (dist_none.mp ((hz k).symm.trans (.of_eq (hN k hk))))⟩, hz⟩

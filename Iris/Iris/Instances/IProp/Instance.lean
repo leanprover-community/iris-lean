@@ -1138,41 +1138,41 @@ theorem iOwn_ord_and_discrete_total_false [ORA.Discrete (F.ap (IProp GF))]
   exact (h c' hv Ha1 Ha2).elim
 
 @[rocq_alias own_forall]
-theorem iOwn_forall [OrdInc (F.ap (IProp GF))] {B : Type _} [Inhabited B] (γ : GName)
+theorem iOwn_forall [OrdIncN (F.ap (IProp GF))] {B : Type _} [Inhabited B] (γ : GName)
     (f : B → F.ap (IProp GF)) :
     (∀ b, iOwn γ (f b)) ⊢ ∃ c, iOwn γ c ∗ ∀ b, some (f b) ≼ some c :=
   (iOwn_ord_forall γ f).trans <|
     exists_mono fun _ => sep_mono_right (forall_mono fun _ => internalCmraIncluded_of_ord)
 
 @[rocq_alias own_forall_total]
-theorem iOwn_forall_total [OrdInc (F.ap (IProp GF))] [IsTotal (F.ap (IProp GF))] {B : Type _}
+theorem iOwn_forall_total [OrdIncN (F.ap (IProp GF))] [IsTotal (F.ap (IProp GF))] {B : Type _}
     [Inhabited B] (γ : GName) (f : B → F.ap (IProp GF)) :
     (∀ b, iOwn γ (f b)) ⊢ ∃ c, iOwn γ c ∗ ∀ b, f b ≼ c :=
   (iOwn_forall γ f).trans <|
     exists_mono fun _ => sep_mono_right (forall_mono fun _ => Some_included_totalI.mp)
 
 @[rocq_alias own_and]
-theorem iOwn_and [OrdInc (F.ap (IProp GF))] {a1 a2 : F.ap (IProp GF)} :
+theorem iOwn_and [OrdIncN (F.ap (IProp GF))] {a1 a2 : F.ap (IProp GF)} :
     (iOwn γ a1 ∧ iOwn γ a2) ⊢ ∃ c, iOwn γ c ∗ some a1 ≼ some c ∗ some a2 ≼ some c :=
   iOwn_ord_and.trans <| exists_mono fun _ =>
     sep_mono_right (sep_mono internalCmraIncluded_of_ord internalCmraIncluded_of_ord)
 
 @[rocq_alias own_and_total]
-theorem iOwn_and_total [OrdInc (F.ap (IProp GF))] [IsTotal (F.ap (IProp GF))]
+theorem iOwn_and_total [OrdIncN (F.ap (IProp GF))] [IsTotal (F.ap (IProp GF))]
     {a1 a2 : F.ap (IProp GF)} :
     (iOwn γ a1 ∧ iOwn γ a2) ⊢ ∃ c, iOwn γ c ∗ a1 ≼ c ∗ a2 ≼ c :=
   iOwn_and.trans <| exists_mono fun _ =>
     sep_mono_right (sep_mono Some_included_totalI.mp Some_included_totalI.mp)
 
 @[rocq_alias own_forall_pred]
-theorem iOwn_forall_pred [OrdInc (F.ap (IProp GF))] {B : Type _} (γ : GName) (φ : B → Prop)
+theorem iOwn_forall_pred [OrdIncN (F.ap (IProp GF))] {B : Type _} (γ : GName) (φ : B → Prop)
     [Inhabited (Subtype φ)] (f : B → F.ap (IProp GF)) :
     (∀ b, ⌜φ b⌝ -∗ iOwn γ (f b)) ⊢ ∃ c, iOwn γ c ∗ ∀ b, ⌜φ b⌝ -∗ some (f b) ≼ some c :=
   (iOwn_ord_forall_pred γ φ f).trans <| exists_mono fun _ =>
     sep_mono_right (forall_mono fun _ => wand_mono_right internalCmraIncluded_of_ord)
 
 @[rocq_alias own_forall_pred_total]
-theorem iOwn_forall_pred_total [OrdInc (F.ap (IProp GF))] [IsTotal (F.ap (IProp GF))]
+theorem iOwn_forall_pred_total [OrdIncN (F.ap (IProp GF))] [IsTotal (F.ap (IProp GF))]
     {B : Type _} (γ : GName) (φ : B → Prop) [Inhabited (Subtype φ)] (f : B → F.ap (IProp GF)) :
     (∀ b, ⌜φ b⌝ -∗ iOwn γ (f b)) ⊢ ∃ c, iOwn γ c ∗ ∀ b, ⌜φ b⌝ -∗ f b ≼ c :=
   (iOwn_forall_pred γ φ f).trans <| exists_mono fun _ =>

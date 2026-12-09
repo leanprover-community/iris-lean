@@ -387,7 +387,8 @@ instance : BI (UPred M) where
   later_sep {_ _} := by
     constructor <;> rintro (_ | n) x ⟨x1, x2, H1, H2, H3⟩
     · exact ⟨unit, x, unit_left_id.dist.to_ordN, trivial, trivial⟩
-    · let ⟨y1, y2, H1', H2', H3'⟩ := op_extend_ord (validN_succ x.property) H1
+    · let ⟨y1, y2, H1', H2', H3'⟩ :=
+        op_extend_ord (SIdxSucc.succ_isSucc _) (validN_succ x.property) H1
       exact ⟨y1, y2, H1',
         (uPred_ne (m₁ := ⟨_, _⟩) (m₂ := ⟨_, _⟩) H2').mpr H2,
         (uPred_ne (m₁ := ⟨_, _⟩) (m₂ := ⟨_, _⟩) H3').mpr H3⟩
@@ -690,19 +691,19 @@ theorem ownM_ord_forall (f : A → M) : (∀ a, ownM (f a)) ⊢ ∃ z, ownM z �
   exact Hf (ownM (f a)) ⟨a, rfl⟩
 
 @[rocq_alias uPred.ownM_forall, rocq_alias uPred_primitive.ownM_forall]
-theorem ownM_forall [OrdInc M] (f : A → M) :
+theorem ownM_forall [OrdIncN M] (f : A → M) :
     (∀ a, ownM (f a)) ⊢ ∃ z, ownM z ∧ (∀ a, ∃ xf, z ≡ f a • xf) := by
   intro _ x Hf
   refine ⟨iprop(ownM x ∧ ∀ a, ∃ xf, x.val ≡ f a • xf), ⟨x, rfl⟩, ordN_refl x.val, ?_⟩
   rintro p ⟨a, rfl⟩
-  rcases OrdInc.ordN_incN (Hf (ownM (f a)) ⟨a, rfl⟩) with ⟨xf, Hxf⟩
+  rcases OrdIncN.ordN_incN (Hf (ownM (f a)) ⟨a, rfl⟩) with ⟨xf, Hxf⟩
   exact ⟨iprop(x.val ≡ f a • xf), ⟨xf, rfl⟩, Hxf⟩
 
 @[rocq_alias uPred.later_ownM, rocq_alias uPred_primitive.later_ownM]
 theorem later_ownM (a : M) : ▷ ownM a ⊢ ∃ b, ownM b ∧ ▷ (a ≡ b)
   | 0, x, _ => ⟨iprop(ownM x.val ∧ ▷ (a ≡ x.val)), ⟨x.val, rfl⟩, ordN_refl x.val, trivial⟩
   | _+1, x, hx =>
-    let ⟨b, hb, hab⟩ := ordN_extend (validN_succ x.property) hx
+    let ⟨b, hb, hab⟩ := ordN_extend (SIdxSucc.succ_isSucc _) (validN_succ x.property) hx
     ⟨iprop(ownM b ∧ ▷ (a ≡ b)), ⟨b, rfl⟩, hb, hab.symm⟩
 
 theorem pure_soundness : (⊢ ⌜P⌝) → P := (· 0 ⟨unit, unit_validN⟩ (ordN_refl unit))
@@ -749,7 +750,7 @@ instance ownM_timeless (a : M) [OFE.DiscreteE a] : BI.Timeless (ownM a) where
   timeless
     | 0, _, _ => .inl trivial
     | n+1, x, hx =>
-      let ⟨_, hb, hab⟩ := ordN_extend (validN_succ x.property) hx
+      let ⟨_, hb, hab⟩ := ordN_extend (SIdxSucc.succ_isSucc _) (validN_succ x.property) hx
       .inr (OFE.DiscreteE.discrete (hab.symm.le n.zero_le) ▸ hb)
 
 @[rocq_alias uPred.ownM_persistent]

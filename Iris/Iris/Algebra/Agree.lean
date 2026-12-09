@@ -167,6 +167,10 @@ theorem validN_succ {x : Raw α} : x.validN (n + 1) → x.validN n := by
   simp only [validN_iff]; intro hsuc a ha b hb
   exact OFE.dist_lt (hsuc a ha b hb) (by omega)
 
+theorem validN_lt {x : Raw α} (hlt : m < n) : x.validN n → x.validN m := by
+  simp only [validN_iff]; intro h a ha b hb
+  exact OFE.dist_lt (h a ha b hb) hlt
+
 theorem validN_op_left {x y : Raw α} : (op x y).validN n → x.validN n := by
   simp only [op, validN_iff, List.mem_append]
   exact fun h a ha b hb => h _ (.inl ha) _ (.inl hb)
@@ -402,6 +406,9 @@ theorem validN_ne {x y : Agree α} : x ≡{n}≡ y → validN n x → validN n y
 theorem validN_succ {x : Agree α} : validN (n + 1) x → validN n x :=
   x.ind fun _ => Raw.validN_succ
 
+theorem validN_lt {x : Agree α} (hlt : m < n) : validN n x → validN m x :=
+  x.ind fun _ => Raw.validN_lt hlt
+
 theorem validN_op_left {x y : Agree α} : validN n (op x y) → validN n x :=
   ind₂ (fun _ _ => Raw.validN_op_left) x y
 
@@ -431,7 +438,7 @@ theorem op_inv {x y : Agree α} : valid (op x y) → x = y :=
   pcore_ne := by simp
   validN_ne := validN_ne
   valid_iff_validN := fun {x} => x.ind fun _ => .rfl
-  validN_succ := validN_succ
+  validN_lt h hlt := validN_lt hlt h
   assoc := op_assoc
   comm := op_comm
   pcore_op_left := fun {x cx} h => by obtain rfl := Option.some.inj h; exact op_idemp

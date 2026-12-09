@@ -127,7 +127,7 @@ theorem ordN [IncOrd A] {n : Nat} {dq : DFrac} {q : Qp} {a b : A}
   exists_op_ordN_iff_ordN.mp (ordN_frame h)
 
 @[rocq_alias frac_auth_includedN]
-theorem includedN [OrdInc A] {n : Nat} {dq : DFrac} {q : Qp} {a b : A}
+theorem includedN [OrdIncN A] {n : Nat} {dq : DFrac} {q : Qp} {a b : A}
     (h : ✓{n} (●F{dq} a) • ◯F{q} b) : some b ≼{n} some a :=
   exists_op_ordN_iff_incN.mp (ordN_frame h)
 
@@ -149,9 +149,9 @@ theorem ordN_total [OrderRefl A] [IncOrd A] {dq : DFrac} {a b : A}
   some_ordN_some_iff_orderRefl.mp (ordN h)
 
 @[rocq_alias frac_auth_includedN_total]
-theorem includedN_total [OrderRefl A] [OrdInc A] {dq : DFrac} {a b : A}
+theorem includedN_total [OrderRefl A] [OrdIncN A] {dq : DFrac} {a b : A}
     (h : ✓{n} (●F{dq} a) • ◯F{q} b) : b ≼{n} a :=
-  (dist_or_incN_of_some_incN_some (includedN h)).elim (ordN_incN ·.to_ordN) id
+  (dist_or_incN_of_some_incN_some (includedN h)).elim (OrdIncN.ordN_incN ·.to_ordN) id
 
 theorem ord_total [ORA.Discrete A] [OrderRefl A] [IncOrd A] {dq : DFrac} {a b : A}
     (h : ✓ (●F{dq} a) • ◯F{q} b) : b ≼ₒ a :=
@@ -267,7 +267,7 @@ instance isOp_frac_auth_core_id {q q1 q2 : Qp} {a : A}
 /-! ## Updates -/
 
 @[rocq_alias frac_auth_update]
-theorem update [OrdInc A] {q : Qp} {a b a' b' : A} (h : (a, b) ~l~> (a', b')) :
+theorem update [OrdIncN A] {q : Qp} {a b a' b' : A} (h : (a, b) ~l~> (a', b')) :
     ((●F a : FracAuth) • ◯F{q} b) ~~> (●F a') • ◯F{q} b' :=
   auth_update (.option (.prod_2 _ q h))
 

@@ -8,6 +8,8 @@ public import IrisMath.Numbers
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Real
 
 open Iris

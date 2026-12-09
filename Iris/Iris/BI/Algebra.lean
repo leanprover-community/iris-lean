@@ -123,7 +123,7 @@ theorem auth_op_frag_validI_ord [Sbi PROP] [IncOrd V] (dp : DFrac) (m : H V) k d
   sbi_unfold; intro _; exact auth_op_frag_validN_iff_ord
 
 @[rocq_alias gmap_view_both_dfrac_validI]
-theorem auth_op_frag_validI [Sbi PROP] [OrdInc V] (dp : DFrac) (m : H V) k dq v :
+theorem auth_op_frag_validI [Sbi PROP] [OrdIncN V] (dp : DFrac) (m : H V) k dq v :
   ✓ (Auth dp m • Frag k dq v) ⊣⊢
     ∃ v' dq', ⌜✓ dp⌝ ∧ ⌜get? m k = .some v'⌝ ∧ ✓ (dq', v') ∧
       some (dq, v) ≼ some (dq', v') := by
@@ -143,7 +143,7 @@ theorem auth_op_frag_validI_total_ord [Sbi PROP] [OrderRefl V] [IncOrd V] (dp : 
   sbi_unfold; intro _; exact auth_op_frag_validN_total_iff_ord
 
 @[rocq_alias gmap_view_both_validI_total]
-theorem auth_op_frag_validI_total [Sbi PROP] [OrderRefl V] [OrdInc V] (dp : DFrac) (m : H V)
+theorem auth_op_frag_validI_total [Sbi PROP] [OrderRefl V] [OrdIncN V] (dp : DFrac) (m : H V)
     k dq v :
   ✓ (Auth dp m • Frag k dq v) ⊢
     ∃ v', ⌜✓ dp⌝ ∧ ⌜✓ dq⌝ ∧ ⌜get? m k = .some v'⌝ ∧
@@ -248,7 +248,7 @@ theorem both_dfrac_validI_ord [IncOrd A] (dq : DFrac) (a b : A) :
   sbi_unfold; intro _; exact both_dfrac_validN_ord
 
 @[rocq_alias auth_both_dfrac_validI]
-theorem both_dfrac_validI [OrdInc A] (dq : DFrac) (a b : A) :
+theorem both_dfrac_validI [OrdIncN A] (dq : DFrac) (a b : A) :
     ✓ ((●{dq} a) • ◯ b) ⊣⊢
     ⌜✓ dq⌝ ∧ b ≼ a ∧ ✓ a := by
   sbi_unfold; intro _; exact both_dfrac_validN
@@ -259,7 +259,7 @@ theorem auth_both_validI_ord [IncOrd A] (a b : A) :
   sbi_unfold; intro _; exact both_validN_ord
 
 @[rocq_alias auth_both_validI]
-theorem auth_both_validI [OrdInc A] (a b : A) :
+theorem auth_both_validI [OrdIncN A] (a b : A) :
     ✓ ((● a : Auth A) • ◯ b) ⊣⊢
       b ≼ a ∧ ✓ a := by
   sbi_unfold; intro _; exact both_validN

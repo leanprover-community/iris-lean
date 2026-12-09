@@ -50,7 +50,7 @@ instance instViewRel_authViewRel : IsViewRel (AuthViewRel (A := A)) where
 theorem of_inc {n} {a b : A} : AuthViewRelInc n a b → AuthViewRel n a b
   | ⟨⟨c, hc⟩, hv⟩ => ⟨⟨c, ordN_of_dist hc.symm⟩, hv⟩
 
-theorem iff_inc [OrdInc A] {n} {a b : A} : AuthViewRel n a b ↔ AuthViewRelInc n a b :=
+theorem iff_inc [OrdIncN A] {n} {a b : A} : AuthViewRel n a b ↔ AuthViewRelInc n a b :=
   and_congr_left fun _ => exists_op_ordN_iff_incN
 
 #rocq_ignore auth_view_rel_raw_mono "Use the IsViewRel typeclass"
@@ -286,7 +286,7 @@ theorem both_dfrac_validN_ord [IncOrd A] {n : Nat} {dq : DFrac} {a b : A} :
     (and_congr_right fun _ => and_congr_left fun _ => exists_op_ordN_iff_ordN)
 
 @[rocq_alias auth_both_dfrac_validN]
-theorem both_dfrac_validN [OrdInc A] {n : Nat} {dq : DFrac} {a b : A} :
+theorem both_dfrac_validN [OrdIncN A] {n : Nat} {dq : DFrac} {a b : A} :
     (✓{n} ((●{dq} a) • ◯ b)) ↔ (✓ dq ∧ b ≼{n} a ∧ ✓{n} a) :=
   both_dfrac_validN_frame.trans
     (and_congr_right fun _ => and_congr_left fun _ => exists_op_ordN_iff_incN)
@@ -300,7 +300,7 @@ theorem both_validN_ord [IncOrd A] {n : Nat} {a b : A} :
   both_validN_frame.trans (and_congr_left fun _ => exists_op_ordN_iff_ordN)
 
 @[rocq_alias auth_both_validN]
-theorem both_validN [OrdInc A] {n : Nat} {a b : A} :
+theorem both_validN [OrdIncN A] {n : Nat} {a b : A} :
     (✓{n} ((● a : Auth A) • ◯ b)) ↔ (b ≼{n} a ∧ ✓{n} a) :=
   both_validN_frame.trans (and_congr_left fun _ => exists_op_ordN_iff_incN)
 
@@ -359,7 +359,7 @@ theorem both_dfrac_valid_ord [IncOrd A] {dq : DFrac} {a b : A} :
     forall_congr' fun _ => exists_op_ordN_iff_ordN)
 
 @[rocq_alias auth_both_dfrac_valid]
-theorem both_dfrac_valid [OrdInc A] {dq : DFrac} {a b : A} :
+theorem both_dfrac_valid [OrdIncN A] {dq : DFrac} {a b : A} :
     (✓ ((●{dq} a) • ◯ b)) ↔ (✓ dq ∧ (∀ n, b ≼{n} a) ∧ ✓ a) :=
   both_dfrac_valid_frame.trans (and_congr_right fun _ => and_congr_left fun _ =>
     forall_congr' fun _ => exists_op_ordN_iff_incN)
@@ -377,7 +377,7 @@ theorem auth_both_valid_ord [IncOrd A] {a b : A} :
     (and_congr_left fun _ => forall_congr' fun _ => exists_op_ordN_iff_ordN)
 
 @[rocq_alias auth_both_valid]
-theorem auth_both_valid [OrdInc A] {a b : A} :
+theorem auth_both_valid [OrdIncN A] {a b : A} :
     (✓ ((● a : Auth A) • ◯ b)) ↔ ((∀ n, b ≼{n} a) ∧ ✓ a) :=
   auth_both_valid_frame.trans
     (and_congr_left fun _ => forall_congr' fun _ => exists_op_ordN_iff_incN)
@@ -566,7 +566,7 @@ theorem auth_update_auth_ord {a a' : A}
     ⟨⟨c, hinc'⟩, hv'⟩
 
 @[rocq_alias auth_update]
-theorem auth_update [OrdInc A] {a b a' b' : A} (hup : (a, b) ~l~> (a', b')) :
+theorem auth_update [OrdIncN A] {a b a' b' : A} (hup : (a, b) ~l~> (a', b')) :
     ((● a : Auth A) • ◯ b) ~~> (● a') • ◯ b' := by
   refine auth_one_op_frag_update fun n bf h => ?_
   obtain ⟨⟨c, hinc⟩, hv⟩ := AuthViewRel.iff_inc.mp h
@@ -574,19 +574,19 @@ theorem auth_update [OrdInc A] {a b a' b' : A} (hup : (a, b) ~l~> (a', b')) :
   exact AuthViewRel.of_inc ⟨⟨c, ha'_eq.trans assoc.dist⟩, hv'⟩
 
 @[rocq_alias auth_update_alloc]
-theorem auth_update_alloc [OrdInc A] {a a' b' : A} (hup : (a, unit) ~l~> (a', b')) :
+theorem auth_update_alloc [OrdIncN A] {a a' b' : A} (hup : (a, unit) ~l~> (a', b')) :
     (● a : Auth A) ~~> (● a') • ◯ b' := by
   rw [← unit_right_id (x := (● a : Auth A))]
   exact auth_update hup
 
 @[rocq_alias auth_update_dealloc]
-theorem auth_update_dealloc [OrdInc A] {a b a' : A} (hup : (a, b) ~l~> (a', unit)) :
+theorem auth_update_dealloc [OrdIncN A] {a b a' : A} (hup : (a, b) ~l~> (a', unit)) :
     ((● a : Auth A) • ◯ b) ~~> ● a' := by
   rw [← unit_right_id (x := (● a' : Auth A))]
   exact auth_update hup
 
 @[rocq_alias auth_update_auth]
-theorem auth_update_auth [OrdInc A] {a a' b' : A} (hup : (a, unit) ~l~> (a', b')) :
+theorem auth_update_auth [OrdIncN A] {a a' b' : A} (hup : (a, unit) ~l~> (a', b')) :
     (● a : Auth A) ~~> ● a' :=
   Update.trans (auth_update_alloc hup) Update.op_l
 

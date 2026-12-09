@@ -38,11 +38,11 @@ theorem IsViewRel.ofMonoOrd [OFE A] [UORA B] [IncOrd B] {R : ViewRel A B}
   rel_validN := rel_validN
   rel_unit := rel_unit
 
-theorem IsViewRel.ofMonoInc [OFE A] [UORA B] [OrdInc B] {R : ViewRel A B}
+theorem IsViewRel.ofMonoInc [OFE A] [UORA B] [OrdIncN B] {R : ViewRel A B}
     (mono : ∀ {n1 a1 b1 n2 a2 b2}, R n1 a1 b1 → a1 ≡{n2}≡ a2 → b2 ≼{n2} b1 → n2 ≤ n1 → R n2 a2 b2)
     (rel_validN : ∀ n a b, R n a b → ✓{n} b)
     (rel_unit : ∀ n, ∃ a, R n a UORA.unit) : IsViewRel R where
-  mono h ha hb hn := mono h ha (OrdInc.ordN_incN hb) hn
+  mono h ha hb hn := mono h ha (OrdIncN.ordN_incN hb) hn
   op_left h := mono h .rfl (ORA.incN_op_left _ _ _) (Nat.le_refl _)
   rel_validN := rel_validN
   rel_unit := rel_unit
@@ -236,7 +236,7 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
   · obtain ⟨Hq, a, Ha1, Ha2⟩ := Hv
     exact ⟨⟨Hq, Agree.validN_ne Ha1.symm trivial⟩, IsViewRel.rel_validN _ _ _ Ha2⟩
 
-@[reducible] def raOp : _root_.Iris.Op (View R) where
+@[reducible] def raOp : OpData (View R) where
   op := Op
   op_ne.ne n x1 x2 H := by
     refine mk.ne.ne ?_ ?_
@@ -245,7 +245,7 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
   assoc := by simp only [Op, View.mk.injEq]; exact ⟨assoc', assoc'⟩
   comm := by simp only [Op, View.mk.injEq]; exact ⟨comm', comm'⟩
 
-@[reducible] def raPCore : PCore (View R) where
+@[reducible] def raPCore : PCoreData (View R) where
   pcore := Pcore
   pcore_ne {n x y} cx H := by
     simp only [Pcore, Option.some.injEq]
@@ -259,7 +259,7 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
     rintro rfl rfl
     exact ⟨core_idem _, core_idem _⟩
 
-@[reducible] def raValid : _root_.Iris.Valid (View R) where
+@[reducible] def raValid : ValidData (View R) where
   ValidN := ValidN
   Valid := Valid
   validN_ne {n x1 x2} := by
@@ -277,20 +277,20 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
     simp only [Valid, ValidN]; split
     · exact ⟨fun H n => ⟨H.1, H.2 n⟩, fun H => ⟨(H 0).1, fun n => (H n).2⟩⟩
     · exact Eq.to_iff rfl
-  validN_succ {x n} := by
+  validN_lt {n m x} := by
     simp only [ValidN]
     split
-    · refine fun H => ⟨H.1, ?_⟩
+    · refine fun H hlt => ⟨H.1, ?_⟩
       rcases H.2 with ⟨ag, Ha⟩; exists ag
-      refine ⟨Dist.le Ha.1 n.le_succ, ?_⟩
-      exact mono_inc Ha.2 .rfl (incN_refl x.frag) n.le_succ
-    · exact fun ⟨z, HR⟩ => ⟨z, mono_inc HR .rfl (incN_refl _) n.le_succ⟩
+      refine ⟨Dist.le Ha.1 (Nat.le_of_lt hlt), ?_⟩
+      exact mono_inc Ha.2 .rfl (incN_refl x.frag) (Nat.le_of_lt hlt)
+    · exact fun ⟨z, HR⟩ hlt => ⟨z, mono_inc HR .rfl (incN_refl _) (Nat.le_of_lt hlt)⟩
 
-@[reducible] def raOrdered : Ordered (View R) where
+@[reducible] def raOrdered : OrderedData (View R) where
   OrderN n x y := x.auth ≼ₒ{n} y.auth ∧ x.frag ≼ₒ{n} y.frag
   Order x y := x.auth ≼ₒ y.auth ∧ x.frag ≼ₒ y.frag
   ordN_ne ex ey h := ⟨ordN_ne ex.1 ey.1 h.1, ordN_ne ex.2 ey.2 h.2⟩
-  ordN_succ h := ⟨ordN_succ h.1, ordN_succ h.2⟩
+  ordN_lt h hlt := ⟨ordN_lt h.1 hlt, ordN_lt h.2 hlt⟩
   ordN_trans h1 h2 := ⟨ordN_trans h1.1 h2.1, ordN_trans h1.2 h2.2⟩
   ord_trans h1 h2 := ⟨ord_trans h1.1 h2.1, ord_trans h1.2 h2.2⟩
   ordN_of_ord n h := ⟨ordN_of_ord n h.1, ordN_of_ord n h.2⟩
@@ -311,11 +311,10 @@ theorem increasing_mk {v : View R} (ha : Increasing v.auth) (hb : Increasing v.f
     Increasing v where
   increasing w := ⟨ha.increasing w.auth, hb.increasing w.frag⟩
 
-@[rocq_alias view_cmra_mixin]
-instance instORA : ORA (View R) where
-  toOp := raOp
-  toPCore := raPCore
-  toValid := raValid
+@[reducible] def oraMixin : ORAMixin (View R) where
+  toOpData := raOp
+  toPCoreData := raPCore
+  toValidData := raValid
   validN_op_left {n x y} := by
     rcases x with ⟨_|⟨q1, ag1⟩, b1⟩ <;>
     rcases y with ⟨_|⟨q2, ag2⟩, b2⟩ <;>
@@ -335,11 +334,11 @@ instance instORA : ORA (View R) where
     simp only [ORA.op, Op, View.mk.injEq]
     exact ⟨core_op xa, core_op xf⟩
   extend {n x y1 y2} Hv He := by
-    rcases @extend _ _ _ _ ((y1.auth, y1.frag) : _ × B) (y2.auth, y2.frag) Hv.pair He
+    rcases @extend _ _ _ _ _ _ ((y1.auth, y1.frag) : _ × B) (y2.auth, y2.frag) Hv.pair He
       with ⟨z1, z2, Hze, Hz1, Hz2⟩
     refine ⟨⟨z1.1, z1.2⟩, ⟨z2.1, z2.2⟩, ?_, Hz1, Hz2⟩
     exact congrArg (fun p => (⟨p.1, p.2⟩ : View R)) Hze
-  toOrdered := View.raOrdered
+  toOrderedData := View.raOrdered
   op_monoN_left_ord z h := ⟨op_monoN_left_ord z.auth h.1, op_monoN_left_ord z.frag h.2⟩
   op_mono_left_ord z h := ⟨op_mono_left_ord z.auth h.1, op_mono_left_ord z.frag h.2⟩
   validN_of_ordN {n x y} h v := by
@@ -370,10 +369,13 @@ instance instORA : ORA (View R) where
     increasing_mk
       (increasing_closed (increasing_auth h) (Or.imp (·.1) (·.1) h'))
       (increasing_closed (increasing_frag h) (Or.imp (·.2) (·.2) h'))
-  ordN_extend {n x y} v h := by
-    obtain ⟨za, hza, ea⟩ := ordN_extend v.pair.1 h.1
-    obtain ⟨zf, hzf, ef⟩ := ordN_extend v.pair.2 h.2
+  ordN_extend {n sn x y} hs v h := by
+    obtain ⟨za, hza, ea⟩ := ordN_extend hs v.pair.1 h.1
+    obtain ⟨zf, hzf, ef⟩ := ordN_extend hs v.pair.2 h.2
     exact ⟨⟨za, zf⟩, ⟨hza, hzf⟩, ea, ef⟩
+
+@[rocq_alias view_cmra_mixin]
+instance instORA : ORA (View R) := ORA.ofORAMixin oraMixin
 
 end
 
@@ -399,9 +401,11 @@ instance instOrdInc [OrdInc B] : OrdInc (View R) where
     obtain ⟨ya, yf⟩ := y
     subst ha hf
     exact ⟨⟨za, zf⟩, rfl⟩
+
+instance instOrdIncN [OrdIncN B] : OrdIncN (View R) where
   ordN_incN h :=
-    let ⟨za, ha⟩ := OrdInc.ordN_incN h.1
-    let ⟨zf, hf⟩ := OrdInc.ordN_incN h.2
+    let ⟨za, ha⟩ := OrdIncN.ordN_incN h.1
+    let ⟨zf, hf⟩ := OrdIncN.ordN_incN h.2
     ⟨⟨za, zf⟩, ha, hf⟩
 
 instance instIsInc [IsInc B] : IsInc (View R) := {}
@@ -474,15 +478,16 @@ theorem auth_own_op_frag_core : ORA.core ((●V{.own q} a) • ◯V b : View R) 
   congrArg (View.mk _) (congrArg ORA.core ucmra_unit_left_id)
 
 @[rocq_alias view_auth_core_id]
-instance : CoreId (●V{.discard} a : View R) where
+instance instCoreIdAuthDiscard : CoreId (●V{.discard} a : View R) where
   core_id := congrArg some (congrArg (View.mk _) (core_eqv_self unit))
 
 @[rocq_alias view_frag_core_id]
-instance [ORA.CoreId b] : CoreId (◯V b : View R) where
+instance instCoreIdFrag [ORA.CoreId b] : CoreId (◯V b : View R) where
   core_id := congrArg some (congrArg (View.mk _) (coreId_iff_core_eqv_self.mp (by trivial)))
 
 @[rocq_alias view_both_core_id]
-instance [ORA.CoreId b] : CoreId ((●V{.discard} a : View R) • ◯V b) where
+instance instCoreIdOpAuthDiscardFrag [ORA.CoreId b] :
+    CoreId ((●V{.discard} a : View R) • ◯V b) where
   core_id :=
     congrArg some (congrArg (View.mk _)
       (((congrArg ORA.core ucmra_unit_left_id).trans

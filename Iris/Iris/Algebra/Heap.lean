@@ -370,7 +370,7 @@ theorem lookup_inc {m1 m2 : M V} :
 
 open OFE in
 @[reducible]
-def raOp : Op (M V) where
+def raOp : OpData (M V) where
   op := op
   op_ne.ne _ x1 x2 H i := by
     rename_i x _
@@ -389,7 +389,7 @@ def raOp : Op (M V) where
 
 open OFE in
 @[reducible]
-def raPCore : PCore (M V) where
+def raPCore : PCoreData (M V) where
   pcore := pcore
   pcore_ne {n x y _} H := by
     simp only [pcore, Option.some.injEq, exists_eq_left']
@@ -408,7 +408,7 @@ def raPCore : PCore (M V) where
 
 open OFE in
 @[reducible]
-def raValid : _root_.Iris.Valid (M V) where
+def raValid : ValidData (M V) where
   ValidN := validN
   Valid := valid
   validN_ne Hx H k :=
@@ -416,13 +416,13 @@ def raValid : _root_.Iris.Valid (M V) where
   valid_iff_validN :=
     ⟨fun H n k => valid_iff_validN.mp (H k) n,
      fun H k => valid_iff_validN.mpr (H · k)⟩
-  validN_succ H k := validN_succ (H k)
+  validN_lt H hlt k := validN_lt (H k) hlt
 
-@[reducible] def raOrdered : Ordered (M V) where
+@[reducible] def raOrdered : OrderedData (M V) where
   OrderN n m m' := ∀ k, get? m k ≼ₒ{n} get? m' k
   Order m m' := ∀ k, get? m k ≼ₒ get? m' k
   ordN_ne em em' h k := ordN_ne ((get?_ne k).ne em) ((get?_ne k).ne em') (h k)
-  ordN_succ h k := ordN_succ (h k)
+  ordN_lt h hlt k := ordN_lt (h k) hlt
   ordN_trans h₁ h₂ k := ordN_trans (h₁ k) (h₂ k)
   ord_trans h₁ h₂ k := ord_trans (h₁ k) (h₂ k)
   ordN_of_ord n h k := ordN_of_ord n (h k)
@@ -448,11 +448,10 @@ theorem increasing_iff {m : M V} : Increasing m ↔ ∀ k, Increasing (get? m k)
   ⟨increasing_get?, fun h => ⟨fun m' k => by rw [get?_op]; exact (h k).increasing _⟩⟩
 
 open OFE in
-@[rocq_alias gmapR, rocq_alias gmap_cmra_mixin]
-instance instStoreORA : ORA (M V) where
-  toOp := raOp
-  toPCore := raPCore
-  toValid := raValid
+@[reducible] def oraMixin : ORAMixin (M V) where
+  toOpData := raOp
+  toPCoreData := raPCore
+  toValidData := raValid
   validN_op_left {n x1 x2} H k := by
     refine validN_op_left (y := get? x2 k) ?_
     specialize H k; revert H
@@ -498,7 +497,7 @@ instance instStoreORA : ORA (M V) where
       · rw [get?_bindAlter, hF]
         simp only [h, Option.bind_some]
         refine Hz2.trans (.of_eq h)
-  toOrdered := raOrdered
+  toOrderedData := raOrdered
   op_monoN_left_ord z h k := by rw [get?_op, get?_op]; exact op_monoN_left_ord _ (h k)
   op_mono_left_ord z h k := by rw [get?_op, get?_op]; exact op_mono_left_ord _ (h k)
   validN_of_ordN h v k := validN_of_ordN (h k) (v k)
@@ -513,8 +512,8 @@ instance instStoreORA : ORA (M V) where
     increasing_iff.mpr fun k => (get?_core x k).symm ▸ increasing_core _
   increasing_closed h h' := increasing_iff.mpr fun k =>
       increasing_closed (increasing_get? h k) (h'.imp (fun e => (get?_ne k).ne e) (· k))
-  ordN_extend {n x y} v h :=
-    let ⟨f, hf⟩ := Classical.axiomOfChoice fun k => ordN_extend (v k) (h k)
+  ordN_extend {n sn x y} hs v h :=
+    let ⟨f, hf⟩ := Classical.axiomOfChoice fun k => ordN_extend hs (v k) (h k)
     have hfx : ∀ k, get? (bindAlter (fun k _ => f k) x) k = f k := fun k => by
       rw [get?_bindAlter]
       cases hx : get? x k
@@ -522,6 +521,9 @@ instance instStoreORA : ORA (M V) where
       · rfl
     ⟨bindAlter (fun k _ => f k) x, fun k => by rw [hfx]; exact (hf k).1,
       fun k => by rw [hfx]; exact (hf k).2⟩
+
+@[rocq_alias gmapR, rocq_alias gmap_cmra_mixin]
+instance instStoreORA : ORA (M V) := ORA.ofORAMixin oraMixin
 
 end
 
@@ -541,7 +543,9 @@ instance instIncOrd [IncOrd V] : IncOrd (M V) :=
 
 instance instOrdInc [OrdInc V] : OrdInc (M V) where
   ord_inc h := lookup_inc.mpr fun i => OrdInc.ord_inc (h i)
-  ordN_incN h := lookup_incN.mpr fun i => OrdInc.ordN_incN (h i)
+
+instance instOrdIncN [OrdIncN V] : OrdIncN (M V) where
+  ordN_incN h := lookup_incN.mpr fun i => OrdIncN.ordN_incN (h i)
 
 instance instIsInc [IsInc V] : IsInc (M V) := {}
 
@@ -709,7 +713,7 @@ theorem coreId_of_get? {m : M V} (h : ∀ {i x}, get? m i = some x → CoreId x)
     · simp [(h hk).core_id]
 
 @[rocq_alias gmap_core_id']
-instance {m : M V} [I : ∀ x : V, CoreId x] : CoreId m where
+instance instCoreId {m : M V} [I : ∀ x : V, CoreId x] : CoreId m where
   core_id := OFE.eq_dist.mpr fun _ => by
     refine OFE.some_dist_some.mpr fun k => ?_
     rw [get?_bindAlter]
