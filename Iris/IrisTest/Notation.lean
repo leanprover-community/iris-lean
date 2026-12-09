@@ -362,4 +362,26 @@ def f (g : A R → (R → PROP) → PROP) :
 
 end MWE
 
+section UpdateEntails
+
+/- Error message when the update modality encloses the entire entailment. -/
+/-- error: Parsing error: write (|={E}=> P ∗ Q) ⊢ R instead of |={E}=> P ∗ Q ⊢ R -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q R : PROP) in
+#check |={E}=> P ∗ Q ⊢ R
+
+/- Same test but with `⊢@{PROP}` instead of `⊢`. -/
+/-- error: Parsing error: write (|={E}=> P ∗ Q) ⊢@{PROP} R instead of |={E}=> P ∗ Q ⊢@{PROP} R -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q R : PROP) in
+#check |={E}=> P ∗ Q ⊢@{PROP} R
+
+/- No parsing error when parentheses are used. -/
+/-- info: (|={E}=> P ∗ Q) ⊢ R : Prop -/
+#guard_msgs in
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q R : PROP) in
+#check (|={E}=> P ∗ Q) ⊢ R
+
+end UpdateEntails
+
 end IrisTest

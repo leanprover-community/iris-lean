@@ -19,7 +19,7 @@ public import Iris.Std.CoPset
 local stepindex Nat
 
 namespace Iris
-open Iris.Std BI
+open Iris.Std BI Lean Elab Term
 
 local bi PROP
 
@@ -190,6 +190,31 @@ delab_rule BIBase.wand
     `(iprop($(← unpackIprop Q) ={$E₁}[$E₂]▷=∗^[$n] $P))
   | `($_ $Q iprop(|={$E₁}▷=>^[$n] $P)) => do
     `(iprop($(← unpackIprop Q) ={$E₁}▷=∗^[$n] $P))
+
+/-- Error for `|={...}=> P ⊢ Q`, which parses as `|={...}=> (P ⊢ Q)`. -/
+meta def throwModalityEntailsError {α : Type} : TermElabM α := do
+  let stx ← getRef
+  let n := stx.getNumArgs
+  match stx[n - 1] with
+  | `($P ⊢ $Q) =>
+    -- same modality node with its body replaced by the left-hand side `P`
+    let stx' := stx.setArg (n - 1) P
+    throwError m!"Parsing error: write ({stx'}) ⊢ {Q} instead of {stx}"
+  | `($P ⊢@{$PROP} $Q) =>
+    -- same modality node with its body replaced by the left-hand side `P`
+    let stx' := stx.setArg (n - 1) P
+    throwError m!"Parsing error: write ({stx'}) ⊢@\{{PROP}} {Q} instead of {stx}"
+  | _ => throwUnsupportedSyntax
+
+elab_rules : term
+  | `(|={$_,$_}=> $_)         => throwModalityEntailsError
+  | `(|={$_}=> $_)            => throwModalityEntailsError
+  | `(|={$_}[$_]▷=> $_)      => throwModalityEntailsError
+  | `(|={$_}▷=> $_)          => throwModalityEntailsError
+  | `(|={$_}[$_]▷^$_=> $_)   => throwModalityEntailsError
+  | `(|={$_}▷^$_=> $_)       => throwModalityEntailsError
+  | `(|={$_}[$_]▷=>^[$_] $_) => throwModalityEntailsError
+  | `(|={$_}▷=>^[$_] $_)     => throwModalityEntailsError
 
 @[rocq_alias BiBUpd]
 class BIUpdate (PROP : Type _) [BI PROP] extends BUpd PROP where
