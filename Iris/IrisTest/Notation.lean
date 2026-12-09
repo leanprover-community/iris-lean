@@ -363,23 +363,29 @@ def f (g : A R → (R → PROP) → PROP) :
 end MWE
 
 section UpdateEntails
+variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q R : PROP)
 
 /- Error message when the update modality encloses the entire entailment. -/
-/-- error: Parsing error: write (|={E}=> P ∗ Q) ⊢ R instead of |={E}=> P ∗ Q ⊢ R -/
-#guard_msgs in
-variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q R : PROP) in
+/-- info: Try this:
+  [apply] (|={E}=> P ∗ Q) ⊢ R
+---
+error: Parsing error: the whole entailment is within the scope of the update modality.
+  Write (|={E}=> P ∗ Q) ⊢ R instead of |={E}=> P ∗ Q ⊢ R. -/
+#guard_msgs (whitespace := lax) in
 #check |={E}=> P ∗ Q ⊢ R
 
 /- Same test but with `⊢@{PROP}` instead of `⊢`. -/
-/-- error: Parsing error: write (|={E}=> P ∗ Q) ⊢@{PROP} R instead of |={E}=> P ∗ Q ⊢@{PROP} R -/
-#guard_msgs in
-variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q R : PROP) in
+/-- info: Try this:
+  [apply] (|={E}=> P ∗ Q) ⊢@{PROP} R
+---
+error: Parsing error: the whole entailment is within the scope of the update modality.
+  Write (|={E}=> P ∗ Q) ⊢@{PROP} R instead of |={E}=> P ∗ Q ⊢@{PROP} R. -/
+#guard_msgs (whitespace := lax) in
 #check |={E}=> P ∗ Q ⊢@{PROP} R
 
 /- No parsing error when parentheses are used. -/
 /-- info: (|={E}=> P ∗ Q) ⊢ R : Prop -/
 #guard_msgs in
-variable [BI PROP] [FUpd PROP] (E : CoPset) (P Q R : PROP) in
 #check (|={E}=> P ∗ Q) ⊢ R
 
 end UpdateEntails

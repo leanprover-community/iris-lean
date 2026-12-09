@@ -13,6 +13,7 @@ public import Iris.BI.Notation
 public import Iris.Algebra
 public import Iris.BI.Plainly
 public import Iris.Std.CoPset
+import Lean.Meta.Tactic.TryThis
 
 @[expose] public section
 
@@ -197,13 +198,21 @@ meta def throwModalityEntailsError {α : Type} : TermElabM α := do
   let n := stx.getNumArgs
   match stx[n - 1] with
   | `($P ⊢ $Q) =>
-    -- same modality node with its body replaced by the left-hand side `P`
     let stx' := stx.setArg (n - 1) P
-    throwError m!"Parsing error: write ({stx'}) ⊢ {Q} instead of {stx}"
+    let stx'' : TSyntax `term := ⟨stx'⟩
+    let suggestion : TSyntax `term ← `(term| ($stx'') ⊢ $Q)
+    Lean.Meta.Tactic.TryThis.addSuggestion stx suggestion
+    throwError m!"Parsing error: \
+      the whole entailment is within the scope of the update modality. \
+      Write {suggestion} instead of {stx}."
   | `($P ⊢@{$PROP} $Q) =>
-    -- same modality node with its body replaced by the left-hand side `P`
     let stx' := stx.setArg (n - 1) P
-    throwError m!"Parsing error: write ({stx'}) ⊢@\{{PROP}} {Q} instead of {stx}"
+    let stx'' : TSyntax `term := ⟨stx'⟩
+    let suggestion : TSyntax `term ← `(term| ($stx'') ⊢@{$PROP} $Q)
+    Lean.Meta.Tactic.TryThis.addSuggestion stx suggestion
+    throwError m!"Parsing error: \
+      the whole entailment is within the scope of the update modality. \
+      Write {suggestion} instead of {stx}."
   | _ => throwUnsupportedSyntax
 
 elab_rules : term
