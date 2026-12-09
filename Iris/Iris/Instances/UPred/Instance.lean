@@ -691,12 +691,12 @@ theorem ownM_ord_forall (f : A → M) : (∀ a, ownM (f a)) ⊢ ∃ z, ownM z �
   exact Hf (ownM (f a)) ⟨a, rfl⟩
 
 @[rocq_alias uPred.ownM_forall, rocq_alias uPred_primitive.ownM_forall]
-theorem ownM_forall [OrdInc M] (f : A → M) :
+theorem ownM_forall [OrdIncN M] (f : A → M) :
     (∀ a, ownM (f a)) ⊢ ∃ z, ownM z ∧ (∀ a, ∃ xf, z ≡ f a • xf) := by
   intro _ x Hf
   refine ⟨iprop(ownM x ∧ ∀ a, ∃ xf, x.val ≡ f a • xf), ⟨x, rfl⟩, ordN_refl x.val, ?_⟩
   rintro p ⟨a, rfl⟩
-  rcases OrdInc.ordN_incN (Hf (ownM (f a)) ⟨a, rfl⟩) with ⟨xf, Hxf⟩
+  rcases OrdIncN.ordN_incN (Hf (ownM (f a)) ⟨a, rfl⟩) with ⟨xf, Hxf⟩
   exact ⟨iprop(x.val ≡ f a • xf), ⟨xf, rfl⟩, Hxf⟩
 
 @[rocq_alias uPred.later_ownM, rocq_alias uPred_primitive.later_ownM]

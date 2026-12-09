@@ -218,14 +218,14 @@ abbrev Order [ORA α] [ORA β] : Csum α β → Csum α β → Prop
   | _, _ => False
 
 @[reducible, rocq_alias csum_op_instance]
-def raOp [ORA α] [ORA β] : Op (Csum α β) where
+def raOp [ORA α] [ORA β] : OpData (Csum α β) where
   op := Csum.op
   op_ne {x} := ⟨fun {n y₁ y₂} hy => by cases x <;> cases y₁ <;> cases y₂ <;>
     first | exact OFE.Dist.op_r hy | exact hy | trivial⟩
   assoc {x y z} := by grind [assoc' (α := α), assoc' (α := β)]
   comm {x y} := by grind [comm' (α := α), comm' (α := β)]
 
-@[reducible] def raPCore [ORA α] [ORA β] : PCore (Csum α β) where
+@[reducible] def raPCore [ORA α] [ORA β] : PCoreData (Csum α β) where
   pcore := Csum.pcore
   pcore_ne {n x y cx} hxy hpx := by
     cases x <;> cases y <;> try exact hxy.elim
@@ -246,14 +246,14 @@ def raOp [ORA α] [ORA β] : Op (Csum α β) where
       exact Option.map_forall₂ inr (pcore_idem hpb)
     | invalid => simp only [Csum.pcore, Option.some.injEq] at hpx; exact hpx ▸ rfl
 
-@[reducible] def raValid [ORA α] [ORA β] : _root_.Iris.Valid (Csum α β) where
+@[reducible] def raValid [ORA α] [ORA β] : ValidData (Csum α β) where
   Valid := Csum.valid
   ValidN := Csum.validN
   validN_ne {n x y} h hv := by change Csum.Dist n x y at h; grind [Csum.Dist, validN_ne]
   valid_iff_validN {x} := by cases x <;> simp [valid_iff_validN]
   validN_lt {n m x} h hlt := by grind [validN_lt]
 
-@[reducible] def raOrdered [ORA α] [ORA β] : Ordered (Csum α β) where
+@[reducible] def raOrdered [ORA α] [ORA β] : OrderedData (Csum α β) where
   OrderN := OrderN
   Order := Order
   ordN_ne {n x x' y y'} ex ey h := by
@@ -283,11 +283,10 @@ instance instIncreasingInvalid : Increasing (invalid : Csum α β) := ⟨fun _ =
 theorem ordNR_inl {n} {a a' : α} (h : inl (β := β) a ≼ₒ*{n} inl a') : a ≼ₒ*{n} a' := h.imp id id
 theorem ordNR_inr {n} {b b' : β} (h : inr (α := α) b ≼ₒ*{n} inr b') : b ≼ₒ*{n} b' := h.imp id id
 
-@[rocq_alias csum_cmra_mixin]
-instance instORA : ORA (Csum α β) where
-  toOp := raOp
-  toPCore := raPCore
-  toValid := raValid
+@[reducible] def oraMixin : ORAMixin (Csum α β) where
+  toOpData := raOp
+  toPCoreData := raPCore
+  toValidData := raValid
   pcore_op_left {x cx} hpx := by cases x with
     | inl a => obtain ⟨ca, hpa, rfl⟩ := pcore_map_inl_eq hpx; exact congrArg _ (pcore_op_left hpa)
     | inr b => obtain ⟨cb, hpb, rfl⟩ := pcore_map_inr_eq hpx; exact congrArg _ (pcore_op_left hpb)
@@ -302,7 +301,7 @@ instance instORA : ORA (Csum α β) where
          exact ⟨inl z₁, inl z₂, congrArg _ hz, hz₁, hz₂⟩)
       | (obtain ⟨z₁, z₂, hz, hz₁, hz₂⟩ := extend hv he
          exact ⟨inr z₁, inr z₂, congrArg _ hz, hz₁, hz₂⟩)
-  toOrdered := raOrdered
+  toOrderedData := raOrdered
   op_monoN_left_ord {n x y} z h := by
     cases x <;> cases y <;> cases z <;> first | trivial | exact h.elim | exact op_monoN_left_ord _ h
   op_mono_left_ord {x y} z h := by
@@ -373,6 +372,9 @@ instance instORA : ORA (Csum α β) where
       exact ⟨inr z, hz, ez⟩
     | _, invalid, _ => exact v.elim
     | inl _, inr _, h | inr _, inl _, h | invalid, inl _, h | invalid, inr _, h => exact h.elim
+
+@[rocq_alias csum_cmra_mixin]
+instance instORA : ORA (Csum α β) := ORA.ofORAMixin oraMixin
 
 end
 
@@ -554,9 +556,11 @@ instance instOrdInc [ORA α] [ORA β] [OrdInc α] [OrdInc β] : OrdInc (Csum α 
   ord_inc h := included.mpr <| (ord.mp h).imp id fun h => h.imp
     (fun ⟨a, a', e₁, e₂, h⟩ => ⟨a, a', e₁, e₂, OrdInc.ord_inc h⟩)
     (fun ⟨b, b', e₁, e₂, h⟩ => ⟨b, b', e₁, e₂, OrdInc.ord_inc h⟩)
+
+instance instOrdIncN [ORA α] [ORA β] [OrdIncN α] [OrdIncN β] : OrdIncN (Csum α β) where
   ordN_incN h := includedN.mpr <| (ordN.mp h).imp id fun h => h.imp
-    (fun ⟨a, a', e₁, e₂, h⟩ => ⟨a, a', e₁, e₂, OrdInc.ordN_incN h⟩)
-    (fun ⟨b, b', e₁, e₂, h⟩ => ⟨b, b', e₁, e₂, OrdInc.ordN_incN h⟩)
+    (fun ⟨a, a', e₁, e₂, h⟩ => ⟨a, a', e₁, e₂, OrdIncN.ordN_incN h⟩)
+    (fun ⟨b, b', e₁, e₂, h⟩ => ⟨b, b', e₁, e₂, OrdIncN.ordN_incN h⟩)
 
 instance instIsInc [ORA α] [ORA β] [IsInc α] [IsInc β] : IsInc (Csum α β) := {}
 

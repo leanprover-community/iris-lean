@@ -96,7 +96,7 @@ theorem of_inc {n m f} (h : HeapRInc K V H n m f) : HeapR K V H n m f := fun k f
   let ⟨v, dq, hm, hv, c, hc⟩ := h k fv hk
   ⟨v, dq, hm, hv, c, ordN_of_dist hc.symm⟩
 
-theorem iff_inc [OrdInc V] {n m f} : HeapR K V H n m f ↔ HeapRInc K V H n m f :=
+theorem iff_inc [OrdIncN V] {n m f} : HeapR K V H n m f ↔ HeapRInc K V H n m f :=
   forall₂_congr fun _ _ => imp_congr_right fun _ => exists₂_congr fun _ _ =>
     and_congr_right fun _ => and_congr_right fun _ => exists_op_ordN_iff_incN
 
@@ -140,7 +140,7 @@ theorem singleton_get_iff_ord [IncOrd V] n m k dq v :
     and_congr_right fun _ => and_congr_right fun _ => exists_op_ordN_iff_ordN
 
 @[rocq_alias gmap_view_rel_lookup]
-theorem singleton_get_iff [OrdInc V] n m k dq v :
+theorem singleton_get_iff [OrdIncN V] n m k dq v :
     HeapR K V H n m (PartialMap.singleton k (dq, v)) ↔
       ∃ (v' : V) (dq' : DFrac),
         get? m k = some v' ∧ ✓{n} (dq', v') ∧ some (dq, v) ≼{n} some (dq', v') :=
@@ -296,7 +296,7 @@ theorem auth_op_frag_validN_iff_ord [IncOrd V] :
       exists_op_ordN_iff_ordN
 
 @[rocq_alias gmap_view_both_dfrac_validN]
-theorem auth_op_frag_validN_iff [OrdInc V] :
+theorem auth_op_frag_validN_iff [OrdIncN V] :
     ✓{n} Auth dp m1 • Frag k dq v ↔
     ∃ v' dq', ✓ dp ∧ (Std.PartialMap.get? m1 k = some v') ∧ ✓{n} (dq', v') ∧
       some (dq, v) ≼{n} some (dq', v') :=
@@ -329,13 +329,13 @@ theorem auth_op_frag_validN_total_iff_ord [OrderRefl V] [IncOrd V]
     Hi.elim (·.2.to_ordN) (·.2)⟩
 
 @[rocq_alias gmap_view_both_dfrac_validN_total]
-theorem auth_op_frag_validN_total_iff [OrderRefl V] [OrdInc V]
+theorem auth_op_frag_validN_total_iff [OrderRefl V] [OrdIncN V]
     (H : ✓{n} Auth dp m1 • Frag k dq v1) :
     ∃ v', ✓ dp ∧ ✓ dq ∧ Std.PartialMap.get? m1 k = some v' ∧ ✓{n} v' ∧ v1 ≼{n} v' := by
   obtain ⟨v', dq', Hdp, Hl, Hv, Hi⟩ := auth_op_frag_validN_iff.mp H
   have Hi := Option.dist_or_incN_of_some_incN_some Hi
   exact ⟨v', Hdp, Hi.elim (validN_ne ·.1.symm Hv.1) (validN_of_incN · Hv |>.1), Hl, Hv.2,
-    Hi.elim (OrdInc.ordN_incN ·.2.to_ordN) fun ⟨z, hz⟩ => ⟨z.2, hz.2⟩⟩
+    Hi.elim (OrdIncN.ordN_incN ·.2.to_ordN) fun ⟨z, hz⟩ => ⟨z.2, hz.2⟩⟩
 
 theorem auth_op_frag_discrete_valid_iff_frame [ORA.Discrete V] :
     ✓ Auth dp m1 • Frag k dq v1 ↔
@@ -525,7 +525,7 @@ theorem update_auth_op_frag_ord
     ⟨dq₂, none, Hv₂, Hi₂⟩
 
 @[rocq_alias gmap_view_update]
-theorem update_auth_op_frag [OrdInc V]
+theorem update_auth_op_frag [OrdIncN V]
     (Hup :
       ∀ (n : Nat) (mv : V) (f : Option (DFrac × V)), (Std.PartialMap.get? m1 k = some mv) →
       ✓{n} ((dq, v) •? f) → (mv ≡{n}≡ ((v : V) •? (Prod.snd <$> f))) →
@@ -536,7 +536,7 @@ theorem update_auth_op_frag [OrdInc V]
       (x •? F).1 = x.1 •? (Option.map Prod.fst F) ∧ (x •? F).2 = x.2 •? (Prod.snd <$> F) := by
     intro x F; cases F <;> exact ⟨rfl, rfl⟩
   refine update_auth_op_frag_frame fun n dq₁ mv f Hl Hval Hincl => ?_
-  obtain ⟨g, hg⟩ := Option.some_incN_some_iff_opM.mp (OrdInc.ordN_incN Hincl)
+  obtain ⟨g, hg⟩ := Option.some_incN_some_iff_opM.mp (OrdIncN.ordN_incN Hincl)
   have hF : (dq₁, mv) ≡{n}≡ (dq, v) •? (f • g) := hg.trans Option.opM_opM_assoc.dist
   obtain ⟨Hv', He'⟩ := Hup n mv (f • g) Hl (hF.validN.mp Hval)
     (hF.2.trans (Dist.of_eq (key (dq, v) (f • g)).2))
@@ -548,7 +548,7 @@ theorem update_auth_op_frag [OrdInc V]
   exact OFE.some_dist_some.mpr hE.symm
 
 @[rocq_alias gmap_view_update_local]
-theorem update_of_local_update [OrdInc V]
+theorem update_of_local_update [OrdIncN V]
     (Hl : Std.PartialMap.get? m1 k = some mv) (Hup : (mv, v) ~l~> (mv', v')) :
     Auth (.own one) m1 • Frag k dq v ~~>
     Auth (.own one) (Std.PartialMap.insert m1 k mv') • Frag k dq v' := by
@@ -806,7 +806,6 @@ theorem update_big_alloc (m1 m2 : H V) dq
       rw [bigOpM_frag_empty]
       refine Update.ord ?_
       rw [union_empty_left, unit_right_id]
-      exact ord_refl _
     | hins k v m2 Hm2 IH =>
       have Hall' : all (fun k v => ✓ v) m2 := by exact all_of_all_insert _ Hm2 Hall
       have Hdisj' : m2 ##ₘ m1 := by

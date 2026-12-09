@@ -38,11 +38,11 @@ theorem IsViewRel.ofMonoOrd [OFE A] [UORA B] [IncOrd B] {R : ViewRel A B}
   rel_validN := rel_validN
   rel_unit := rel_unit
 
-theorem IsViewRel.ofMonoInc [OFE A] [UORA B] [OrdInc B] {R : ViewRel A B}
+theorem IsViewRel.ofMonoInc [OFE A] [UORA B] [OrdIncN B] {R : ViewRel A B}
     (mono : ∀ {n1 a1 b1 n2 a2 b2}, R n1 a1 b1 → a1 ≡{n2}≡ a2 → b2 ≼{n2} b1 → n2 ≤ n1 → R n2 a2 b2)
     (rel_validN : ∀ n a b, R n a b → ✓{n} b)
     (rel_unit : ∀ n, ∃ a, R n a UORA.unit) : IsViewRel R where
-  mono h ha hb hn := mono h ha (OrdInc.ordN_incN hb) hn
+  mono h ha hb hn := mono h ha (OrdIncN.ordN_incN hb) hn
   op_left h := mono h .rfl (ORA.incN_op_left _ _ _) (Nat.le_refl _)
   rel_validN := rel_validN
   rel_unit := rel_unit
@@ -236,7 +236,7 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
   · obtain ⟨Hq, a, Ha1, Ha2⟩ := Hv
     exact ⟨⟨Hq, Agree.validN_ne Ha1.symm trivial⟩, IsViewRel.rel_validN _ _ _ Ha2⟩
 
-@[reducible] def raOp : _root_.Iris.Op (View R) where
+@[reducible] def raOp : OpData (View R) where
   op := Op
   op_ne.ne n x1 x2 H := by
     refine mk.ne.ne ?_ ?_
@@ -245,7 +245,7 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
   assoc := by simp only [Op, View.mk.injEq]; exact ⟨assoc', assoc'⟩
   comm := by simp only [Op, View.mk.injEq]; exact ⟨comm', comm'⟩
 
-@[reducible] def raPCore : PCore (View R) where
+@[reducible] def raPCore : PCoreData (View R) where
   pcore := Pcore
   pcore_ne {n x y} cx H := by
     simp only [Pcore, Option.some.injEq]
@@ -259,7 +259,7 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
     rintro rfl rfl
     exact ⟨core_idem _, core_idem _⟩
 
-@[reducible] def raValid : _root_.Iris.Valid (View R) where
+@[reducible] def raValid : ValidData (View R) where
   ValidN := ValidN
   Valid := Valid
   validN_ne {n x1 x2} := by
@@ -286,7 +286,7 @@ theorem ValidN.pair {n} {x : View R} (Hv : ValidN n x) :
       exact mono_inc Ha.2 .rfl (incN_refl x.frag) (Nat.le_of_lt hlt)
     · exact fun ⟨z, HR⟩ hlt => ⟨z, mono_inc HR .rfl (incN_refl _) (Nat.le_of_lt hlt)⟩
 
-@[reducible] def raOrdered : Ordered (View R) where
+@[reducible] def raOrdered : OrderedData (View R) where
   OrderN n x y := x.auth ≼ₒ{n} y.auth ∧ x.frag ≼ₒ{n} y.frag
   Order x y := x.auth ≼ₒ y.auth ∧ x.frag ≼ₒ y.frag
   ordN_ne ex ey h := ⟨ordN_ne ex.1 ey.1 h.1, ordN_ne ex.2 ey.2 h.2⟩
@@ -311,11 +311,10 @@ theorem increasing_mk {v : View R} (ha : Increasing v.auth) (hb : Increasing v.f
     Increasing v where
   increasing w := ⟨ha.increasing w.auth, hb.increasing w.frag⟩
 
-@[rocq_alias view_cmra_mixin]
-instance instORA : ORA (View R) where
-  toOp := raOp
-  toPCore := raPCore
-  toValid := raValid
+@[reducible] def oraMixin : ORAMixin (View R) where
+  toOpData := raOp
+  toPCoreData := raPCore
+  toValidData := raValid
   validN_op_left {n x y} := by
     rcases x with ⟨_|⟨q1, ag1⟩, b1⟩ <;>
     rcases y with ⟨_|⟨q2, ag2⟩, b2⟩ <;>
@@ -339,7 +338,7 @@ instance instORA : ORA (View R) where
       with ⟨z1, z2, Hze, Hz1, Hz2⟩
     refine ⟨⟨z1.1, z1.2⟩, ⟨z2.1, z2.2⟩, ?_, Hz1, Hz2⟩
     exact congrArg (fun p => (⟨p.1, p.2⟩ : View R)) Hze
-  toOrdered := View.raOrdered
+  toOrderedData := View.raOrdered
   op_monoN_left_ord z h := ⟨op_monoN_left_ord z.auth h.1, op_monoN_left_ord z.frag h.2⟩
   op_mono_left_ord z h := ⟨op_mono_left_ord z.auth h.1, op_mono_left_ord z.frag h.2⟩
   validN_of_ordN {n x y} h v := by
@@ -375,6 +374,9 @@ instance instORA : ORA (View R) where
     obtain ⟨zf, hzf, ef⟩ := ordN_extend hs v.pair.2 h.2
     exact ⟨⟨za, zf⟩, ⟨hza, hzf⟩, ea, ef⟩
 
+@[rocq_alias view_cmra_mixin]
+instance instORA : ORA (View R) := ORA.ofORAMixin oraMixin
+
 end
 
 @[rocq_alias viewUR]
@@ -399,9 +401,11 @@ instance instOrdInc [OrdInc B] : OrdInc (View R) where
     obtain ⟨ya, yf⟩ := y
     subst ha hf
     exact ⟨⟨za, zf⟩, rfl⟩
+
+instance instOrdIncN [OrdIncN B] : OrdIncN (View R) where
   ordN_incN h :=
-    let ⟨za, ha⟩ := OrdInc.ordN_incN h.1
-    let ⟨zf, hf⟩ := OrdInc.ordN_incN h.2
+    let ⟨za, ha⟩ := OrdIncN.ordN_incN h.1
+    let ⟨zf, hf⟩ := OrdIncN.ordN_incN h.2
     ⟨⟨za, zf⟩, ha, hf⟩
 
 instance instIsInc [IsInc B] : IsInc (View R) := {}

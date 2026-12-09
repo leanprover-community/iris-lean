@@ -123,11 +123,20 @@ class HasValidN (α : Type _) where
   ValidN : SI → α → Prop
   validN_lt {n m : SI} {x : α} : ValidN n x → m < n → ValidN m x
 
+/-- Step-indexed validity respects the distance. Prefer the `Valid` class instead. -/
+@[indexed SI]
+class ValidNE (α : Type _) [OFE α] [HasValidN α] : Prop where
+  validN_ne {n} {x y : α} : x ≡{n}≡ y → HasValidN.ValidN n x → HasValidN.ValidN n y
+
+/-- Validity is step-indexed validity at every index. Prefer the `Valid` class instead. -/
+@[indexed SI]
+class ValidIff (α : Type _) [HasValid α] [HasValidN α] : Prop where
+  valid_iff_validN {x : α} : HasValid.Valid x ↔ ∀ n, HasValidN.ValidN n x
+
 /-- The validity predicates of a resource algebra.  -/
 @[indexed SI, rocq_alias Valid]
-class Valid (α : Type _) [OFE α] [HasValid α] [HasValidN α] : Prop where
-  validN_ne {n} {x y : α} : x ≡{n}≡ y → HasValidN.ValidN n x → HasValidN.ValidN n y
-  valid_iff_validN {x : α} : HasValid.Valid x ↔ ∀ n, HasValidN.ValidN n x
+class abbrev Valid (α : Type _) [OFE α] [HasValid α] [HasValidN α] : Prop :=
+  ValidNE α, ValidIff α
 
 variable (SI) in
 abbrev Validᵢ (α : Type _) [OFE α] [HasValid α] [HasValidN α] := Valid α
@@ -138,6 +147,8 @@ namespace Valid
 set_option linter.iris.dupNamespace false in
 export HasValid (Valid)
 export HasValidN (ValidN validN_lt)
+export ValidNE (validN_ne)
+export ValidIff (valid_iff_validN)
 
 @[inherit_doc] prefix:50 "✓ " => Valid.Valid
 @[inherit_doc] notation:50 "✓{" n "} " x:51 => Valid.ValidN n x
@@ -163,12 +174,22 @@ class HasOrderN (α : Type _) where
   ordN_lt {n m : SI} {x y : α} : OrderN n x y → m < n → OrderN m x y
   ordN_trans {n} {x y z : α} : OrderN n x y → OrderN n y z → OrderN n x z
 
-/-- The ordering predicate on a resource algebra. -/
+/-- The step-indexed order respects the distance. Prefer the `Ordered` class instead. -/
 @[indexed SI]
-class Ordered (α : Type _) [OFE α] [HasOrder α] [HasOrderN α] : Prop where
+class OrderNE (α : Type _) [OFE α] [HasOrderN α] : Prop where
   ordN_ne {n} {x x' y y' : α} : x ≡{n}≡ x' → y ≡{n}≡ y' →
     HasOrderN.OrderN n x y → HasOrderN.OrderN n x' y'
+
+/-- The order is contained in the step-indexed order at every index. Prefer the `Ordered` class
+instead. -/
+@[indexed SI]
+class OrdOrdN (α : Type _) [HasOrder α] [HasOrderN α] : Prop where
   ordN_of_ord {x y : α} (n) : HasOrder.Order x y → HasOrderN.OrderN n x y
+
+/-- The ordering predicate on a resource algebra. -/
+@[indexed SI]
+class abbrev Ordered (α : Type _) [OFE α] [HasOrder α] [HasOrderN α] : Prop :=
+  OrderNE α, OrdOrdN α
 
 variable (SI) in
 abbrev Orderedᵢ (α : Type _) [OFE α] [HasOrder α] [HasOrderN α] := Ordered α
@@ -177,6 +198,8 @@ namespace Ordered
 
 export HasOrder (Order ord_trans)
 export HasOrderN (OrderN ordN_lt ordN_trans)
+export OrderNE (ordN_ne)
+export OrdOrdN (ordN_of_ord)
 
 @[inherit_doc] notation:50 x " ≼ₒ{" n "} " y:51 => OrderN n x y
 @[inherit_doc] infix:50 " ≼ₒ " => Order
@@ -201,7 +224,7 @@ theorem _root_.Iris.HasOrder.Order.ordR [HasOrder α] {x y : α} : x ≼ₒ y �
 @[refl] theorem OrderNR.rfl {n} {x : α} : x ≼ₒ*{n} x := .inl .rfl
 @[refl] theorem OrderR.rfl [HasOrder α] {x : α} : x ≼ₒ* x := .inl (Eq.refl x)
 
-theorem OrderNR.ne {n} [HasOrder α] [Ordered α] {x x' y y' : α} (ex : x ≡{n}≡ x')
+theorem OrderNR.ne {n} [OrderNE α] {x x' y y' : α} (ex : x ≡{n}≡ x')
     (ey : y ≡{n}≡ y') : x ≼ₒ*{n} y → x' ≼ₒ*{n} y'
   | .inl e => .inl (ex.symm.trans (e.trans ey))
   | .inr h => .inr (ordN_ne ex ey h)
@@ -214,8 +237,7 @@ theorem OrderNR.lt {n m} {x y : α} : x ≼ₒ*{n} y → m < n → x ≼ₒ*{m} 
   | .inl e, h => .inl (e.lt h)
   | .inr o, h => .inr (ordN_lt o h)
 
-theorem OrderNR.trans {n} [HasOrder α] [Ordered α] {x y z : α} :
-    x ≼ₒ*{n} y → y ≼ₒ*{n} z → x ≼ₒ*{n} z
+theorem OrderNR.trans {n} [OrderNE α] {x y z : α} : x ≼ₒ*{n} y → y ≼ₒ*{n} z → x ≼ₒ*{n} z
   | .inl e₁, .inl e₂ => .inl (e₁.trans e₂)
   | .inl e₁, .inr h₂ => .inr (ordN_ne e₁.symm .rfl h₂)
   | .inr h₁, .inl e₂ => .inr (ordN_ne .rfl e₂ h₁)
@@ -226,7 +248,7 @@ theorem OrderR.trans [HasOrder α] {x y z : α} : x ≼ₒ* y → y ≼ₒ* z �
   | h₁, .inl e₂ => e₂ ▸ h₁
   | .inr h₁, .inr h₂ => .inr (ord_trans h₁ h₂)
 
-theorem OrderR.ordNR (n) [HasOrder α] [Ordered α] {x y : α} : x ≼ₒ* y → x ≼ₒ*{n} y
+theorem OrderR.ordNR (n) [HasOrder α] [OrdOrdN α] {x y : α} : x ≼ₒ* y → x ≼ₒ*{n} y
   | .inl e => .inl (e ▸ .rfl)
   | .inr h => .inr (ordN_of_ord n h)
 
@@ -352,7 +374,8 @@ theorem inc_iff_ord [HasOp α] [HasOrder α] [IncOrd α] [OrdInc α] {x y : α} 
     x ≼ y ↔ x ≼ₒ y :=
   ⟨IncOrd.inc_ord, OrdInc.ord_inc⟩
 
-theorem incN_iff_ordN [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] [Ordered α] [IsInc α] {n}
+theorem incN_iff_ordN [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] [Ordered α] [IncOrd α]
+    [OrdIncN α] {n}
     {x y : α} :
     x ≼{n} y ↔ x ≼ₒ{n} y :=
   ⟨IncOrd.incN_ordN, OrdIncN.ordN_incN⟩
@@ -362,7 +385,7 @@ variable [OFE α] [HasOp α]
 
 export Op (op assoc comm op? op_ne)
 export PCore (pcore pcore_ne pcore_idem core)
-export Valid (Valid ValidN validN_ne validN_lt validN_succ)
+export Valid (Valid ValidN validN_lt validN_succ)
 export IsTotal (total)
 
 theorem op_right_dist [Op α] (x : α) {y z : α} (e : y ≡{n}≡ z) : x • y ≡{n}≡ x • z :=
@@ -550,11 +573,27 @@ abbrev ORAᵢ (α : Type _) := ORA α
 #rocq_ignore RAMixin
   "Bundled record of RA laws; Lean passes them as arguments to `CMRA.ofDiscrete`."
 
+/-- The composition of a resource algebra together with its laws; a parent of `ORAMixin`. -/
+@[indexed SI]
+class OpData (α : Type _) [OFE α] extends HasOp α, Op α
+
+/-- The core of a resource algebra together with its laws; a parent of `ORAMixin`. -/
+@[indexed SI]
+class PCoreData (α : Type _) [OFE α] extends HasPCore α, PCore α
+
+/-- The validity predicates of a resource algebra together with their laws; a parent of
+`ORAMixin`. -/
+@[indexed SI]
+class ValidData (α : Type _) [OFE α] extends HasValid α, HasValidN α, Iris.Valid α
+
+/-- The orders of a resource algebra together with their laws; a parent of `ORAMixin`. -/
+@[indexed SI]
+class OrderedData (α : Type _) [OFE α] extends HasOrder α, HasOrderN α, Ordered α
+
 /-- An ordered resource algebra stated without the two validity laws that follow from their
 step-indexed forms; the input of `ORA.ofORAMixin`. -/
 @[indexed SI]
-class ORAMixin (α : Type _) [OFE α] extends HasOp α, HasPCore α, HasValid α, HasOrder α,
-    HasValidN α, HasOrderN α, Op α, PCore α, Iris.Valid α, Ordered α where
+class ORAMixin (α : Type _) [OFE α] extends OpData α, PCoreData α, ValidData α, OrderedData α where
   validN_op_left {n} {x y : α} : ✓{n} (x • y) → ✓{n} x
   pcore_op_left {x cx : α} : pcore x = some cx → cx • x = x
   extend {n} {x y₁ y₂ : α} : ✓{n} x → x ≡{n}≡ y₁ • y₂ →
@@ -608,8 +647,11 @@ namespace Lemmas
 /-- `Valid.valid_iff_validN`, stated for an `ORA` so that rewriting with it fixes the step index. -/
 theorem valid_iff_validN {x : α} : ✓ x ↔ ∀ n, ✓{n} x := Valid.valid_iff_validN
 
+/-- `Valid.validN_ne`, stated for an `ORA` so that `grind` can instantiate it. -/
+theorem validN_ne {n} {x y : α} : x ≡{n}≡ y → ✓{n} x → ✓{n} y := Valid.validN_ne
+
 end Lemmas
-export Lemmas (valid_iff_validN)
+export Lemmas (valid_iff_validN validN_ne)
 
 @[indexed SI, rocq_alias CoreId]
 class CoreId (x : α) where
@@ -1017,7 +1059,7 @@ theorem pcore_op_mono_of_core_mono [HasOp α] [HasPCore α] [IsTotal α]
 variable [OFE α] [CMRAData α]
 
 theorem validN_of_incN {n} {x y : α} : x ≼{n} y → ✓{n} y → ✓{n} x
-  | ⟨_, hz⟩, v => validN_op_left (validN_ne hz v)
+  | ⟨_, hz⟩, v => validN_op_left (Valid.validN_ne hz v)
 
 theorem valid_op_left {x y : α} (v : ✓ (x • y)) : ✓ x :=
   Valid.valid_iff_validN.mpr fun n => validN_op_left (Valid.valid_iff_validN.mp v n)

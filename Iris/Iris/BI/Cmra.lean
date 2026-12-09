@@ -321,10 +321,10 @@ theorem internalCmraOrder_map {B : Type _} [ORA B] (g : A -C> B) {a b : A} :
 theorem internalCmraOrder_of_inc [IncOrd A] {a b : A} : a ≼ b ⊢ a ≼ₒ b :=
   siPure_mono fun _ h => IncOrd.incN_ordN (inc_holds.mp h)
 
-theorem internalCmraIncluded_of_ord [OrdInc A] {a b : A} : a ≼ₒ b ⊢ a ≼ b :=
-  siPure_mono fun _ h => inc_holds.mpr (OrdInc.ordN_incN h)
+theorem internalCmraIncluded_of_ord [OrdIncN A] {a b : A} : a ≼ₒ b ⊢ a ≼ b :=
+  siPure_mono fun _ h => inc_holds.mpr (OrdIncN.ordN_incN h)
 
-theorem internalCmraIncluded_iff_internalCmraOrder [IncOrd A] [OrdInc A] {a b : A} : a ≼ b ⊣⊢ a ≼ₒ b :=
+theorem internalCmraIncluded_iff_internalCmraOrder [IncOrd A] [OrdIncN A] {a b : A} : a ≼ b ⊣⊢ a ≼ₒ b :=
   siPure_mono_bi ⟨fun _ hn => incN_iff_ordN.mp (inc_holds.mp hn),
     fun _ hn => inc_holds.mpr (incN_iff_ordN.mpr hn)⟩
 

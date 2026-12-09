@@ -110,7 +110,7 @@ theorem ordN [IncOrd A] {n : Nat} {p q : Qp} {a b : A}
   exists_op_ordN_iff_ordN.mp (ordN_frame h)
 
 @[rocq_alias ufrac_auth_includedN]
-theorem includedN [OrdInc A] {n : Nat} {p q : Qp} {a b : A}
+theorem includedN [OrdIncN A] {n : Nat} {p q : Qp} {a b : A}
     (h : ✓{n} (●U{p} a) • ◯U{q} b) : some b ≼{n} some a :=
   exists_op_ordN_iff_incN.mp (ordN_frame h)
 
@@ -132,9 +132,9 @@ theorem ordN_total [OrderRefl A] [IncOrd A] {n : Nat} {q p : Qp} {a b : A}
   some_ordN_some_iff_orderRefl.mp (ordN h)
 
 @[rocq_alias ufrac_auth_includedN_total]
-theorem includedN_total [OrderRefl A] [OrdInc A] {n : Nat} {q p : Qp} {a b : A}
+theorem includedN_total [OrderRefl A] [OrdIncN A] {n : Nat} {q p : Qp} {a b : A}
     (h : ✓{n} (●U{p} a) • ◯U{q} b) : b ≼{n} a :=
-  (dist_or_incN_of_some_incN_some (includedN h)).elim (OrdInc.ordN_incN ·.to_ordN) id
+  (dist_or_incN_of_some_incN_some (includedN h)).elim (OrdIncN.ordN_incN ·.to_ordN) id
 
 theorem ord_total [ORA.Discrete A] [OrderRefl A] [IncOrd A] {q p : Qp} {a b : A}
     (h : ✓ (●U{p} a) • ◯U{q} b) : b ≼ₒ a :=
@@ -203,7 +203,7 @@ instance isOp_ufrac_auth_core_id {q q1 q2 : Qp} {a : A} [h1 : CoreId a] [h2 : Is
 /-! ## Updates -/
 
 @[rocq_alias ufrac_auth_update]
-theorem update [OrdInc A] {p q : Qp} {a b a' b' : A} (h : (a, b) ~l~> (a', b')) :
+theorem update [OrdIncN A] {p q : Qp} {a b a' b' : A} (h : (a, b) ~l~> (a', b')) :
     ((●U{p} a) • ◯U{q} b) ~~> (●U{p} a') • ◯U{q} b' :=
   auth_update (.option (.prod_2 _ _ h))
 
@@ -215,7 +215,7 @@ theorem update_surplus {p q : Qp} {a b : A} (h : ✓ (a • b)) :
   exact some_dist_some.mpr ⟨.of_eq (UFrac.ext_iff.mpr (show q + p = p + q by grind)), comm.dist⟩
 
 @[rocq_alias ufrac_auth_update_surplus_cancel]
-theorem update_surplus_cancel [OrdInc A] {p q : Qp} {a b : A} [Cancelable b] :
+theorem update_surplus_cancel [OrdIncN A] {p q : Qp} {a b : A} [Cancelable b] :
     ((●U{p + q} (a • b)) • ◯U{q} b) ~~> ●U{p} a := by
   refine auth_update_dealloc (local_update_unital.mpr fun n mpa hv heq => ?_)
   match mpa with
