@@ -1226,19 +1226,22 @@ end ORA
 class HasUnit (α : Type _) where
   unit : α
 
+class Unital (α : Type _) [HasORA α] [HasUnit α] : Prop where
+  unit_valid : ✓ (HasUnit.unit : α)
+  unit_left_id {x : α} : HasUnit.unit • x = x
+  pcore_unit : HasPCore.pcore (HasUnit.unit : α) = some HasUnit.unit
+
 /-- A unital ordered resource algebra: an ordered resource algebra with a unit, whose order is
 reflexive. -/
 @[indexed SI]
-class UORA (α : Type _) extends ORA α, OrderRefl α, HasUnit α where
-  unit_valid : ✓ unit
-  unit_left_id : unit • x = x
-  pcore_unit : pcore unit = some unit
+class UORA (α : Type _) extends ORA α, OrderRefl α, HasUnit α, Unital α
 
 variable (SI) in
 abbrev UORAᵢ (α : Type _) := UORA α
 
 namespace UORA
 export HasUnit (unit)
+export Unital (unit_valid unit_left_id pcore_unit)
 end UORA
 
 #rocq_ignore ucmra_cmraR "Folded into Lean's UCMRA extends CMRA."
@@ -1522,8 +1525,11 @@ end total
 
 section increasing
 
-theorem ord_op_right (x y : α) [Increasing x] : y ≼ₒ x • y := Increasing.increasing y
-theorem ord_op_left (x y : α) [Increasing y] : x ≼ₒ x • y :=
+omit [ORA α] in
+theorem ord_op_right [HasOp α] [HasOrder α] (x y : α) [Increasing x] : y ≼ₒ x • y :=
+  Increasing.increasing y
+omit [ORA α] in
+theorem ord_op_left [HasOp α] [HasOrder α] (x y : α) [Increasing y] : x ≼ₒ x • y :=
   comm' (x := y) (y := x) ▸ ord_op_right y x
 theorem ordN_op_left (n) (x y : α) [Increasing y] : x ≼ₒ{n} x • y := (ord_op_left x y).ordN
 theorem ordN_op_right (n) (x y : α) [Increasing x] : y ≼ₒ{n} x • y := (ord_op_right x y).ordN
@@ -1707,7 +1713,9 @@ section increasing
 theorem ordN_unit {n} {x : α} [Increasing x] : unit ≼ₒ{n} x :=
   unit_left_id (x := x) ▸ ordN_op_left n unit x
 
-theorem ord_unit {x : α} [Increasing x] : unit ≼ₒ x := unit_left_id (x := x) ▸ ord_op_left unit x
+omit [UORA α] in
+theorem ord_unit [HasORA α] [HasUnit α] [Unital α] {x : α} [Increasing x] : unit ≼ₒ x :=
+  unit_left_id (x := x) ▸ ord_op_left unit x
 
 end increasing
 

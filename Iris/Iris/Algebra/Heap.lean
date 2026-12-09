@@ -770,7 +770,7 @@ theorem singleton_ord_iff [IncOrd V] {m : M V} :
     fun ⟨y, Hy, Hxy⟩ k => ?_⟩
   · by_cases hk : i = k
     · subst hk; rw [get?_singleton_eq rfl, Hy]; exact Hxy
-    · simp only [get?_singleton, hk, ↓reduceIte]; exact ord_unit (x := get? m k)
+    · simp only [get?_singleton, hk, ↓reduceIte]; exact ord_unit
 
 theorem ord_dom_ord {m1 m2 : M V} (Hinc : m1 ≼ₒ m2) : Set.Included (dom m1) (dom m2) :=
   fun i => Option.isSome_mono_ord (Hinc i)
