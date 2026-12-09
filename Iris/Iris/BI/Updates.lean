@@ -13,13 +13,14 @@ public import Iris.BI.Notation
 public import Iris.Algebra
 public import Iris.BI.Plainly
 public import Iris.Std.CoPset
+import Lean.Meta.Tactic.TryThis
 
 @[expose] public section
 
 local stepindex Nat
 
 namespace Iris
-open Iris.Std BI
+open Iris.Std BI Lean Elab Term
 
 local bi PROP
 
@@ -190,6 +191,39 @@ delab_rule BIBase.wand
     `(iprop($(← unpackIprop Q) ={$E₁}[$E₂]▷=∗^[$n] $P))
   | `($_ $Q iprop(|={$E₁}▷=>^[$n] $P)) => do
     `(iprop($(← unpackIprop Q) ={$E₁}▷=∗^[$n] $P))
+
+/-- Error for `|={...}=> P ⊢ Q`, which parses as `|={...}=> (P ⊢ Q)`. -/
+meta def throwModalityEntailsError {α : Type} : TermElabM α := do
+  let stx ← getRef
+  let n := stx.getNumArgs
+  match stx[n - 1] with
+  | `($P ⊢ $Q) =>
+    let stx' := stx.setArg (n - 1) P
+    let stx'' : TSyntax `term := ⟨stx'⟩
+    let suggestion : TSyntax `term ← `(term| ($stx'') ⊢ $Q)
+    Lean.Meta.Tactic.TryThis.addSuggestion stx suggestion
+    throwError m!"Parsing error: \
+      the whole entailment is within the scope of the update modality. \
+      Write {suggestion} instead of {stx}."
+  | `($P ⊢@{$PROP} $Q) =>
+    let stx' := stx.setArg (n - 1) P
+    let stx'' : TSyntax `term := ⟨stx'⟩
+    let suggestion : TSyntax `term ← `(term| ($stx'') ⊢@{$PROP} $Q)
+    Lean.Meta.Tactic.TryThis.addSuggestion stx suggestion
+    throwError m!"Parsing error: \
+      the whole entailment is within the scope of the update modality. \
+      Write {suggestion} instead of {stx}."
+  | _ => throwUnsupportedSyntax
+
+elab_rules : term
+  | `(|={$_,$_}=> $_)         => throwModalityEntailsError
+  | `(|={$_}=> $_)            => throwModalityEntailsError
+  | `(|={$_}[$_]▷=> $_)      => throwModalityEntailsError
+  | `(|={$_}▷=> $_)          => throwModalityEntailsError
+  | `(|={$_}[$_]▷^$_=> $_)   => throwModalityEntailsError
+  | `(|={$_}▷^$_=> $_)       => throwModalityEntailsError
+  | `(|={$_}[$_]▷=>^[$_] $_) => throwModalityEntailsError
+  | `(|={$_}▷=>^[$_] $_)     => throwModalityEntailsError
 
 @[rocq_alias BiBUpd]
 class BIUpdate (PROP : Type _) [BI PROP] extends BUpd PROP where
