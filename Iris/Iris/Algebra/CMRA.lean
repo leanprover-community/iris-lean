@@ -375,9 +375,7 @@ theorem inc_iff_ord [HasOp α] [HasOrder α] [IncOrd α] [OrdInc α] {x y : α} 
   ⟨IncOrd.inc_ord, OrdInc.ord_inc⟩
 
 theorem incN_iff_ordN [OFE α] [HasOp α] [HasOrder α] [HasOrderN α] [Ordered α] [IncOrd α]
-    [OrdIncN α] {n}
-    {x y : α} :
-    x ≼{n} y ↔ x ≼ₒ{n} y :=
+    [OrdIncN α] {n} {x y : α} : x ≼{n} y ↔ x ≼ₒ{n} y :=
   ⟨IncOrd.incN_ordN, OrdIncN.ordN_incN⟩
 
 namespace ORA
@@ -685,10 +683,11 @@ variable (SI) in
 abbrev IdFreeᵢ (x : α) := IdFree x
 
 @[rocq_alias cmra_pcore_l]
-theorem pcore_l {x cx : α} (e : pcore x = some cx) : cx • x = x := pcore_op_left e
+theorem pcore_l [HasORA α] {x cx : α} (e : pcore x = some cx) : cx • x = x := pcore_op_left e
 
 @[rocq_alias cmra_pcore_idemp]
-theorem pcore_idemp {x cx : α} (e : pcore x = some cx) : pcore cx = some cx := pcore_idem e
+theorem pcore_idemp [HasPCore α] {x cx : α} (e : pcore x = some cx) : pcore cx = some cx :=
+  pcore_idem e
 
 @[rocq_alias cmra_extend]
 def extend' {n} {x y₁ y₂ : α} (v : ✓{n} x) (e : x ≡{n}≡ y₁ • y₂) :
@@ -762,14 +761,15 @@ theorem validN_op_right {n} {x y : α} : ✓{n} (x • y) → ✓{n} y :=
   fun v => validN_op_left (comm' (x := x) (y := y) ▸ v)
 
 @[rocq_alias cmra_valid_op_r]
-theorem valid_op_right (x y : α) : ✓ (x • y) → ✓ y := valid_mapN fun _ => validN_op_right
+theorem valid_op_right [HasORA α] (x y : α) : ✓ (x • y) → ✓ y :=
+  fun v => valid_op_left (comm' (x := x) (y := y) ▸ v)
 
 attribute [rocq_alias cmra_valid_op_l] HasORA.valid_op_left
 
 theorem validN_opM {x : α} {my : Option α} : ✓{n} (x •? my) → ✓{n} x := match my with
   | none => id  | some _ => validN_op_left
 
-theorem valid_opM {x : α} {my : Option α} : ✓ (x •? my) → ✓ x := match my with
+theorem valid_opM [HasORA α] {x : α} {my : Option α} : ✓ (x •? my) → ✓ x := match my with
   | none => id  | some _ => valid_op_left
 
 theorem validN_op_opM_left {mz : Option α} : ✓{n} (x • y : α) •? mz → ✓{n} x •? mz := match mz with
@@ -795,38 +795,41 @@ instance cmra_op_ne2 : NonExpansive₂ (op (α := α)) where
 #rocq_ignore cmra_pcore_proper' "OFE is Leibniz; use equality"
 
 @[rocq_alias cmra_pcore_l']
-theorem pcore_op_left' {x : α} {cx} (e : pcore x = some cx) : cx • x = x := pcore_l e
+theorem pcore_op_left' [HasORA α] {x : α} {cx} (e : pcore x = some cx) : cx • x = x := pcore_l e
 
 @[rocq_alias cmra_pcore_r]
-theorem pcore_op_right {x : α} {cx} (e : pcore x = some cx) : x • cx = x := comm'.trans (pcore_l e)
+theorem pcore_op_right [HasORA α] {x : α} {cx} (e : pcore x = some cx) : x • cx = x :=
+  comm'.trans (pcore_l e)
 
 @[rocq_alias cmra_pcore_r']
-theorem pcore_op_right' {x : α} {cx} (e : pcore x = some cx) : x • cx = x := pcore_op_right e
+theorem pcore_op_right' [HasORA α] {x : α} {cx} (e : pcore x = some cx) : x • cx = x :=
+  pcore_op_right e
 
 @[rocq_alias cmra_pcore_idemp']
-theorem pcore_idem' {x : α} {cx} (e : pcore x = some cx) : pcore cx = some cx := pcore_idemp e
+theorem pcore_idem' [HasPCore α] {x : α} {cx} (e : pcore x = some cx) : pcore cx = some cx :=
+  pcore_idemp e
 
 @[rocq_alias cmra_pcore_dup]
-theorem pcore_op_self {x : α} {cx} (e : pcore x = some cx) : cx • cx = cx :=
+theorem pcore_op_self [HasORA α] {x : α} {cx} (e : pcore x = some cx) : cx • cx = cx :=
   pcore_op_right' (pcore_idem e)
 
 @[rocq_alias cmra_pcore_dup']
-theorem pcore_op_self' {x : α} {cx} (e : pcore x = some cx) : cx • cx = cx := pcore_op_self e
+theorem pcore_op_self' [HasORA α] {x : α} {cx} (e : pcore x = some cx) : cx • cx = cx :=
+  pcore_op_self e
 
 @[rocq_alias cmra_pcore_validN]
 theorem pcore_validN {n} {x : α} {cx} (e : pcore x = some cx) (v : ✓{n} x) : ✓{n} cx :=
   validN_op_right ((pcore_op_right e).symm ▸ v)
 
 @[rocq_alias cmra_pcore_valid]
-theorem pcore_valid {x : α} {cx} (e : pcore x = some cx) : ✓ x → ✓ cx :=
-  valid_mapN fun _ => pcore_validN e
+theorem pcore_valid [HasORA α] {x : α} {cx} (e : pcore x = some cx) : ✓ x → ✓ cx :=
+  fun v => valid_op_right x cx ((pcore_op_right e).symm ▸ v)
 
-omit [ORA α] in
 @[rocq_alias core_id_dup]
 theorem op_self [HasORA α] (x : α) [CoreId x] : x • x = x := pcore_op_left CoreId.core_id
 
 @[rocq_alias cmra_pcore_core_id]
-theorem CoreId.of_pcore_eq_some {x y : α} (e : pcore x = some y) : CoreId y where
+theorem CoreId.of_pcore_eq_some [HasPCore α] {x y : α} (e : pcore x = some y) : CoreId y where
   core_id := pcore_idem e
 
 /-! ## Exclusive elements -/
@@ -859,22 +862,25 @@ section total
 variable [IsTotal α]
 
 @[rocq_alias cmra_core_r]
-theorem op_core (x : α) : x • core x = x := pcore_op_right (pcore_eq_core x)
+theorem op_core [HasORA α] [IsTotal α] (x : α) : x • core x = x := pcore_op_right (pcore_eq_core x)
 @[rocq_alias cmra_core_l]
-theorem core_op (x : α) : core x • x = x := comm'.trans (op_core x)
+theorem core_op [HasORA α] [IsTotal α] (x : α) : core x • x = x := comm'.trans (op_core x)
 
 theorem op_core_dist (x : α) : x • core x ≡{n}≡ x := Dist.of_eq (op_core x)
 theorem core_op_dist (x : α) : core x • x ≡{n}≡ x := Dist.of_eq (core_op x)
 
 @[rocq_alias cmra_core_dup]
-theorem core_op_core {x : α} : core x • core x = core x := pcore_op_self (pcore_eq_core x)
+theorem core_op_core [HasORA α] [IsTotal α] {x : α} : core x • core x = core x :=
+  pcore_op_self (pcore_eq_core x)
 @[rocq_alias cmra_core_validN]
 theorem validN_core {n} {x : α} (v : ✓{n} x) : ✓{n} core x := pcore_validN (pcore_eq_core x) v
 @[rocq_alias cmra_core_valid]
-theorem valid_core {x : α} (v : ✓ x) : ✓ core x := pcore_valid (pcore_eq_core x) v
+theorem valid_core [HasORA α] [IsTotal α] {x : α} (v : ✓ x) : ✓ core x :=
+  pcore_valid (pcore_eq_core x) v
 
 @[rocq_alias cmra_core_core_id]
-instance (y : α) : CoreId (core y) := CoreId.of_pcore_eq_some (pcore_eq_core _)
+instance [HasPCore α] [IsTotal α] (y : α) : CoreId (core y) :=
+  CoreId.of_pcore_eq_some (pcore_eq_core _)
 
 @[rocq_alias cmra_core_ne]
 theorem core_ne : NonExpansive (core : α → α) where
@@ -889,14 +895,14 @@ theorem _root_.Iris.OFE.Dist.core :
   ∀ {n} {x₁ x₂ : α}, x₁ ≡{n}≡ x₂ → core x₁ ≡{n}≡ core x₂ := @core_ne.ne
 
 @[rocq_alias core_id_core]
-theorem core_eqv_self (x : α) [CoreId x] : core (x : α) = x :=
+theorem core_eqv_self [HasPCore α] [IsTotal α] (x : α) [CoreId x] : core (x : α) = x :=
   Option.some.inj ((pcore_eq_core x).symm.trans CoreId.core_id)
 
 @[rocq_alias core_id_total]
-theorem coreId_iff_core_eqv_self : CoreId (x : α) ↔ core x = x :=
+theorem coreId_iff_core_eqv_self [HasPCore α] [IsTotal α] : CoreId (x : α) ↔ core x = x :=
   ⟨fun _ => core_eqv_self x, fun e => { core_id := (pcore_eq_core x).trans (congrArg some e) }⟩
 
-instance instOrderReflOfIsTotal : OrderRefl α where
+instance instOrderReflOfIsTotal [HasORA α] [IsTotal α] : OrderRefl α where
   ord_refl x :=
     (congrArg (x ≼ₒ ·) (core_op x)).mp ((pcore_increasing (pcore_eq_core x)).increasing x)
 
@@ -925,7 +931,7 @@ namespace ORA
 variable [ORA α]
 
 @[rocq_alias cmra_valid_included]
-theorem valid_of_inc {x y : α} : x ≼ y → ✓ y → ✓ x
+theorem valid_of_inc [HasORA α] {x y : α} : x ≼ y → ✓ y → ✓ x
   | ⟨_, hz⟩, v => valid_op_left (hz ▸ v)
 
 @[rocq_alias cmra_validN_includedN]
@@ -937,13 +943,14 @@ theorem validN_of_inc {n} {x y : α} : x ≼ y → ✓{n} y → ✓{n} x
   | ⟨_, hz⟩, v => validN_op_left (validN_ne hz.dist v)
 
 @[rocq_alias cmra_included_pcore]
-theorem pcore_inc_self {x : α} {cx} (e : pcore x = some cx) : cx ≼ x := ⟨x, (pcore_op_left e).symm⟩
+theorem pcore_inc_self [HasORA α] {x : α} {cx} (e : pcore x = some cx) : cx ≼ x :=
+  ⟨x, (pcore_op_left e).symm⟩
 
 @[rocq_alias core_id_extract]
-theorem op_core_right_of_inc {x y : α} [CoreId x] : x ≼ y → x • y = y
+theorem op_core_right_of_inc [HasORA α] {x y : α} [CoreId x] : x ≼ y → x • y = y
   | ⟨z, hz⟩ => hz ▸ assoc'.trans (congrArg (· • z) (op_self x))
 
-theorem op_core_left_of_inc {x y : α} [CoreId x] (le : x ≼ y) : y • x = y :=
+theorem op_core_left_of_inc [HasORA α] {x y : α} [CoreId x] (le : x ≼ y) : y • x = y :=
   comm'.trans (op_core_right_of_inc le)
 
 @[rocq_alias cmra_included_dist_l]
@@ -969,14 +976,14 @@ theorem incN_map {β : Type _} [ORA β] (f : α → β) [NonExpansive f]
     (hop : ∀ x y, f (x • y) = f x • f y) {n} {x y : α} : x ≼{n} y → f x ≼{n} f y
   | ⟨z, hz⟩ => ⟨f z, (NonExpansive.ne hz).trans (hop x z).dist⟩
 
-theorem inc_map {β : Type _} [ORA β] (f : α → β)
+theorem inc_map [HasOp α] {β : Type _} [HasOp β] (f : α → β)
     (hop : ∀ x y, f (x • y) = f x • f y) {x y : α} : x ≼ y → f x ≼ f y
   | ⟨z, hz⟩ => ⟨f z, (congrArg f hz).trans (hop x z)⟩
 
 section total
 variable [IsTotal α]
 
-theorem inc_refl (x : α) : x ≼ x := ⟨core x, (op_core x).symm⟩
+theorem inc_refl [HasORA α] [IsTotal α] (x : α) : x ≼ x := ⟨core x, (op_core x).symm⟩
 
 theorem incN_refl (x : α) : x ≼{n} x := incN_of_inc _ (inc_refl _)
 
@@ -989,7 +996,7 @@ theorem incN_of_dist {n} {x y : α} (h : x ≡{n}≡ y) : x ≼{n} y := incN_ne 
 theorem _root_.Iris.OFE.Dist.to_incN {n} {x y : α} : x ≡{n}≡ y → x ≼{n} y := incN_of_dist
 
 @[rocq_alias cmra_included_core]
-theorem core_inc_self {x : α} : core x ≼ x := ⟨x, (core_op x).symm⟩
+theorem core_inc_self [HasORA α] [IsTotal α] {x : α} : core x ≼ x := ⟨x, (core_op x).symm⟩
 
 end total
 
@@ -1195,7 +1202,7 @@ theorem IncludedN.validN {n} {x y : α} : x ≼{n} y → ✓{n} y → ✓{n} x :
 
 variable [IsTotal α]
 
-@[refl] theorem Included.rfl {x : α} : x ≼ x := inc_refl x
+@[refl] theorem Included.rfl [HasORA α] [IsTotal α] {x : α} : x ≼ x := inc_refl x
 @[refl] theorem IncludedN.rfl {x : α} : x ≼{n} x := incN_refl x
 
 end
@@ -1247,10 +1254,9 @@ end UORA
 
 /-- The unit of a classical unital resource algebra; the input of `UORA.ofUCMRAData`. -/
 @[indexed SI, rocq_alias UcmraMixin]
-class UCMRAData (α : Type _) [CMRA α] extends HasUnit α where
-  unit_valid : ✓ unit
-  unit_left_id : unit • x = x
-  pcore_unit : ORA.pcore unit = some unit
+class UCMRAData (α : Type _) [CMRA α] extends HasUnit α, Unital α
+
+attribute [instance low] UCMRAData.toUnital
 
 variable (SI) in
 abbrev UCMRADataᵢ (α : Type _) [CMRA α] := UCMRAData α
@@ -1270,16 +1276,12 @@ instance (priority := low) UCMRA.ofIsInc [UORA α] [IsInc α] : UCMRA α := {}
   pcore_unit := d.pcore_unit
   ord_refl _ := IncOrd.inc_ord ⟨d.unit, (Op.comm.trans d.unit_left_id).symm⟩
 
-@[indexed SI]
-class IsUnit [ORA α] (ε : α) : Prop where
+class IsUnit [HasORA α] (ε : α) : Prop where
   unit_valid : ✓ ε
   unit_left_id : ε • x = x
   pcore_unit : ORA.pcore ε = some ε
 
-variable (SI) in
-abbrev IsUnitᵢ [ORA α] (ε : α) := IsUnit ε
-
-instance [UORA α] : IsUnit (UORA.unit : α) where
+instance [HasORA α] [HasUnit α] [Unital α] : IsUnit (UORA.unit : α) where
   unit_valid := UORA.unit_valid
   unit_left_id := UORA.unit_left_id
   pcore_unit := UORA.pcore_unit
@@ -1316,7 +1318,13 @@ theorem ordN_of_ordN_succ [SIdxSucc SI] {n} {x y : α} : x ≼ₒ{succᵢ n} y �
 theorem _root_.Iris.HasOrderN.OrderN.succ [SIdxSucc SI] {n} {x y : α} :
     x ≼ₒ{succᵢ n} y → x ≼ₒ{n} y := ordN_succ
 
-variable [OFE α] [HasOrder α] [Ordered α]
+theorem _root_.Iris.HasOrder.Order.ordN [HasOrder α] [OrdOrdN α] {n} {x y : α} :
+    x ≼ₒ y → x ≼ₒ{n} y := ordN_of_ord _
+
+variable [OFE α]
+
+section
+variable [OrderNE α]
 
 theorem ordN_of_ordN_of_dist (h : (a : α) ≼ₒ{n} b) (e : b ≡{n}≡ c) : a ≼ₒ{n} c := ordN_ne .rfl e h
 
@@ -1328,8 +1336,6 @@ theorem ordN_of_dist_of_ordN (e : (a : α) ≡{n}≡ b) (h : b ≼ₒ{n} c) : a 
 
 instance {n : SI} : Trans (Dist (α := α) n) (OrderN n) (OrderN n) where
   trans := ordN_of_dist_of_ordN
-
-theorem _root_.Iris.HasOrder.Order.ordN {n} {x y : α} : x ≼ₒ y → x ≼ₒ{n} y := ordN_of_ord _
 
 theorem ordN_iff_left (e : (a : α) ≡{n}≡ b) : a ≼ₒ{n} c ↔ b ≼ₒ{n} c :=
   ⟨ordN_ne e .rfl, ordN_ne e.symm .rfl⟩
@@ -1343,6 +1349,10 @@ theorem ordN_dist_iff (ea : (a : α) ≡{n}≡ a') (eb : (b : α) ≡{n}≡ b') 
   ⟨ordN_ne ea eb, ordN_ne ea.symm eb.symm⟩
 theorem _root_.Iris.OFE.Dist.ordN :
     (a : α) ≡{n}≡ a' → b ≡{n}≡ b' → (a ≼ₒ{n} b ↔ a' ≼ₒ{n} b') := ordN_dist_iff
+
+end
+
+variable [HasOrder α] [Ordered α]
 
 section ordRefl
 variable [OrderRefl α]
@@ -1365,7 +1375,7 @@ theorem validN_of_ord {n} {x y : α} (h : x ≼ₒ y) : ✓{n} y → ✓{n} x :=
   validN_of_ordN (ordN_of_ord n h)
 theorem _root_.Iris.HasOrder.Order.validN {n} {x y : α} : x ≼ₒ y → ✓{n} y → ✓{n} x := validN_of_ord
 
-theorem pcore_mono_ord' {x y : α} {cx} (le : x ≼ₒ y) (e : pcore x = some cx) :
+theorem pcore_mono_ord' [HasORA α] {x y : α} {cx} (le : x ≼ₒ y) (e : pcore x = some cx) :
     ∃ cy, pcore y = some cy ∧ cx ≼ₒ cy :=
   pcore_mono_ord le e
 
@@ -1376,14 +1386,14 @@ theorem pcore_monoN_ord' {n} {x y : α} {cx} (h : x ≼ₒ{n} y) (e : pcore x �
   ⟨cy, hcy, ordN_of_dist_of_ordN ew hi⟩
 
 @[rocq_alias cmra_pcore_mono]
-theorem pcore_mono [OrdInc α] {x y : α} :
+theorem pcore_mono [HasORA α] [OrdInc α] {x y : α} :
     x ≼ y → pcore x = some cx → ∃ cy, pcore y = some cy ∧ cx ≼ cy
   | ⟨z, hz⟩, e =>
     let ⟨cy, hcy, o⟩ := pcore_order_op e z
     ⟨cy, hz ▸ hcy, OrdInc.ord_inc o⟩
 
 @[rocq_alias cmra_pcore_mono']
-theorem pcore_mono' [OrdInc α] {x y : α} {cx} (le : x ≼ y) (e : pcore x = some cx) :
+theorem pcore_mono' [HasORA α] [OrdInc α] {x y : α} {cx} (le : x ≼ y) (e : pcore x = some cx) :
     ∃ cy, pcore y = some cy ∧ cx ≼ cy :=
   pcore_mono le e
 
@@ -1396,7 +1406,7 @@ theorem pcore_monoN' [OrdInc α] {n} {x y : α} {cx} :
     let ⟨r, hr, er⟩ := pcore_ne' hz.symm ht
     ⟨r, hr, incN_ne ew.symm er (incN_of_inc n (OrdInc.ord_inc o))⟩
 
-theorem pcore_op_mono [OrdInc α] {x cx : α} (e : pcore x = some cx) (y : α) :
+theorem pcore_op_mono [HasORA α] [OrdInc α] {x cx : α} (e : pcore x = some cx) (y : α) :
     ∃ cy, pcore (x • y) = some (cx • cy) :=
   let ⟨_, h, o⟩ := pcore_order_op e y
   let ⟨z, hz⟩ := OrdInc.ord_inc o
@@ -1405,14 +1415,14 @@ theorem pcore_op_mono [OrdInc α] {x cx : α} (e : pcore x = some cx) (y : α) :
 theorem op_monoN_right_ord {n x y} (z : α) (h : x ≼ₒ{n} y) : z • x ≼ₒ{n} z • y :=
   (op_commN.ordN op_commN).1 (op_monoN_left_ord z h)
 
-theorem op_mono_right_ord {x y} (z : α) (h : x ≼ₒ y) : z • x ≼ₒ z • y := by
+theorem op_mono_right_ord [HasORA α] {x y} (z : α) (h : x ≼ₒ y) : z • x ≼ₒ z • y := by
   rw [comm' (x := z) (y := x), comm' (x := z) (y := y)]; exact op_mono_left_ord z h
 
 theorem op_monoN_ord {n} {x x' y y' : α} (hx : x ≼ₒ{n} x') (hy : y ≼ₒ{n} y') :
     x • y ≼ₒ{n} x' • y' :=
   (op_monoN_left_ord _ hx).trans (op_monoN_right_ord _ hy)
 
-theorem op_mono_ord {x x' y y' : α} (hx : x ≼ₒ x') (hy : y ≼ₒ y') : x • y ≼ₒ x' • y' :=
+theorem op_mono_ord [HasORA α] {x x' y y' : α} (hx : x ≼ₒ x') (hy : y ≼ₒ y') : x • y ≼ₒ x' • y' :=
   (op_mono_left_ord _ hx).trans (op_mono_right_ord _ hy)
 
 theorem op?_monoN_left_ord {n} {x y : α} (mz : Option α) (h : x ≼ₒ{n} y) : x •? mz ≼ₒ{n} y •? mz :=
@@ -1420,7 +1430,7 @@ theorem op?_monoN_left_ord {n} {x y : α} (mz : Option α) (h : x ≼ₒ{n} y) :
   | none => h
   | some z => op_monoN_left_ord z h
 
-theorem op?_mono_left_ord {x y : α} (mz : Option α) (h : x ≼ₒ y) : x •? mz ≼ₒ y •? mz :=
+theorem op?_mono_left_ord [HasORA α] {x y : α} (mz : Option α) (h : x ≼ₒ y) : x •? mz ≼ₒ y •? mz :=
   match mz with
   | none => h
   | some z => op_mono_left_ord z h
@@ -1430,7 +1440,7 @@ theorem _root_.Iris.Ordered.OrderNR.op_left {n} {x y : α} (z : α) :
   | .inl e => .inl e.op_l
   | .inr h => .inr (op_monoN_left_ord z h)
 
-theorem _root_.Iris.Ordered.OrderR.op_left {x y : α} (z : α) : x ≼ₒ* y → x • z ≼ₒ* y • z
+theorem _root_.Iris.Ordered.OrderR.op_left [HasORA α] {x y : α} (z : α) : x ≼ₒ* y → x • z ≼ₒ* y • z
   | .inl e => .inl (e ▸ rfl)
   | .inr h => .inr (op_mono_left_ord z h)
 
@@ -1473,7 +1483,8 @@ theorem of_ordR [HasORA α] {x y : α} (h : Increasing x) : x ≼ₒ* y → Incr
 theorem ordN {n} {x : α} (h : Increasing x) (y : α) : y ≼ₒ{n} x • y :=
   ordN_of_ord n (h.increasing y)
 
-instance op (x y : α) [Increasing x] [Increasing y] : Increasing (x • y) where
+instance op [HasOp α] [HasOrder α] (x y : α) [Increasing x] [Increasing y] :
+    Increasing (x • y) where
   increasing z := calc
     z ≼ₒ y • z := Increasing.increasing z
     _ ≼ₒ x • (y • z) := Increasing.increasing _
@@ -1481,7 +1492,8 @@ instance op (x y : α) [Increasing x] [Increasing y] : Increasing (x • y) wher
 
 end Increasing
 
-instance instIncreasingOfCoreId (x : α) [CoreId x] : Increasing x := pcore_increasing core_id
+instance instIncreasingOfCoreId [HasORA α] (x : α) [CoreId x] : Increasing x :=
+  pcore_increasing core_id
 
 end
 
@@ -1495,11 +1507,11 @@ theorem core_ordN_core {n} {x y : α} (le : x ≼ₒ{n} y) : core x ≼ₒ{n} co
   let ⟨_, hcy, icy⟩ := pcore_monoN_ord le (pcore_eq_core x)
   Option.some.inj (hcy.symm.trans (pcore_eq_core y)) ▸ icy
 
-theorem core_mono_ord {x y : α} (le : x ≼ₒ y) : core x ≼ₒ core y :=
+theorem core_mono_ord [HasORA α] [IsTotal α] {x y : α} (le : x ≼ₒ y) : core x ≼ₒ core y :=
   let ⟨_, hcy, icy⟩ := pcore_mono_ord le (pcore_eq_core x)
   Option.some.inj (hcy.symm.trans (pcore_eq_core y)) ▸ icy
 
-theorem core_op_mono_ord (x y : α) : core x ≼ₒ core (x • y) :=
+theorem core_op_mono_ord [HasORA α] [IsTotal α] (x y : α) : core x ≼ₒ core (x • y) :=
   let ⟨_, hcxy, h⟩ := pcore_order_op (pcore_eq_core x) y
   Option.some.inj (hcxy.symm.trans (pcore_eq_core _)) ▸ h
 
@@ -1508,14 +1520,15 @@ theorem core_incN_core [OrdInc α] {n} {x y : α} (le : x ≼{n} y) : core x ≼
   let ⟨_, hcy, icy⟩ := pcore_monoN' le (Dist.of_eq (pcore_eq_core x))
   Option.some.inj (hcy.symm.trans (pcore_eq_core y)) ▸ icy
 
-theorem core_op_mono [OrdInc α] (x y : α) : core x ≼ core (x • y) :=
+theorem core_op_mono [HasORA α] [IsTotal α] [OrdInc α] (x y : α) : core x ≼ core (x • y) :=
   OrdInc.ord_inc (core_op_mono_ord x y)
 
 @[rocq_alias cmra_core_mono]
-theorem core_mono [OrdInc α] {x y : α} : x ≼ y → core x ≼ core y
+theorem core_mono [HasORA α] [IsTotal α] [OrdInc α] {x y : α} : x ≼ y → core x ≼ core y
   | ⟨z, hz⟩ => hz ▸ core_op_mono x z
 
-instance increasing_core (x : α) : Increasing (core x) := pcore_increasing (pcore_eq_core x)
+instance increasing_core [HasORA α] [IsTotal α] (x : α) : Increasing (core x) :=
+  pcore_increasing (pcore_eq_core x)
 
 end total
 
@@ -1523,19 +1536,17 @@ end total
 
 section increasing
 
-omit [ORA α] in
 theorem ord_op_right [HasOp α] [HasOrder α] (x y : α) [Increasing x] : y ≼ₒ x • y :=
   Increasing.increasing y
-omit [ORA α] in
 theorem ord_op_left [HasOp α] [HasOrder α] (x y : α) [Increasing y] : x ≼ₒ x • y :=
   comm' (x := y) (y := x) ▸ ord_op_right y x
 theorem ordN_op_left (n) (x y : α) [Increasing y] : x ≼ₒ{n} x • y := (ord_op_left x y).ordN
 theorem ordN_op_right (n) (x y : α) [Increasing x] : y ≼ₒ{n} x • y := (ord_op_right x y).ordN
 
-theorem pcore_ord_self {x : α} {cx} [Increasing x] (e : pcore x = some cx) : cx ≼ₒ x :=
+theorem pcore_ord_self [HasORA α] {x : α} {cx} [Increasing x] (e : pcore x = some cx) : cx ≼ₒ x :=
   pcore_op_left e ▸ ord_op_left cx x
 
-theorem core_ord_self [IsTotal α] {x : α} [Increasing x] : core x ≼ₒ x :=
+theorem core_ord_self [HasORA α] [IsTotal α] {x : α} [Increasing x] : core x ≼ₒ x :=
   pcore_ord_self (pcore_eq_core x)
 
 end increasing
@@ -1652,7 +1663,8 @@ theorem unit_validN {n} : ✓{n} (unit : α) := valid_iff_validN.mp (unit_valid)
 theorem unit_left_id_dist {n} (x : α) : unit • x ≡{n}≡ x := unit_left_id.dist
 
 @[rocq_alias ucmra_unit_right_id]
-theorem unit_right_id {x : α} : x • unit = x := comm'.trans unit_left_id
+theorem unit_right_id [HasORA α] [HasUnit α] [Unital α] {x : α} : x • unit = x :=
+  comm'.trans unit_left_id
 
 theorem unit_right_id_dist (x : α) : x • unit ≡{n}≡ x := comm'.dist.trans (unit_left_id_dist x)
 
@@ -1660,14 +1672,14 @@ theorem unit_right_id_dist (x : α) : x • unit ≡{n}≡ x := comm'.dist.trans
 theorem incN_unit {n} {x : α} : unit ≼{n} x := ⟨x, unit_left_id.symm.dist⟩
 
 @[rocq_alias ucmra_unit_least]
-theorem inc_unit {x : α} : unit ≼ x := ⟨x, unit_left_id.symm⟩
+theorem inc_unit [HasORA α] [HasUnit α] [Unital α] {x : α} : unit ≼ x := ⟨x, unit_left_id.symm⟩
 
 @[rocq_alias ucmra_unit_core_id]
-instance unit_CoreId : CoreId (unit : α) where
+instance unit_CoreId [HasORA α] [HasUnit α] [Unital α] : CoreId (unit : α) where
   core_id := pcore_unit
 
 @[rocq_alias cmra_unit_cmra_total]
-instance unit_total : IsTotal α where
+instance unit_total [HasORA α] [HasUnit α] [Unital α] : IsTotal α where
   total x :=
     let ⟨cx, hcx, _⟩ := pcore_order_op (pcore_unit (α := α)) x
     ⟨cx, unit_left_id (x := x) ▸ hcx⟩
@@ -1679,7 +1691,8 @@ instance empty_cancelable : Cancelable (unit : α) where
     _ ≡{n}≡ unit • t := e
     _ ≡{n}≡ t := unit_left_id.dist
 
-theorem increasing_iff_unit_ord {x : α} : Increasing x ↔ unit ≼ₒ x :=
+theorem increasing_iff_unit_ord [HasORA α] [HasUnit α] [Unital α] {x : α} :
+    Increasing x ↔ unit ≼ₒ x :=
   ⟨fun h => unit_right_id (x := x) ▸ h.increasing unit,
    fun h => ⟨fun y => calc
     y = unit • y := unit_left_id.symm
@@ -1689,21 +1702,24 @@ theorem ordN_op_right_of_unit_ordN {n} {x : α} (y : α) (h : unit ≼ₒ{n} x) 
   calc y ≡{n}≡ unit • y := (unit_left_id_dist y).symm
     _ ≼ₒ{n} x • y := op_monoN_left_ord y h
 
-theorem unit_ord_core (x : α) : unit ≼ₒ core x := increasing_iff_unit_ord.mp (increasing_core x)
+theorem unit_ord_core [HasORA α] [HasUnit α] [Unital α] (x : α) : unit ≼ₒ core x :=
+  increasing_iff_unit_ord.mp (increasing_core x)
 
 theorem unit_ordN_core {n} (x : α) : unit ≼ₒ{n} core x := (unit_ord_core x).ordN
 
 theorem exists_op_ordN_iff_ordN [IncOrd α] {n} {x y : α} : (∃ c, x • c ≼ₒ{n} y) ↔ x ≼ₒ{n} y :=
   ⟨fun ⟨c, h⟩ => (ordN_op_left n x c).trans h, fun h => ⟨unit, (unit_right_id (x := x)).symm ▸ h⟩⟩
 
-theorem exists_op_ord_iff_ord [IncOrd α] {x y : α} : (∃ c, x • c ≼ₒ y) ↔ x ≼ₒ y :=
+theorem exists_op_ord_iff_ord [HasORA α] [HasUnit α] [Unital α] [IncOrd α] {x y : α} :
+    (∃ c, x • c ≼ₒ y) ↔ x ≼ₒ y :=
   ⟨fun ⟨c, h⟩ => (ord_op_left x c).trans h, fun h => ⟨unit, (unit_right_id (x := x)).symm ▸ h⟩⟩
 
 theorem exists_op_ordN_iff_incN [OrdIncN α] {n} {x y : α} : (∃ c, x • c ≼ₒ{n} y) ↔ x ≼{n} y :=
   ⟨fun ⟨c, h⟩ => (incN_op_left n x c).trans (OrdIncN.ordN_incN h),
    fun ⟨c, hc⟩ => ⟨c, hc.symm.to_ordN⟩⟩
 
-theorem exists_op_ord_iff_inc [OrdInc α] {x y : α} : (∃ c, x • c ≼ₒ y) ↔ x ≼ y :=
+theorem exists_op_ord_iff_inc [HasORA α] [HasUnit α] [Unital α] [OrdInc α] {x y : α} :
+    (∃ c, x • c ≼ₒ y) ↔ x ≼ y :=
   ⟨fun ⟨c, h⟩ => (inc_op_left x c).trans (OrdInc.ord_inc h), fun ⟨c, hc⟩ => ⟨c, hc ▸ .rfl⟩⟩
 
 section increasing
@@ -1711,7 +1727,6 @@ section increasing
 theorem ordN_unit {n} {x : α} [Increasing x] : unit ≼ₒ{n} x :=
   unit_left_id (x := x) ▸ ordN_op_left n unit x
 
-omit [UORA α] in
 theorem ord_unit [HasORA α] [HasUnit α] [Unital α] {x : α} [Increasing x] : unit ≼ₒ x :=
   unit_left_id (x := x) ▸ ord_op_left unit x
 
@@ -1729,63 +1744,63 @@ end ucmra
 section Leibniz
 
 @[rocq_alias cmra_assoc_L]
-theorem assoc_L {x y z : α} : x • (y • z) = (x • y) • z := assoc
+theorem assoc_L [HasOp α] {x y z : α} : x • (y • z) = (x • y) • z := assoc
 
 @[rocq_alias cmra_comm_L]
-theorem comm_L {x y : α} : x • y = y • x := comm
+theorem comm_L [HasOp α] {x y : α} : x • y = y • x := comm
 
 @[rocq_alias cmra_pcore_l_L]
-theorem pcore_op_left_L {x cx : α} (h : pcore x = some cx) : cx • x = x :=
+theorem pcore_op_left_L [HasORA α] {x cx : α} (h : pcore x = some cx) : cx • x = x :=
    pcore_op_left h
 
 @[rocq_alias cmra_pcore_idemp_L]
-theorem pcore_idem_L {x cx : α} (h : pcore x = some cx) : pcore cx = some cx :=
+theorem pcore_idem_L [HasPCore α] {x cx : α} (h : pcore x = some cx) : pcore cx = some cx :=
   pcore_idem h
 
 @[rocq_alias cmra_op_opM_assoc_L]
-theorem op_opM_assoc_L {x y : α} {mz} : (x • y) •? mz = x • (y •? mz) :=
+theorem op_opM_assoc_L [HasOp α] {x y : α} {mz} : (x • y) •? mz = x • (y •? mz) :=
   op_opM_assoc _ _ _
 
 @[rocq_alias cmra_pcore_r_L]
-theorem pcore_op_right_L {x cx : α} (h : pcore x = some cx) : x • cx = x :=
+theorem pcore_op_right_L [HasORA α] {x cx : α} (h : pcore x = some cx) : x • cx = x :=
   pcore_op_right h
 
 @[rocq_alias cmra_pcore_dup_L]
-theorem pcore_op_self_L {x cx : α} (h : pcore x = some cx) : cx • cx = cx :=
+theorem pcore_op_self_L [HasORA α] {x cx : α} (h : pcore x = some cx) : cx • cx = cx :=
   pcore_op_self h
 
 @[rocq_alias core_id_dup_L]
-theorem core_id_dup_L {x : α} [CoreId x] : x • x = x :=
+theorem core_id_dup_L [HasORA α] {x : α} [CoreId x] : x • x = x :=
   op_self x
 
 @[rocq_alias cmra_core_r_L]
-theorem op_core_L {x : α} [IsTotal α] : x • core x = x :=
+theorem op_core_L [HasORA α] {x : α} [IsTotal α] : x • core x = x :=
   op_core x
 
 @[rocq_alias cmra_core_l_L]
-theorem core_op_L {x : α} [IsTotal α] : core x • x = x :=
+theorem core_op_L [HasORA α] {x : α} [IsTotal α] : core x • x = x :=
   core_op x
 
 @[rocq_alias cmra_core_idemp_L]
-theorem core_idem_L {x : α} [IsTotal α] : core (core x) = core x :=
+theorem core_idem_L [HasPCore α] {x : α} [IsTotal α] : core (core x) = core x :=
   core_idem x
 
 @[rocq_alias cmra_core_dup_L]
-theorem core_op_core_L {x : α} [IsTotal α] : core x • core x = core x :=
+theorem core_op_core_L [HasORA α] {x : α} [IsTotal α] : core x • core x = core x :=
   core_op_core
 
 @[rocq_alias core_id_total_L]
-theorem coreId_iff_core_eq_self {x : α} [IsTotal α] : CoreId x ↔ core x = x :=
+theorem coreId_iff_core_eq_self [HasPCore α] {x : α} [IsTotal α] : CoreId x ↔ core x = x :=
   coreId_iff_core_eqv_self
 @[rocq_alias core_id_core_L]
-theorem core_eq_self {x : α} [IsTotal α] [c : CoreId x] : core x = x :=
+theorem core_eq_self [HasPCore α] {x : α} [IsTotal α] [c : CoreId x] : core x = x :=
   coreId_iff_core_eq_self.mp c
 
 end Leibniz
 
 section UORA
 
-variable {α : Type _} [UORA α]
+variable {α : Type _} [HasORA α] [HasUnit α] [Unital α]
 
 @[rocq_alias ucmra_unit_valid]
 theorem ucmra_unit_valid : ✓ (unit : α) := unit_valid
@@ -2204,17 +2219,17 @@ variable [∀ x, IsTotal (β x)]
 
 attribute [local instance] raHasOp raHasPCore raHasValid raHasValidN
 
-omit [∀ (x : α), IsTotal (β x)] in
 open Classical in
-theorem increasing_apply {f : ∀ x, β x} (h : Increasing f) (x : α) : Increasing (f x) where
+theorem increasing_apply [∀ x, HasOp (β x)] [∀ x, HasOrder (β x)] {f : ∀ x, β x}
+    (h : Increasing f) (x : α) : Increasing (f x) where
   increasing y := by
     let g : ∀ x', β x' := fun x' => if e : x' = x then e ▸ y else f x'
     have hg : g x = y := dite_eq_left rfl
     rw [← hg]
     exact h.increasing g x
 
-omit [∀ (x : α), IsTotal (β x)] in
-theorem increasing_iff {f : ∀ x, β x} : Increasing f ↔ ∀ x, Increasing (f x) :=
+theorem increasing_iff [∀ x, HasOp (β x)] [∀ x, HasOrder (β x)] {f : ∀ x, β x} :
+    Increasing f ↔ ∀ x, Increasing (f x) :=
   ⟨increasing_apply, fun h => { increasing := fun g x => (h x).increasing (g x) }⟩
 
 end
@@ -2281,13 +2296,44 @@ namespace DiscreteFun
 
 variable {α : Type _} {β : α → Type _}
 
+section
+attribute [local instance] raHasOp raHasPCore raHasOrder
+
 @[rocq_alias discrete_fun_lookup_op]
-theorem op_apply [∀ x, ORA (β x)] [∀ x, IsTotal (β x)] (f g : ∀ x, β x) (x : α) :
+theorem op_apply [∀ x, HasOp (β x)] (f g : ∀ x, β x) (x : α) :
     (f • g) x = f x • g x := rfl
 
 @[rocq_alias discrete_fun_lookup_core]
-theorem core_apply [∀ x, ORA (β x)] [∀ x, IsTotal (β x)] (f : ∀ x, β x) (x : α) :
+theorem core_apply [∀ x, HasPCore (β x)] [∀ x, IsTotal (β x)] (f : ∀ x, β x) (x : α) :
     core f x = core (f x) := rfl
+
+theorem ord_apply [∀ x, HasOrder (β x)] {f g : ∀ x, β x} (h : f ≼ₒ g) (x : α) : f x ≼ₒ g x := h x
+
+theorem ord_iff [∀ x, HasOrder (β x)] {f g : ∀ x, β x} : f ≼ₒ g ↔ ∀ x, f x ≼ₒ g x := .rfl
+
+@[rocq_alias discrete_fun_included_spec_1]
+theorem inc_apply [∀ x, HasOp (β x)] {f g : ∀ x, β x} : f ≼ g → ∀ x, f x ≼ g x
+  | ⟨h, hh⟩, x => ⟨h x, congrFun hh x⟩
+
+/-- Note: The finiteness assumption from Iris-Rocq is removed using choice. -/
+@[rocq_alias discrete_fun_included_spec]
+theorem inc_iff [∀ x, HasOp (β x)] {f g : ∀ x, β x} : f ≼ g ↔ ∀ x, f x ≼ g x := by
+  refine ⟨inc_apply, fun h => ?_⟩
+  obtain ⟨z, hz⟩ := Classical.skolem.mp h
+  exact ⟨z, funext hz⟩
+
+instance instOrderRefl [∀ x, HasOrder (β x)] [∀ x, OrderRefl (β x)] : OrderRefl (∀ x, β x) where
+  ord_refl f x := ord_refl (f x)
+
+instance instIncOrd [∀ x, HasOp (β x)] [∀ x, HasOrder (β x)] [∀ x, IncOrd (β x)] :
+    IncOrd (∀ x, β x) :=
+  IncOrd.of_increasing fun f => increasing_iff.mpr fun x => IncOrd.increasing (f x)
+
+instance instOrdInc [∀ x, HasOp (β x)] [∀ x, HasOrder (β x)] [∀ x, OrdInc (β x)] :
+    OrdInc (∀ x, β x) where
+  ord_inc h := inc_iff.mpr fun x => OrdInc.ord_inc (h x)
+
+end
 
 @[rocq_alias discrete_fun_lookup_empty]
 theorem unit_apply [∀ x, UORA (β x)] (x : α) : (unit : ∀ x, β x) x = unit := rfl
@@ -2298,22 +2344,7 @@ instance [∀ x, UORA (β x)] [∀ x, OFE.DiscreteE (unit : β x)] : OFE.Discret
 
 variable [∀ x, ORA (β x)] [∀ x, IsTotal (β x)]
 
-theorem ord_apply {f g : ∀ x, β x} (h : f ≼ₒ g) (x : α) : f x ≼ₒ g x := h x
-
-theorem ord_iff {f g : ∀ x, β x} : f ≼ₒ g ↔ ∀ x, f x ≼ₒ g x := .rfl
-
 theorem ordN_iff {n} {f g : ∀ x, β x} : f ≼ₒ{n} g ↔ ∀ x, f x ≼ₒ{n} g x := .rfl
-
-@[rocq_alias discrete_fun_included_spec_1]
-theorem inc_apply {f g : ∀ x, β x} : f ≼ g → ∀ x, f x ≼ g x
-  | ⟨h, hh⟩, x => ⟨h x, congrFun hh x⟩
-
-/-- Note: The finiteness assumption from Iris-Rocq is removed using choice. -/
-@[rocq_alias discrete_fun_included_spec]
-theorem inc_iff {f g : ∀ x, β x} : f ≼ g ↔ ∀ x, f x ≼ g x := by
-  refine ⟨inc_apply, fun h => ?_⟩
-  obtain ⟨z, hz⟩ := Classical.skolem.mp h
-  exact ⟨z, funext hz⟩
 
 theorem incN_apply {n} {f g : ∀ x, β x} : f ≼{n} g → ∀ x, f x ≼{n} g x
   | ⟨h, hh⟩, x => ⟨h x, hh x⟩
@@ -2321,15 +2352,6 @@ theorem incN_apply {n} {f g : ∀ x, β x} : f ≼{n} g → ∀ x, f x ≼{n} g 
 /-- Note: The finiteness assumption from Iris-Rocq is removed using choice. -/
 theorem incN_iff {n} {f g : ∀ x, β x} : f ≼{n} g ↔ ∀ x, f x ≼{n} g x :=
   ⟨incN_apply, Classical.skolem.mp⟩
-
-instance instOrderRefl [∀ x, OrderRefl (β x)] : OrderRefl (∀ x, β x) where
-  ord_refl f x := ord_refl (f x)
-
-instance instIncOrd [∀ x, IncOrd (β x)] : IncOrd (∀ x, β x) :=
-  IncOrd.of_increasing fun f => increasing_iff.mpr fun x => IncOrd.increasing (f x)
-
-instance instOrdInc [∀ x, OrdInc (β x)] : OrdInc (∀ x, β x) where
-  ord_inc h := inc_iff.mpr fun x => OrdInc.ord_inc (h x)
 
 instance instOrdIncN [∀ x, OrdIncN (β x)] : OrdIncN (∀ x, β x) where
   ordN_incN h := incN_iff.mpr fun x => OrdIncN.ordN_incN (h x)
@@ -2516,11 +2538,11 @@ attribute [local instance] raOp raPCore raValid raOrdered
 
 theorem some_ordN_some_iff {n} {a b : α} : some a ≼ₒ{n} some b ↔ a ≡{n}≡ b ∨ a ≼ₒ{n} b := .rfl
 
-theorem some_ord_some_iff {a b : α} : some a ≼ₒ some b ↔ a = b ∨ a ≼ₒ b := .rfl
+theorem some_ord_some_iff [HasORA α] {a b : α} : some a ≼ₒ some b ↔ a = b ∨ a ≼ₒ b := .rfl
 
 theorem none_ordN_some_iff {n} {b : α} : none ≼ₒ{n} some b ↔ Increasing b := .rfl
 
-theorem none_ord_some_iff {b : α} : none ≼ₒ some b ↔ Increasing b := .rfl
+theorem none_ord_some_iff [HasORA α] {b : α} : none ≼ₒ some b ↔ Increasing b := .rfl
 
 theorem not_some_ordN_none {n} {a : α} : ¬some a ≼ₒ{n} none := id
 
@@ -2531,27 +2553,28 @@ theorem exists_of_some_ordN {n} {a : α} {mb : Option α} :
     some a ≼ₒ{n} mb → ∃ b, mb = some b ∧ some a ≼ₒ{n} some b :=
   match mb with | none => False.elim | some b => fun h => ⟨b, rfl, h⟩
 
-theorem exists_of_some_ord {a : α} {mb : Option α} :
+theorem exists_of_some_ord [HasORA α] {a : α} {mb : Option α} :
     some a ≼ₒ mb → ∃ b, mb = some b ∧ some a ≼ₒ some b :=
   match mb with | none => False.elim | some b => fun h => ⟨b, rfl, h⟩
 
-theorem not_some_ord_none {a : α} : ¬some a ≼ₒ none := id
+theorem not_some_ord_none [HasORA α] {a : α} : ¬some a ≼ₒ none := id
 
-instance instOrderRefl : OrderRefl (Option α) where
+instance instOrderRefl [HasORA α] : OrderRefl (Option α) where
   ord_refl | none => trivial | some _ => Or.inl rfl
 
-theorem increasing_some_iff {a : α} : Increasing (some a) ↔ Increasing a where
+theorem increasing_some_iff [HasORA α] {a : α} : Increasing (some a) ↔ Increasing a where
   mp h := h.increasing none
   mpr h := ⟨fun | none => h | some b => Or.inr (h.increasing b)⟩
 
-instance instIncreasingNone : Increasing (none : Option α) :=
+instance instIncreasingNone [HasORA α] : Increasing (none : Option α) :=
   ⟨fun | none => trivial | some _ => Or.inl rfl⟩
 
-theorem increasing_pcore (x : α) : Increasing (pcore x : Option α) := match h : pcore x with
+theorem increasing_pcore [HasORA α] (x : α) : Increasing (pcore x : Option α) :=
+  match h : pcore x with
   | none => inferInstance
   | some _ => increasing_some_iff.mpr (pcore_increasing h)
 
-theorem none_ord_pcore (x : α) : none ≼ₒ pcore x := match h : pcore x with
+theorem none_ord_pcore [HasORA α] (x : α) : none ≼ₒ pcore x := match h : pcore x with
   | none => trivial
   | some _ => pcore_increasing h
 
@@ -2563,13 +2586,13 @@ theorem pcore_ordN_pcore {n} {x y : α} : x ≼ₒ*{n} y → pcore x ≼ₒ{n} p
     | none => none_ordN_pcore y
     | some _ => let ⟨_, hcy, icy⟩ := pcore_monoN_ord i hx; hcy ▸ Or.inr icy
 
-theorem pcore_ord_pcore {x y : α} : x ≼ₒ* y → pcore x ≼ₒ pcore y
+theorem pcore_ord_pcore [HasORA α] {x y : α} : x ≼ₒ* y → pcore x ≼ₒ pcore y
   | .inl rfl => .rfl
   | .inr i => match hx : pcore x with
     | none => none_ord_pcore y
     | some _ => let ⟨_, hcy, icy⟩ := pcore_mono_ord i hx; hcy ▸ Or.inr icy
 
-theorem pcore_ord_pcore_op (x y : α) : (pcore x : Option α) ≼ₒ pcore (x • y) :=
+theorem pcore_ord_pcore_op [HasORA α] (x y : α) : (pcore x : Option α) ≼ₒ pcore (x • y) :=
   match hx : pcore x with
   | none => none_ord_pcore _
   | some _ => let ⟨_, hcxy, i⟩ := pcore_order_op hx y; hcxy ▸ Or.inr i
@@ -2578,9 +2601,8 @@ end
 
 end Option
 
-variable [ORA α]
-
 section
+variable [ORA α]
 attribute [local instance] Option.raHasOp Option.raHasPCore Option.raHasValid Option.raHasValidN
   Option.raHasOrder Option.raHasOrderN Option.raOp Option.raPCore Option.raValid Option.raOrdered
 
@@ -2695,92 +2717,262 @@ end
 
 namespace Option
 
+section
+attribute [local instance] raHasOp raHasPCore raHasValid raHasOrder
+
 @[rocq_alias Some_op]
-theorem some_op (a b : α) : some (a • b) = some a • some b := rfl
+theorem some_op [HasOp α] (a b : α) : some (a • b) = some a • some b := rfl
 
 @[rocq_alias Some_valid]
-theorem some_valid {a : α} : ✓ (some a) ↔ ✓ a := .rfl
-
-@[rocq_alias Some_validN]
-theorem some_validN {n} {a : α} : ✓{n} (some a) ↔ ✓{n} a := .rfl
+theorem some_valid [HasValid α] {a : α} : ✓ (some a) ↔ ✓ a := .rfl
 
 @[rocq_alias pcore_Some]
-theorem pcore_some (a : α) :
+theorem pcore_some [HasPCore α] (a : α) :
     pcore (some a) = (some (pcore a) : Option (Option α)) := rfl
 
 @[rocq_alias Some_core]
-theorem some_core [IsTotal α] (a : α) : some (core a) = core (some a) := by
+theorem some_core [HasPCore α] [IsTotal α] (a : α) : some (core a) = core (some a) := by
   simp [core, pcore, optionCore]
   obtain ⟨c, hc⟩ := IsTotal.total a
   simp [hc]
 
 @[rocq_alias Some_core_id]
-instance some_core_id (a : α) [CoreId a] : CoreId (some a : Option α) where
+instance some_core_id [HasPCore α] (a : α) [CoreId a] : CoreId (some a : Option α) where
   core_id := by simp [pcore_some]; exact CoreId.core_id
 
-instance none_core_id : CoreId (none : Option α) := ⟨rfl⟩
+instance none_core_id [HasPCore α] : CoreId (none : Option α) := ⟨rfl⟩
 
 @[rocq_alias option_core_id]
-instance option_core_id (ma : Option α) [∀ x : α, CoreId x] : CoreId ma where
+instance option_core_id [HasPCore α] (ma : Option α) [∀ x : α, CoreId x] : CoreId ma where
   core_id := by
     rcases ma with _|a
     · rfl
     · exact (some_core_id a).core_id
 
 @[rocq_alias op_None]
-theorem op_none_iff (ma mb : Option α) : ma • mb = none ↔ ma = none ∧ mb = none := by
+theorem op_none_iff [HasOp α] (ma mb : Option α) : ma • mb = none ↔ ma = none ∧ mb = none := by
   cases ma <;> cases mb <;> simp [op, optionOp]
 
 @[rocq_alias op_is_Some]
-theorem op_isSome (ma mb : Option α) : (ma • mb).isSome ↔ ma.isSome ∨ mb.isSome := by
+theorem op_isSome [HasOp α] (ma mb : Option α) : (ma • mb).isSome ↔ ma.isSome ∨ mb.isSome := by
   cases ma <;> cases mb <;> simp [op, optionOp]
 
 @[rocq_alias op_None_left_id]
-theorem op_none_left_id (a : Option α) : (none : Option α) • a = a := by
+theorem op_none_left_id [HasOp α] (a : Option α) : (none : Option α) • a = a := by
   cases a <;> rfl
 
 @[rocq_alias op_None_right_id]
-theorem op_none_right_id (a : Option α) : a • (none : Option α) = a := by
+theorem op_none_right_id [HasOp α] (a : Option α) : a • (none : Option α) = a := by
   cases a <;> rfl
 
-theorem dist_of_some_dist_some {n} {x y : α} (H : some x ≡{n}≡ some y) : x ≡{n}≡ y := H
-
-theorem eq_none_of_op_eq_none_left {x y : Option α} (h : x • y = none) : x = none := by
+theorem eq_none_of_op_eq_none_left [HasOp α] {x y : Option α} (h : x • y = none) : x = none := by
   match x, y with
   | none, _ => rfl
   | some _, none => simp [op] at h
   | some _, some _ => simp [op] at h
 
-theorem eq_none_of_op_eq_none_right {x y : Option α} (h : x • y = none) : y = none := by
+theorem eq_none_of_op_eq_none_right [HasOp α] {x y : Option α} (h : x • y = none) : y = none := by
   match x, y with
   | _, none => rfl
   | none, some _ => simp [op] at h
   | some _, some _ => simp [op] at h
 
-theorem op_some_opM_assoc {x y : α} {mz : Option α} : (x • y) •? mz = x •? (some y • mz) :=
+theorem op_some_opM_assoc [HasOp α] {x y : α} {mz : Option α} :
+    (x • y) •? mz = x •? (some y • mz) :=
   match mz with | none => rfl | some _ => assoc'.symm
 
 @[rocq_alias Some_op_opM]
-theorem some_op_opM {a : α} {ma : Option α} : some a • ma = some (a •? ma) := by
+theorem some_op_opM [HasOp α] {a : α} {ma : Option α} : some a • ma = some (a •? ma) := by
   rcases ma with ⟨_|_⟩ <;> simp [op?, op]
 
 @[rocq_alias cmra_opM_opM_assoc, rocq_alias cmra_opM_opM_assoc_L]
-theorem opM_opM_assoc {x : α} {y z : Option α} : (x •? y) •? z = x •? (y • z) := by
+theorem opM_opM_assoc [HasOp α] {x : α} {y z : Option α} : (x •? y) •? z = x •? (y • z) := by
   rcases y, z with ⟨_|_, _|_⟩ <;> simp [op?, op, assoc.symm]
 
 @[rocq_alias cmra_opM_opM_swap, rocq_alias cmra_opM_opM_swap_L]
-theorem opM_opM_swap {x : α} {y z : Option α} : (x •? y) •? z = (x •? z) •? y :=
+theorem opM_opM_swap [HasOp α] {x : α} {y z : Option α} : (x •? y) •? z = (x •? z) •? y :=
   opM_opM_assoc.trans <| (congrArg (x •? ·) comm).trans opM_opM_assoc.symm
 
 @[rocq_alias cmra_opM_fmap_Some]
-theorem opM_map_some {ma₁ ma₂ : Option α} : ma₁ •? ma₂.map some = ma₁ • ma₂ := by
+theorem opM_map_some [HasOp α] {ma₁ ma₂ : Option α} : ma₁ •? ma₂.map some = ma₁ • ma₂ := by
   rcases ma₁, ma₂ with ⟨_|_, _|_⟩ <;> rfl
+
+theorem exists_op_some_eqv_some [HasOp α] (x : Option α) (y : α) : ∃ z, x • some y = some z :=
+  match x with | .none => ⟨y, rfl⟩ | .some w => ⟨w • y, rfl⟩
+
+/-! ### The order on `Option α` -/
+
+theorem eq_or_ord_of_some_ord_some [HasORA α] {a b : α} (h : some a ≼ₒ some b) : a = b ∨ a ≼ₒ b := h
+
+theorem some_ord_some_of_eq_or_ord [HasORA α] {a b : α} (h : a = b ∨ a ≼ₒ b) : some a ≼ₒ some b := h
+
+theorem some_ord_some_of_ord [HasORA α] {a b : α} (h : a ≼ₒ b) : some a ≼ₒ some b := Or.inr h
+
+theorem some_ord_some_of_eq [HasORA α] {a b : α} (h : a = b) : some a ≼ₒ some b := Or.inl h
+
+theorem isSome_of_some_ord [HasORA α] {a : α} {mb : Option α} (h : some a ≼ₒ mb) : mb.isSome :=
+  match mb, h with
+  | some _, _ => rfl
+  | none, h => False.elim h
+
+theorem isSome_mono_ord [HasORA α] {ma mb : Option α} (h : ma ≼ₒ mb) : ma.isSome → mb.isSome := by
+  cases ma with
+  | none => simp
+  | some _ => exact fun _ => isSome_of_some_ord h
+
+theorem ord_of_some_ord_some [HasORA α] [OrderRefl α] {x y : α} (H : some y ≼ₒ some x) : y ≼ₒ x :=
+  Or.elim H (· ▸ ord_refl y) id
+
+theorem some_ord_some_iff_orderRefl [HasORA α] [OrderRefl α] {a b : α} :
+    some a ≼ₒ some b ↔ a ≼ₒ b :=
+  ⟨ord_of_some_ord_some, Or.inr⟩
+
+theorem valid_of_ord_valid [HasORA α] {a b : α} (Hv : ✓ a) (Hinc : some b ≼ₒ some a) :
+    ✓ b :=
+  Or.elim Hinc (· ▸ Hv) (valid_of_ord · Hv)
+
+theorem ord_iff [HasORA α] [IncOrd α] {ma mb : Option α} :
+    ma ≼ₒ mb ↔
+      ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ (a = b ∨ a ≼ₒ b) :=
+  match ma, mb with
+  | none, none => ⟨fun _ => .inl rfl, fun _ => trivial⟩
+  | none, some b => ⟨fun _ => .inl rfl, fun _ => IncOrd.increasing b⟩
+  | some _, none => ⟨False.elim, nofun⟩
+  | some a, some b => ⟨fun h => .inr ⟨a, b, rfl, rfl, h⟩, fun | .inr ⟨_, _, rfl, rfl, h⟩ => h⟩
+
+theorem ord_iff_orderRefl [HasORA α] [IncOrd α] [OrderRefl α] {ma mb : Option α} :
+    ma ≼ₒ mb ↔ ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ a ≼ₒ b :=
+  ord_iff.trans <| or_congr_right <| exists₂_congr fun _ _ =>
+    and_congr_right fun _ => and_congr_right fun _ => some_ord_some_iff_orderRefl
+
+theorem map_mono_ord [HasORA α] {β : Type _} [HasORA β] [IncOrd β] (f : α → β) {ma mb : Option α}
+    (hf : ∀ x y : α, x ≼ₒ y → f x ≼ₒ f y) (h : ma ≼ₒ mb) :
+    ma.map f ≼ₒ mb.map f :=
+  match ma, mb, h with
+  | none, none, _ => trivial
+  | none, some b, _ => IncOrd.increasing (f b)
+  | some a, some b, h => h.elim (fun e => .inl (congrArg f e)) fun i => .inr (hf a b i)
+
+instance instIncOrd [HasORA α] [IncOrd α] : IncOrd (Option α) := IncOrd.of_increasing fun
+    | none => inferInstance
+    | some a => increasing_some_iff.mpr (IncOrd.increasing a)
+
+instance instOrdInc [HasORA α] [OrdInc α] : OrdInc (Option α) where
+  ord_inc {mx my} h := match mx, my, h with
+    | none, none, _ => ⟨none, rfl⟩
+    | none, some b, _ => ⟨some b, rfl⟩
+    | some _, some _, .inl e => ⟨none, congrArg some e.symm⟩
+    | some _, some _, .inr i =>
+      let ⟨z, hz⟩ := OrdInc.ord_inc i
+      ⟨some z, congrArg some hz⟩
+
+/-! ### The extension inclusion on `Option α` -/
+
+theorem inc_of_some_inc_some [HasORA α] [IsTotal α] {x y : α} (H : some y ≼ some x) :
+    y ≼ x :=
+  let ⟨mz, hmz⟩ := H
+  match mz with
+  | none => ⟨core y, (Option.some.inj hmz).trans (op_core y).symm⟩
+  | some z => ⟨z, Option.some.inj hmz⟩
+
+@[rocq_alias option_included]
+theorem inc_iff [HasOp α] {ma mb : Option α} :
+    ma ≼ mb ↔
+      ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ (a = b ∨ a ≼ b) := by
+  refine ⟨fun ⟨mc, Hmc⟩ => ?_, ?_⟩
+  · rcases ma with _|a
+    · exact .inl rfl
+    rcases mb with _|b
+    · rcases mc with _|c <;> simp [op, optionOp] at Hmc
+    refine .inr ⟨a, b, rfl, rfl, ?_⟩
+    rcases mc with _|c <;> simp [op, optionOp] at Hmc
+    · exact .inl Hmc.symm
+    · exact .inr ⟨c, Hmc⟩
+  · rintro (H|⟨_, _, _, _, (H|⟨z, _⟩)⟩) <;> subst_eqs
+    · exists mb
+    · exists none
+    · exists some z
+
+@[rocq_alias option_included_total]
+theorem inc_iff_isTotal [HasORA α] [IsTotal α] {ma mb : Option α} :
+    ma ≼ mb ↔ ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ a ≼ b :=
+  inc_iff.trans <| or_congr_right <| exists₂_congr fun _ _ => and_congr_right fun _ =>
+    and_congr_right fun _ => ⟨fun h => h.elim (· ▸ inc_refl _) id, .inr⟩
+
+@[rocq_alias Some_included]
+theorem some_inc_some_iff [HasOp α] {a b : α} : some a ≼ some b ↔ a = b ∨ a ≼ b := by
+  apply inc_iff.trans; simp
+
+@[rocq_alias Some_included_1]
+theorem eq_or_inc_of_some_inc_some [HasOp α] {a b : α} (h : some a ≼ some b) :
+    a = b ∨ a ≼ b :=
+  some_inc_some_iff.mp h
+
+@[rocq_alias Some_included_2]
+theorem some_inc_some_of_eq_or_inc [HasOp α] {a b : α} (h : a = b ∨ a ≼ b) :
+    some a ≼ some b :=
+  some_inc_some_iff.mpr h
+
+@[rocq_alias Some_included_mono]
+theorem some_inc_some_of_inc [HasOp α] {a b : α} (h : a ≼ b) : some a ≼ some b :=
+  some_inc_some_iff.mpr (.inr h)
+
+@[rocq_alias Some_included_refl]
+theorem some_inc_some_of_eq [HasOp α] {a b : α} (h : a = b) : some a ≼ some b :=
+  some_inc_some_iff.mpr (.inl h)
+
+@[rocq_alias Some_included_is_Some]
+theorem isSome_of_some_inc [HasOp α] {a : α} {mb : Option α} (h : some a ≼ mb) : mb.isSome := by
+  rcases inc_iff.mp h with h | ⟨_, _, _, rfl, _⟩ <;> simp_all
+
+@[rocq_alias is_Some_included]
+theorem isSome_mono [HasOp α] {ma mb : Option α} (h : ma ≼ mb) : ma.isSome → mb.isSome := by
+  cases ma with
+  | none => simp
+  | some _ => exact fun _ => isSome_of_some_inc h
+
+@[rocq_alias Some_included_total]
+theorem some_inc_some_iff_is_total [HasORA α] [IsTotal α] {a b : α} :
+    some a ≼ some b ↔ a ≼ b :=
+  ⟨inc_of_some_inc_some, some_inc_some_of_inc⟩
+
+@[rocq_alias option_fmap_mono]
+theorem map_mono [HasOp α] {β : Type _} [HasOp β] (f : α → β) {ma mb : Option α}
+    (hf : ∀ x y : α, x ≼ y → f x ≼ f y) (h : ma ≼ mb) :
+    ma.map f ≼ mb.map f := by
+  rcases inc_iff.mp h with rfl | ⟨a, b, rfl, rfl, hab⟩
+  · exact ⟨mb.map f, by cases mb.map f <;> rfl⟩
+  · rcases hab with rfl | hab
+    · exact ⟨none, rfl⟩
+    · exact some_inc_some_iff.mpr (.inr (hf a b hab))
+
+@[rocq_alias cmra_valid_Some_included]
+theorem valid_of_inc_valid [HasORA α] {a b : α} (Hv : ✓ a) (Hinc : some b ≼ some a) :
+    ✓ b :=
+  (some_inc_some_iff.mp Hinc).elim (· ▸ Hv) (valid_of_inc · Hv)
+
+@[rocq_alias Some_included_opM]
+theorem some_inc_some_iff_opM [HasOp α] {a b : α} : some a ≼ some b ↔ ∃ mc, b = a •? mc := by
+  simp [inc_iff]
+  constructor
+  · rintro (Heqv | ⟨mc', Hinc⟩)
+    · exact ⟨none, by simpa [op?] using Heqv.symm⟩
+    · exact ⟨some mc', Hinc⟩
+  · rintro ⟨_|z, H⟩
+    · exact .inl H.symm
+    · exact .inr ⟨z, H⟩
+
+end
+
+variable [ORA α]
+
+@[rocq_alias Some_validN]
+theorem some_validN {n} {a : α} : ✓{n} (some a) ↔ ✓{n} a := .rfl
+
+theorem dist_of_some_dist_some {n} {x y : α} (H : some x ≡{n}≡ some y) : x ≡{n}≡ y := H
 
 theorem op_some_opM_assoc_dist {x y : α} {mz : Option α} : (x • y) •? mz ≡{n}≡ x •? (some y • mz) :=
   match mz with | none => .rfl | some _ => assoc.dist.symm
-
-theorem exists_op_some_eqv_some (x : Option α) (y : α) : ∃ z, x • some y = some z :=
-  match x with | .none => ⟨y, rfl⟩ | .some w => ⟨w • y, rfl⟩
 
 theorem exists_op_some_dist_some {n} (x : Option α) (y : α) : ∃ z, x • some y ≡{n}≡ some z :=
   exists_op_some_eqv_some x y |>.elim (⟨·, ·.dist⟩)
@@ -2830,38 +3022,14 @@ theorem isSome_of_some_ordN {n} {a : α} {mb : Option α} (h : some a ≼ₒ{n} 
   | some _, _ => rfl
   | none, h => False.elim h
 
-theorem eq_or_ord_of_some_ord_some {a b : α} (h : some a ≼ₒ some b) : a = b ∨ a ≼ₒ b := h
-
-theorem some_ord_some_of_eq_or_ord {a b : α} (h : a = b ∨ a ≼ₒ b) : some a ≼ₒ some b := h
-
-theorem some_ord_some_of_ord {a b : α} (h : a ≼ₒ b) : some a ≼ₒ some b := Or.inr h
-
-theorem some_ord_some_of_eq {a b : α} (h : a = b) : some a ≼ₒ some b := Or.inl h
-
-theorem isSome_of_some_ord {a : α} {mb : Option α} (h : some a ≼ₒ mb) : mb.isSome :=
-  match mb, h with
-  | some _, _ => rfl
-  | none, h => False.elim h
-
 theorem isSome_monoN_ord {n} {ma mb : Option α} (h : ma ≼ₒ{n} mb) : ma.isSome → mb.isSome := by
   cases ma with
   | none => simp
   | some _ => exact fun _ => isSome_of_some_ordN h
 
-theorem isSome_mono_ord {ma mb : Option α} (h : ma ≼ₒ mb) : ma.isSome → mb.isSome := by
-  cases ma with
-  | none => simp
-  | some _ => exact fun _ => isSome_of_some_ord h
-
-theorem ord_of_some_ord_some [OrderRefl α] {x y : α} (H : some y ≼ₒ some x) : y ≼ₒ x :=
-  Or.elim H (· ▸ ord_refl y) id
-
 theorem ordN_of_some_ordN_some [OrderRefl α] {n} {x y : α} (H : some y ≼ₒ{n} some x) :
     y ≼ₒ{n} x :=
   Or.elim H Dist.to_ordN id
-
-theorem some_ord_some_iff_orderRefl [OrderRefl α] {a b : α} : some a ≼ₒ some b ↔ a ≼ₒ b :=
-  ⟨ord_of_some_ord_some, Or.inr⟩
 
 theorem some_ordN_some_iff_orderRefl [OrderRefl α] {n} {a b : α} :
     some a ≼ₒ{n} some b ↔ a ≼ₒ{n} b :=
@@ -2871,18 +3039,6 @@ theorem validN_of_ordN_validN {n} {a b : α} (Hv : ✓{n} a) (Hinc : some b ≼�
     ✓{n} b :=
   validN_of_ordN (α := Option α) Hinc Hv
 
-theorem valid_of_ord_valid {a b : α} (Hv : ✓ a) (Hinc : some b ≼ₒ some a) : ✓ b :=
-  valid_of_ord (α := Option α) Hinc Hv
-
-theorem ord_iff [IncOrd α] {ma mb : Option α} :
-    ma ≼ₒ mb ↔
-      ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ (a = b ∨ a ≼ₒ b) :=
-  match ma, mb with
-  | none, none => ⟨fun _ => .inl rfl, fun _ => trivial⟩
-  | none, some b => ⟨fun _ => .inl rfl, fun _ => IncOrd.increasing b⟩
-  | some _, none => ⟨False.elim, nofun⟩
-  | some a, some b => ⟨fun h => .inr ⟨a, b, rfl, rfl, h⟩, fun | .inr ⟨_, _, rfl, rfl, h⟩ => h⟩
-
 theorem ordN_iff [IncOrd α] {n} {ma mb : Option α} :
     ma ≼ₒ{n} mb ↔
       ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ (a ≡{n}≡ b ∨ a ≼ₒ{n} b) :=
@@ -2891,11 +3047,6 @@ theorem ordN_iff [IncOrd α] {n} {ma mb : Option α} :
   | none, some b => ⟨fun _ => .inl rfl, fun _ => IncOrd.increasing b⟩
   | some _, none => ⟨False.elim, nofun⟩
   | some a, some b => ⟨fun h => .inr ⟨a, b, rfl, rfl, h⟩, fun | .inr ⟨_, _, rfl, rfl, h⟩ => h⟩
-
-theorem ord_iff_orderRefl [IncOrd α] [OrderRefl α] {ma mb : Option α} :
-    ma ≼ₒ mb ↔ ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ a ≼ₒ b :=
-  ord_iff.trans <| or_congr_right <| exists₂_congr fun _ _ =>
-    and_congr_right fun _ => and_congr_right fun _ => some_ord_some_iff_orderRefl
 
 theorem ordN_iff_orderRefl [IncOrd α] [OrderRefl α] {n} {ma mb : Option α} :
     ma ≼ₒ{n} mb ↔ ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ a ≼ₒ{n} b :=
@@ -2909,27 +3060,6 @@ theorem eqv_of_ord_exclusive [OrdInc α] [Exclusive (a : α)] {b : α} (H : some
 theorem dist_of_ord_exclusive [OrdIncN α] [Exclusive (a : α)] {n} {b : α}
     (H : some a ≼ₒ{n} some b) (Hv : ✓{n} b) : a ≡{n}≡ b :=
   H.elim id fun h => (not_valid_of_exclN_inc (OrdIncN.ordN_incN h) Hv).elim
-
-theorem map_mono_ord {β : Type _} [ORA β] [IncOrd β] (f : α → β) {ma mb : Option α}
-    (hf : ∀ x y : α, x ≼ₒ y → f x ≼ₒ f y) (h : ma ≼ₒ mb) :
-    ma.map f ≼ₒ mb.map f :=
-  match ma, mb, h with
-  | none, none, _ => trivial
-  | none, some b, _ => IncOrd.increasing (f b)
-  | some a, some b, h => h.elim (fun e => .inl (congrArg f e)) fun i => .inr (hf a b i)
-
-instance instIncOrd [IncOrd α] : IncOrd (Option α) := IncOrd.of_increasing fun
-    | none => inferInstance
-    | some a => increasing_some_iff.mpr (IncOrd.increasing a)
-
-instance instOrdInc [OrdInc α] : OrdInc (Option α) where
-  ord_inc {mx my} h := match mx, my, h with
-    | none, none, _ => ⟨none, rfl⟩
-    | none, some b, _ => ⟨some b, rfl⟩
-    | some _, some _, .inl e => ⟨none, congrArg some e.symm⟩
-    | some _, some _, .inr i =>
-      let ⟨z, hz⟩ := OrdInc.ord_inc i
-      ⟨some z, congrArg some hz⟩
 
 instance instOrdIncN [OrdIncN α] : OrdIncN (Option α) where
   ordN_incN {_ mx my} h := match mx, my, h with
@@ -2952,35 +3082,10 @@ theorem some_ordN_some_of_dist_opM [IncOrd α] {n} {x y : α} {mz : Option α}
     (H : x ≡{n}≡ y •? mz) : some y ≼ₒ{n} some x :=
   IncOrd.incN_ordN (some_inc_some_of_dist_opM H)
 
-theorem inc_of_some_inc_some [IsTotal α] {x y : α} (H : some y ≼ some x) :
-    y ≼ x :=
-  let ⟨mz, hmz⟩ := H
-  match mz with
-  | none => ⟨core y, (Option.some.inj hmz).trans (op_core y).symm⟩
-  | some z => ⟨z, Option.some.inj hmz⟩
-
 theorem some_incN_some_iff_some [IsTotal α] {n} {x y : α} :
     some y ≼{n} some x → y ≼{n} x
   | ⟨none, hmz⟩ => ⟨core y, dist_of_some_dist_some hmz |>.trans (op_core_dist y).symm⟩
   | ⟨some z, hmz⟩ => ⟨z, hmz⟩
-
-@[rocq_alias option_included]
-theorem inc_iff {ma mb : Option α} :
-    ma ≼ mb ↔
-      ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ (a = b ∨ a ≼ b) := by
-  refine ⟨fun ⟨mc, Hmc⟩ => ?_, ?_⟩
-  · rcases ma with _|a
-    · exact .inl rfl
-    rcases mb with _|b
-    · rcases mc with _|c <;> simp [op, optionOp] at Hmc
-    refine .inr ⟨a, b, rfl, rfl, ?_⟩
-    rcases mc with _|c <;> simp [op, optionOp] at Hmc
-    · exact .inl Hmc.symm
-    · exact .inr ⟨c, Hmc⟩
-  · rintro (H|⟨_, _, _, _, (H|⟨z, _⟩)⟩) <;> subst_eqs
-    · exists mb
-    · exists none
-    · exists some z
 
 @[rocq_alias option_includedN]
 theorem incN_iff {n} {ma mb : Option α} :
@@ -2994,12 +3099,6 @@ theorem incN_iff {n} {ma mb : Option α} :
     · exists mb
     · exists none; simp [op]; exact H.symm
     · exists some z
-
-@[rocq_alias option_included_total]
-theorem inc_iff_isTotal [IsTotal α] {ma mb : Option α} :
-    ma ≼ mb ↔ ma = none ∨ ∃ a b, ma = some a ∧ mb = some b ∧ a ≼ b :=
-  inc_iff.trans <| or_congr_right <| exists₂_congr fun _ _ => and_congr_right fun _ =>
-    and_congr_right fun _ => ⟨fun h => h.elim (· ▸ inc_refl _) id, .inr⟩
 
 @[rocq_alias option_includedN_total]
 theorem incN_iff_is_total [IsTotal α] {n} {ma mb : Option α} :
@@ -3034,44 +3133,12 @@ theorem isSome_of_some_incN {n} {a : α} {mb : Option α} (h : some a ≼{n} mb)
     mb.isSome := by
   rcases incN_iff.mp h with h | ⟨_, _, _, rfl, _⟩ <;> simp_all
 
-@[rocq_alias Some_included]
-theorem some_inc_some_iff {a b : α} : some a ≼ some b ↔ a = b ∨ a ≼ b := by
-  apply inc_iff.trans; simp
-
-@[rocq_alias Some_included_1]
-theorem eq_or_inc_of_some_inc_some {a b : α} (h : some a ≼ some b) :
-    a = b ∨ a ≼ b :=
-  some_inc_some_iff.mp h
-
-@[rocq_alias Some_included_2]
-theorem some_inc_some_of_eq_or_inc {a b : α} (h : a = b ∨ a ≼ b) :
-    some a ≼ some b :=
-  some_inc_some_iff.mpr h
-
-@[rocq_alias Some_included_mono]
-theorem some_inc_some_of_inc {a b : α} (h : a ≼ b) : some a ≼ some b :=
-  some_inc_some_iff.mpr (.inr h)
-
-@[rocq_alias Some_included_refl]
-theorem some_inc_some_of_eq {a b : α} (h : a = b) : some a ≼ some b :=
-  some_inc_some_iff.mpr (.inl h)
-
-@[rocq_alias Some_included_is_Some]
-theorem isSome_of_some_inc {a : α} {mb : Option α} (h : some a ≼ mb) : mb.isSome := by
-  rcases inc_iff.mp h with h | ⟨_, _, _, rfl, _⟩ <;> simp_all
-
 @[rocq_alias is_Some_includedN]
 theorem isSome_monoN {n} {ma mb : Option α} (h : ma ≼{n} mb) :
     ma.isSome → mb.isSome := by
   cases ma with
   | none => simp
   | some _ => exact fun _ => isSome_of_some_incN h
-
-@[rocq_alias is_Some_included]
-theorem isSome_mono {ma mb : Option α} (h : ma ≼ mb) : ma.isSome → mb.isSome := by
-  cases ma with
-  | none => simp
-  | some _ => exact fun _ => isSome_of_some_inc h
 
 @[rocq_alias Some_included_exclusive]
 theorem eqv_of_inc_exclusive [Exclusive (a : α)] {b : α} (H : some a ≼ some b)
@@ -3082,21 +3149,6 @@ theorem eqv_of_inc_exclusive [Exclusive (a : α)] {b : α} (H : some a ≼ some 
 theorem dist_of_inc_exclusive [Exclusive (a : α)] {n} {b : α} (H : some a ≼{n} some b)
     (Hv : ✓{n} b) : a ≡{n}≡ b :=
   (dist_or_incN_of_some_incN_some H).elim id fun h => (not_valid_of_exclN_inc h Hv).elim
-
-@[rocq_alias Some_included_total]
-theorem some_inc_some_iff_is_total [IsTotal α] {a b : α} :
-    some a ≼ some b ↔ a ≼ b :=
-  ⟨inc_of_some_inc_some, some_inc_some_of_inc⟩
-
-@[rocq_alias option_fmap_mono]
-theorem map_mono {β : Type _} [ORA β] (f : α → β) {ma mb : Option α}
-    (hf : ∀ x y : α, x ≼ y → f x ≼ f y) (h : ma ≼ mb) :
-    ma.map f ≼ mb.map f := by
-  rcases inc_iff.mp h with rfl | ⟨a, b, rfl, rfl, hab⟩
-  · exact ⟨mb.map f, by cases mb.map f <;> rfl⟩
-  · rcases hab with rfl | hab
-    · exact inc_refl _
-    · exact some_inc_some_iff.mpr (.inr (hf a b hab))
 
 @[rocq_alias Some_includedN_total]
 theorem some_incN_some_iff_is_total [IsTotal α] {n} {a b : α} :
@@ -3124,21 +3176,6 @@ instance {ma : Option α} [∀ a : α, IdFree a] [∀ a : α, Cancelable a] : Ca
 theorem validN_of_incN_validN {n} {a b : α} (Hv : ✓{n} a) (Hinc : some b ≼{n} some a) :
     ✓{n} b :=
   validN_of_incN (α := Option α) Hinc Hv
-
-@[rocq_alias cmra_valid_Some_included]
-theorem valid_of_inc_valid {a b : α} (Hv : ✓ a) (Hinc : some b ≼ some a) : ✓ b :=
-  valid_of_inc (α := Option α) Hinc Hv
-
-@[rocq_alias Some_included_opM]
-theorem some_inc_some_iff_opM {a b : α} : some a ≼ some b ↔ ∃ mc, b = a •? mc := by
-  simp [inc_iff]
-  constructor
-  · rintro (Heqv | ⟨mc', Hinc⟩)
-    · exact ⟨none, by simpa [op?] using Heqv.symm⟩
-    · exact ⟨some mc', Hinc⟩
-  · rintro ⟨_|z, H⟩
-    · exact .inl H.symm
-    · exact .inr ⟨z, H⟩
 
 @[rocq_alias Some_includedN_opM]
 theorem some_incN_some_iff_opM {n} {a b : α} :
@@ -3321,6 +3358,82 @@ def raHasValidN [HasValidN α] [HasValidN β] : HasValidN (α × β) where
   ordN_lt h hlt := ⟨ordN_lt h.1 hlt, ordN_lt h.2 hlt⟩
   ordN_trans h₁ h₂ := ⟨ordN_trans h₁.1 h₂.1, ordN_trans h₁.2 h₂.2⟩
 
+section
+attribute [local instance] raHasOp raHasPCore raHasValid raHasOrder
+
+@[rocq_alias prod_pcore_Some, rocq_alias prod_pcore_Some']
+theorem pcore_eq_some [HasPCore α] [HasPCore β] {x cx : α × β} :
+    ORA.pcore x = some cx ↔ ORA.pcore x.1 = some cx.1 ∧ ORA.pcore x.2 = some cx.2 := by
+  refine ⟨fun h => ?_, fun ⟨h₁, h₂⟩ =>
+    Option.bind_eq_some_iff.mpr ⟨cx.1, h₁, Option.bind_eq_some_iff.mpr ⟨cx.2, h₂, rfl⟩⟩⟩
+  obtain ⟨c₁, h₁, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨c₂, h₂, h⟩ := Option.bind_eq_some_iff.mp h
+  cases Option.some.inj h
+  exact ⟨h₁, h₂⟩
+
+theorem increasing_iff [HasORA α] [HasORA β] {x : α × β} :
+    Increasing x ↔ Increasing x.1 ∧ Increasing x.2 := ⟨fun h =>
+    ⟨⟨fun y => (h.increasing (y, x.2)).1⟩, ⟨fun y => (h.increasing (x.1, y)).2⟩⟩,
+   fun ⟨h₁, h₂⟩ => ⟨fun y => ⟨h₁.increasing y.1, h₂.increasing y.2⟩⟩⟩
+
+theorem valid_fst [HasValid α] [HasValid β] {x : α × β} (h : ✓ x) : ✓ x.fst := h.left
+theorem valid_snd [HasValid α] [HasValid β] {x : α × β} (h : ✓ x) : ✓ x.snd := h.right
+
+@[rocq_alias pair_op]
+theorem mk_op_mk [HasOp α] [HasOp β] (a a' : α) (b b' : β) :
+    (a, b) • (a', b') = (a • a', b • b') := rfl
+
+@[rocq_alias pair_valid]
+theorem mk_valid [HasValid α] [HasValid β] (a : α) (b : β) : ✓ (a, b) ↔ ✓ a ∧ ✓ b := .rfl
+
+@[rocq_alias pair_pcore]
+theorem mk_pcore [HasPCore α] [HasPCore β] (a : α) (b : β) :
+    ORA.pcore (a, b) = (ORA.pcore a).bind fun c₁ => (ORA.pcore b).bind fun c₂ => some (c₁, c₂) :=
+  rfl
+
+@[rocq_alias pair_core]
+theorem mk_core [HasPCore α] [HasPCore β] [IsTotal α] [IsTotal β] (a : α) (b : β) :
+    core (a, b) = (core a, core b) :=
+  congrArg (Option.getD · (a, b)) (pcore_eq_some.mpr ⟨pcore_eq_core a, pcore_eq_core b⟩)
+
+theorem ord_def [HasOrder α] [HasOrder β] {x y : α × β} : x ≼ₒ y ↔ x.1 ≼ₒ y.1 ∧ x.2 ≼ₒ y.2 := .rfl
+
+theorem mk_ord_mk [HasOrder α] [HasOrder β] (a a' : α) (b b' : β) :
+    (a, b) ≼ₒ (a', b') ↔ a ≼ₒ a' ∧ b ≼ₒ b' := .rfl
+
+@[rocq_alias prod_included]
+theorem inc_def [HasOp α] [HasOp β] {x y : α × β} : x ≼ y ↔ x.1 ≼ y.1 ∧ x.2 ≼ y.2 :=
+  ⟨fun ⟨z, hz⟩ => ⟨⟨z.1, congrArg Prod.fst hz⟩, ⟨z.2, congrArg Prod.snd hz⟩⟩,
+   fun ⟨⟨z₁, hz₁⟩, ⟨z₂, hz₂⟩⟩ => ⟨(z₁, z₂), Prod.ext hz₁ hz₂⟩⟩
+
+@[rocq_alias pair_included]
+theorem mk_inc_mk [HasOp α] [HasOp β] (a a' : α) (b b' : β) :
+    (a, b) ≼ (a', b') ↔ a ≼ a' ∧ b ≼ b' := inc_def
+
+@[rocq_alias prod_cmra_total]
+instance instIsTotalProd [HasPCore α] [HasPCore β] [IsTotal α] [IsTotal β] : IsTotal (α × β) where
+  total x :=
+    let ⟨ca, ha⟩ := total x.1
+    let ⟨cb, hb⟩ := total x.2
+    ⟨(ca, cb), pcore_eq_some.mpr ⟨ha, hb⟩⟩
+
+instance instOrderRefl [HasOrder α] [HasOrder β] [OrderRefl α] [OrderRefl β] :
+    OrderRefl (α × β) where
+  ord_refl x := ⟨ord_refl x.1, ord_refl x.2⟩
+
+instance instIncOrd [HasORA α] [HasORA β] [IncOrd α] [IncOrd β] : IncOrd (α × β) :=
+  IncOrd.of_increasing fun x => increasing_iff.mpr ⟨IncOrd.increasing x.1, IncOrd.increasing x.2⟩
+
+instance instOrdInc [HasORA α] [HasORA β] [OrdInc α] [OrdInc β] : OrdInc (α × β) where
+  ord_inc h := inc_def.mpr (h.imp OrdInc.ord_inc OrdInc.ord_inc)
+
+@[rocq_alias pair_core_id]
+instance instCoreIdPair [HasPCore α] [HasPCore β] {x : α} {y : β} [CoreId x] [CoreId y] :
+    CoreId (x, y) where
+  core_id := pcore_eq_some.mpr ⟨CoreId.core_id, CoreId.core_id⟩
+
+end
+
 variable [ORA α] [ORA β]
 
 section
@@ -3355,20 +3468,6 @@ theorem raOrdered : Ordered (α × β) where
   ordN_of_ord n h := ⟨ordN_of_ord n h.1, ordN_of_ord n h.2⟩
 
 attribute [local instance] raOp raPCore raValid raOrdered
-
-@[rocq_alias prod_pcore_Some, rocq_alias prod_pcore_Some']
-theorem pcore_eq_some {x cx : α × β} :
-    ORA.pcore x = some cx ↔ ORA.pcore x.1 = some cx.1 ∧ ORA.pcore x.2 = some cx.2 := by
-  refine ⟨fun h => ?_, fun ⟨h₁, h₂⟩ =>
-    Option.bind_eq_some_iff.mpr ⟨cx.1, h₁, Option.bind_eq_some_iff.mpr ⟨cx.2, h₂, rfl⟩⟩⟩
-  obtain ⟨c₁, h₁, h⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨c₂, h₂, h⟩ := Option.bind_eq_some_iff.mp h
-  cases Option.some.inj h
-  exact ⟨h₁, h₂⟩
-
-theorem increasing_iff {x : α × β} : Increasing x ↔ Increasing x.1 ∧ Increasing x.2 := ⟨fun h =>
-    ⟨⟨fun y => (h.increasing (y, x.2)).1⟩, ⟨fun y => (h.increasing (x.1, y)).2⟩⟩,
-   fun ⟨h₁, h₂⟩ => ⟨fun y => ⟨h₁.increasing y.1, h₂.increasing y.2⟩⟩⟩
 
 theorem ordNR_fst {n} {x y : α × β} (h : x ≼ₒ*{n} y) : x.1 ≼ₒ*{n} y.1 := h.imp dist_fst And.left
 theorem ordNR_snd {n} {x y : α × β} (h : x ≼ₒ*{n} y) : x.2 ≼ₒ*{n} y.2 := h.imp dist_snd And.right
@@ -3427,44 +3526,16 @@ instance cmraProd : ORA (α × β) where
 
 end
 
-theorem valid_fst {x : α × β} (h : ✓ x) : ✓ x.fst := h.left
-theorem valid_snd {x : α × β} (h : ✓ x) : ✓ x.snd := h.right
-
 theorem validN_fst {n} {x : α × β} (h : ✓{n} x) : ✓{n} x.fst := h.left
 theorem validN_snd {n} {x : α × β} (h : ✓{n} x) : ✓{n} x.snd := h.right
-
-@[rocq_alias pair_op]
-theorem mk_op_mk (a a' : α) (b b' : β) : (a, b) • (a', b') = (a • a', b • b') := rfl
-
-@[rocq_alias pair_valid]
-theorem mk_valid (a : α) (b : β) : ✓ (a, b) ↔ ✓ a ∧ ✓ b := .rfl
 
 @[rocq_alias pair_validN]
 theorem mk_validN {n} (a : α) (b : β) : ✓{n} (a, b) ↔ ✓{n} a ∧ ✓{n} b := .rfl
 
-@[rocq_alias pair_pcore]
-theorem mk_pcore (a : α) (b : β) :
-    ORA.pcore (a, b) = (ORA.pcore a).bind fun c₁ => (ORA.pcore b).bind fun c₂ => some (c₁, c₂) :=
-  rfl
-
-@[rocq_alias pair_core]
-theorem mk_core [IsTotal α] [IsTotal β] (a : α) (b : β) :
-    core (a, b) = (core a, core b) :=
-  congrArg (Option.getD · (a, b)) (pcore_eq_some.mpr ⟨pcore_eq_core a, pcore_eq_core b⟩)
-
-theorem ord_def {x y : α × β} : x ≼ₒ y ↔ x.1 ≼ₒ y.1 ∧ x.2 ≼ₒ y.2 := .rfl
-
 theorem ordN_def {n} {x y : α × β} : x ≼ₒ{n} y ↔ x.1 ≼ₒ{n} y.1 ∧ x.2 ≼ₒ{n} y.2 := .rfl
-
-theorem mk_ord_mk (a a' : α) (b b' : β) : (a, b) ≼ₒ (a', b') ↔ a ≼ₒ a' ∧ b ≼ₒ b' := .rfl
 
 theorem mk_ordN_mk {n} (a a' : α) (b b' : β) :
     (a, b) ≼ₒ{n} (a', b') ↔ a ≼ₒ{n} a' ∧ b ≼ₒ{n} b' := .rfl
-
-@[rocq_alias prod_included]
-theorem inc_def {x y : α × β} : x ≼ y ↔ x.1 ≼ y.1 ∧ x.2 ≼ y.2 :=
-  ⟨fun ⟨z, hz⟩ => ⟨⟨z.1, congrArg Prod.fst hz⟩, ⟨z.2, congrArg Prod.snd hz⟩⟩,
-   fun ⟨⟨z₁, hz₁⟩, ⟨z₂, hz₂⟩⟩ => ⟨(z₁, z₂), Prod.ext hz₁ hz₂⟩⟩
 
 @[rocq_alias prod_includedN]
 theorem incN_def {n} {x y : α × β} :
@@ -3472,43 +3543,19 @@ theorem incN_def {n} {x y : α × β} :
   ⟨fun ⟨z, hz⟩ => ⟨⟨z.1, dist_fst hz⟩, ⟨z.2, dist_snd hz⟩⟩,
    fun ⟨⟨z₁, hz₁⟩, ⟨z₂, hz₂⟩⟩ => ⟨(z₁, z₂), dist_prod_ext hz₁ hz₂⟩⟩
 
-@[rocq_alias pair_included]
-theorem mk_inc_mk (a a' : α) (b b' : β) :
-    (a, b) ≼ (a', b') ↔ a ≼ a' ∧ b ≼ b' := inc_def
-
 @[rocq_alias pair_includedN]
 theorem mk_incN_mk {n} (a a' : α) (b b' : β) :
     (a, b) ≼{n} (a', b') ↔ a ≼{n} a' ∧ b ≼{n} b' := incN_def
-
-@[rocq_alias prod_cmra_total]
-instance instIsTotalProd [IsTotal α] [IsTotal β] : IsTotal (α × β) where
-  total x :=
-    let ⟨ca, ha⟩ := total x.1
-    let ⟨cb, hb⟩ := total x.2
-    ⟨(ca, cb), pcore_eq_some.mpr ⟨ha, hb⟩⟩
 
 @[rocq_alias prod_cmra_discrete]
 instance instCmraDiscreteProd [ORA.Discrete α] [ORA.Discrete β] : ORA.Discrete (α × β) where
   discrete_valid v := ⟨discrete_valid v.1, discrete_valid v.2⟩
   discrete_ord h := ⟨discrete_ord h.1, discrete_ord h.2⟩
 
-instance instOrderRefl [OrderRefl α] [OrderRefl β] : OrderRefl (α × β) where
-  ord_refl x := ⟨ord_refl x.1, ord_refl x.2⟩
-
-instance instIncOrd [IncOrd α] [IncOrd β] : IncOrd (α × β) :=
-  IncOrd.of_increasing fun x => increasing_iff.mpr ⟨IncOrd.increasing x.1, IncOrd.increasing x.2⟩
-
-instance instOrdInc [OrdInc α] [OrdInc β] : OrdInc (α × β) where
-  ord_inc h := inc_def.mpr (h.imp OrdInc.ord_inc OrdInc.ord_inc)
-
 instance instOrdIncN [OrdIncN α] [OrdIncN β] : OrdIncN (α × β) where
   ordN_incN h := incN_def.mpr (h.imp OrdIncN.ordN_incN OrdIncN.ordN_incN)
 
 instance instIsInc [IsInc α] [IsInc β] : IsInc (α × β) := {}
-
-@[rocq_alias pair_core_id]
-instance instCoreIdPair {x : α} {y : β} [CoreId x] [CoreId y] : CoreId (x, y) where
-  core_id := pcore_eq_some.mpr ⟨CoreId.core_id, CoreId.core_id⟩
 
 @[rocq_alias pair_exclusive_l]
 instance instExclusivePairLeft {x : α} [Exclusive x] {y : β} : Exclusive (x, y) where
@@ -3569,9 +3616,49 @@ section OptionProd
 
 open ORA Iris.Option Iris.OFE.Option
 
-variable {α β : Type _} [ORA α] [ORA β]
-
 namespace Option
+
+section
+variable {α β : Type _}
+attribute [local instance] Option.raHasOp Prod.raHasOp
+
+@[rocq_alias Some_pair_included]
+theorem some_mk_inc [HasOp α] [HasOp β] {a₁ a₂ : α} {b₁ b₂ : β}
+    (h : some (a₁, b₁) ≼ some (a₂, b₂)) :
+    some a₁ ≼ some a₂ ∧ some b₁ ≼ some b₂ := by
+  rcases some_inc_some_iff.mp h with he | hi
+  · exact ⟨some_inc_some_of_eq (congrArg Prod.fst he),
+      some_inc_some_of_eq (congrArg Prod.snd he)⟩
+  · have ⟨h₁, h₂⟩ := Prod.inc_def.mp hi
+    exact ⟨some_inc_some_of_inc h₁, some_inc_some_of_inc h₂⟩
+
+@[rocq_alias Some_pair_included_l]
+theorem some_mk_inc_left [HasOp α] [HasOp β] {a₁ a₂ : α} {b₁ b₂ : β}
+    (h : some (a₁, b₁) ≼ some (a₂, b₂)) : some a₁ ≼ some a₂ :=
+  (some_mk_inc h).1
+
+@[rocq_alias Some_pair_included_r]
+theorem some_mk_inc_right [HasOp α] [HasOp β] {a₁ a₂ : α} {b₁ b₂ : β}
+    (h : some (a₁, b₁) ≼ some (a₂, b₂)) : some b₁ ≼ some b₂ :=
+  (some_mk_inc h).2
+
+@[rocq_alias Some_pair_included_total_1]
+theorem some_mk_inc_total_fst [HasORA α] [HasOp β] [IsTotal α] {a₁ a₂ : α} {b₁ b₂ : β}
+    (h : some (a₁, b₁) ≼ some (a₂, b₂)) :
+    a₁ ≼ a₂ ∧ some b₁ ≼ some b₂ :=
+  let ⟨h₁, h₂⟩ := some_mk_inc h
+  ⟨some_inc_some_iff_is_total.mp h₁, h₂⟩
+
+@[rocq_alias Some_pair_included_total_2]
+theorem some_mk_inc_total_snd [HasOp α] [HasORA β] [IsTotal β] {a₁ a₂ : α} {b₁ b₂ : β}
+    (h : some (a₁, b₁) ≼ some (a₂, b₂)) :
+    some a₁ ≼ some a₂ ∧ b₁ ≼ b₂ :=
+  let ⟨h₁, h₂⟩ := some_mk_inc h
+  ⟨h₁, some_inc_some_iff_is_total.mp h₂⟩
+
+end
+
+variable {α β : Type _} [ORA α] [ORA β]
 
 theorem some_mk_ordN {n} {a₁ a₂ : α} {b₁ b₂ : β} (h : some (a₁, b₁) ≼ₒ{n} some (a₂, b₂)) :
     some a₁ ≼ₒ{n} some a₂ ∧ some b₁ ≼ₒ{n} some b₂ :=
@@ -3629,40 +3716,6 @@ theorem some_mk_incN_total_snd [IsTotal β] {n} {a₁ a₂ : α} {b₁ b₂ : β
     some a₁ ≼{n} some a₂ ∧ b₁ ≼{n} b₂ :=
   let ⟨h₁, h₂⟩ := some_mk_incN h
   ⟨h₁, some_incN_some_iff_is_total.mp h₂⟩
-
-@[rocq_alias Some_pair_included]
-theorem some_mk_inc {a₁ a₂ : α} {b₁ b₂ : β}
-    (h : some (a₁, b₁) ≼ some (a₂, b₂)) :
-    some a₁ ≼ some a₂ ∧ some b₁ ≼ some b₂ := by
-  rcases some_inc_some_iff.mp h with he | hi
-  · exact ⟨some_inc_some_of_eq (congrArg Prod.fst he),
-      some_inc_some_of_eq (congrArg Prod.snd he)⟩
-  · have ⟨h₁, h₂⟩ := Prod.inc_def.mp hi
-    exact ⟨some_inc_some_of_inc h₁, some_inc_some_of_inc h₂⟩
-
-@[rocq_alias Some_pair_included_l]
-theorem some_mk_inc_left {a₁ a₂ : α} {b₁ b₂ : β}
-    (h : some (a₁, b₁) ≼ some (a₂, b₂)) : some a₁ ≼ some a₂ :=
-  (some_mk_inc h).1
-
-@[rocq_alias Some_pair_included_r]
-theorem some_mk_inc_right {a₁ a₂ : α} {b₁ b₂ : β}
-    (h : some (a₁, b₁) ≼ some (a₂, b₂)) : some b₁ ≼ some b₂ :=
-  (some_mk_inc h).2
-
-@[rocq_alias Some_pair_included_total_1]
-theorem some_mk_inc_total_fst [IsTotal α] {a₁ a₂ : α} {b₁ b₂ : β}
-    (h : some (a₁, b₁) ≼ some (a₂, b₂)) :
-    a₁ ≼ a₂ ∧ some b₁ ≼ some b₂ :=
-  let ⟨h₁, h₂⟩ := some_mk_inc h
-  ⟨some_inc_some_iff_is_total.mp h₁, h₂⟩
-
-@[rocq_alias Some_pair_included_total_2]
-theorem some_mk_inc_total_snd [IsTotal β] {a₁ a₂ : α} {b₁ b₂ : β}
-    (h : some (a₁, b₁) ≼ some (a₂, b₂)) :
-    some a₁ ≼ some a₂ ∧ b₁ ≼ b₂ :=
-  let ⟨h₁, h₂⟩ := some_mk_inc h
-  ⟨h₁, some_inc_some_iff_is_total.mp h₂⟩
 
 end Option
 end OptionProd
