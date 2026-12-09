@@ -640,6 +640,11 @@ export ORAData (extend)
 export IsORA (validN_op_left op_monoN_left_ord validN_of_ordN pcore_monoN_ord increasing_closed
   ordN_extend)
 
+@[rocq_alias CoreId]
+class CoreId [HasPCore α] (x : α) where
+  core_id : pcore x = some x
+export CoreId (core_id)
+
 variable [ORA α]
 
 namespace Lemmas
@@ -652,14 +657,6 @@ theorem validN_ne {n} {x y : α} : x ≡{n}≡ y → ✓{n} x → ✓{n} y := Va
 
 end Lemmas
 export Lemmas (valid_iff_validN validN_ne)
-
-@[indexed SI, rocq_alias CoreId]
-class CoreId (x : α) where
-  core_id : pcore x = some x
-export CoreId (core_id)
-
-variable (SI) in
-abbrev CoreIdᵢ (x : α) := CoreId x
 
 @[indexed SI, rocq_alias Exclusive]
 class Exclusive (x : α) where
@@ -824,8 +821,9 @@ theorem pcore_validN {n} {x : α} {cx} (e : pcore x = some cx) (v : ✓{n} x) : 
 theorem pcore_valid {x : α} {cx} (e : pcore x = some cx) : ✓ x → ✓ cx :=
   valid_mapN fun _ => pcore_validN e
 
+omit [ORA α] in
 @[rocq_alias core_id_dup]
-theorem op_self (x : α) [CoreId x] : x • x = x := pcore_op_self' CoreId.core_id
+theorem op_self [HasORA α] (x : α) [CoreId x] : x • x = x := pcore_op_left CoreId.core_id
 
 @[rocq_alias cmra_pcore_core_id]
 theorem CoreId.of_pcore_eq_some {x y : α} (e : pcore x = some y) : CoreId y where

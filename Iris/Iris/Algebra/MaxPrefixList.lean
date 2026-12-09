@@ -141,7 +141,7 @@ theorem toMaxPrefixList_app (l1 l2 : List α) :
 theorem toMaxPrefixList_op_left {l1 l2 : List α} (h : l1 <+: l2) :
     toMaxPrefixList l1 • toMaxPrefixList l2 = toMaxPrefixList l2 := by
   obtain ⟨l, rfl⟩ := h
-  grind [assoc', op_self (α := MaxPrefixList α)]
+  grind [assoc', op_self]
 
 @[local grind →, rocq_alias to_max_prefix_list_op_r]
 theorem toMaxPrefixList_op_right {l1 l2 : List α} (h : l1 <+: l2) :
