@@ -513,12 +513,15 @@ theorem op_monoN [Op α] {n} {x x' y y' : α} (hx : x ≼{n} x') (hy : y ≼{n} 
   ordN_lt h hlt := incN_of_incN_le (SIdx.lt_le_incl hlt) h
   ordN_trans := incN_trans
 
+section
+attribute [local instance] extHasOrder extHasOrderN
+
 /-- The extension order as an `Ordered` instance. Use this to set an extension order on your ORA. -/
-theorem extOrdered [Op α] :
-    letI := extHasOrder (α := α); letI := extHasOrderN (α := α); Ordered α :=
-  letI := extHasOrder (α := α); letI := extHasOrderN (α := α)
-  { ordN_ne := incN_ne
-    ordN_of_ord n h := incN_of_inc n h }
+theorem extOrdered [Op α] : Ordered α where
+  ordN_ne := incN_ne
+  ordN_of_ord n h := incN_of_inc n h
+
+end
 
 end ORA
 
