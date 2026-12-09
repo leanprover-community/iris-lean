@@ -1492,6 +1492,8 @@ class OFunctor (F : OFunctorPre) where
     (f : α₂ -n> α₁) (g : α₃ -n> α₂) (f' : β₁ -n> β₂) (g' : β₂ -n> β₃) (x : F α₁ β₁) :
     map (f.comp g) (g'.comp f') x = map g g' (map f f' x)
 
+#rocq_ignore oFunctor_map_proper "Not needed."
+
 variable (SI) in
 abbrev OFunctorᵢ (F : OFunctorPre) := OFunctor F
 

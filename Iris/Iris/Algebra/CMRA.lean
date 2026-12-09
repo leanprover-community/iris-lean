@@ -1919,6 +1919,8 @@ class RFunctor (F : COFE.OFunctorPre) where
 variable (SI) in
 abbrev RFunctorᵢ (F : COFE.OFunctorPre) := RFunctor F
 
+#rocq_ignore rFunctor_map_proper "Not needed."
+
 @[indexed SI, rocq_alias rFunctorContractive]
 class RFunctorContractive (F : COFE.OFunctorPre) extends (RFunctor F) where
   map_contractive [COFE α₁] [COFE α₂] [COFE β₁] [COFE β₂] :
@@ -1963,6 +1965,8 @@ class URFunctor (F : COFE.OFunctorPre) where
 
 variable (SI) in
 abbrev URFunctorᵢ (F : COFE.OFunctorPre) := URFunctor F
+
+#rocq_ignore urFunctor_map_proper "Not needed."
 
 @[indexed SI, rocq_alias urFunctorContractive]
 class URFunctorContractive (F : COFE.OFunctorPre) extends URFunctor F where
