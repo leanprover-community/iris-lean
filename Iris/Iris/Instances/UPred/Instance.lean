@@ -147,6 +147,13 @@ protected def later (P : UPred M) : UPred M where
 #rocq_ignore uPred_later_def "`UPred.later` is defined directly without `seal`/`unseal`."
 #rocq_ignore uPred_later_aux "`UPred.later` is defined directly without `seal`/`unseal`."
 
+theorem later_zero {P : UPred M} {x : ValidAt M 0} : UPred.later P 0 x :=
+  fun m hm => absurd hm (SIdx.not_lt_zero m)
+
+theorem later_isSucc {P : UPred M} {n sn : SI} (h : IsSucc n sn) {x : ValidAt M sn} :
+    UPred.later P sn x ↔ P n (x.le (SIdx.lt_le_incl h.1)) :=
+  ⟨fun H => H n h.1, fun H _ hm => P.mono H .rfl (SIdx.isSucc_lt_r h hm)⟩
+
 @[rocq_alias uPred_ownM]
 def ownM (m : M) : UPred M where
   holds n x := m ≼ₒ{n} x
@@ -375,30 +382,25 @@ instance instBIUPred : BI (UPred M) where
   later_sForall_2 _ x H m Hm p Hp := H _ ⟨p, rfl⟩ x (ordN_refl _) .refl Hp m Hm
   later_sExists_false n x H := by
     rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-    · exact .inl fun m Hm => absurd Hm (SIdx.not_lt_zero m)
-    · obtain ⟨p', Hp', H'⟩ := H k (SIdx.isSucc_lt hk)
-      refine .inr ⟨later p', ⟨p', ?_⟩, fun _ Hm => p'.mono H' .rfl (SIdx.isSucc_lt_r hk Hm)⟩
+    · exact .inl later_zero
+    · obtain ⟨p', Hp', H'⟩ := (later_isSucc hk).mp H
+      refine .inr ⟨later p', ⟨p', ?_⟩, (later_isSucc hk).mpr H'⟩
       ext n x; exact and_iff_right Hp'
   later_sep {P Q} := by
     constructor
     · intro n x H
       rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-      · exact ⟨unit, x, unit_left_id.dist.to_ordN, fun m Hm => absurd Hm (SIdx.not_lt_zero m),
-          fun m Hm => absurd Hm (SIdx.not_lt_zero m)⟩
-      · let ⟨x1, x2, H1, H2, H3⟩ := H k (SIdx.isSucc_lt hk)
-        let ⟨y1, y2, H1', H2', H3'⟩ :=
-          op_extend_ord hk (validN_of_le (SIdx.lt_le_incl (SIdx.isSucc_lt hk)) x.property) H1
-        exact ⟨y1, y2, H1',
-          fun _ Hm => P.mono H2 (H2'.symm.le (SIdx.isSucc_lt_r hk Hm)).to_ordN
-            (SIdx.isSucc_lt_r hk Hm),
-          fun _ Hm => Q.mono H3 (H3'.symm.le (SIdx.isSucc_lt_r hk Hm)).to_ordN
-            (SIdx.isSucc_lt_r hk Hm)⟩
+      · exact ⟨unit, x, unit_left_id.dist.to_ordN, later_zero, later_zero⟩
+      · let ⟨x1, x2, H1, H2, H3⟩ := (later_isSucc hk).mp H
+        let ⟨y1, y2, H1', H2', H3'⟩ := op_extend_ord hk (validN_of_lt hk.1 x.property) H1
+        exact ⟨y1, y2, H1', (later_isSucc hk).mpr (P.mono H2 H2'.symm.to_ordN SIdx.le_refl),
+          (later_isSucc hk).mpr (Q.mono H3 H3'.symm.to_ordN SIdx.le_refl)⟩
     · intro _ _ ⟨x1, x2, H1, H2, H3⟩ m Hm
       exact ⟨x1, x2, H1.le (SIdx.lt_le_incl Hm), H2 m Hm, H3 m Hm⟩
   later_persistently := ⟨fun _ _ => id, fun _ _ => id⟩
   later_false_em {P} n _ H := by
     by_cases h0 : n = 0
-    · exact .inl fun m Hm => absurd (h0 ▸ Hm) (SIdx.not_lt_zero m)
+    · subst h0; exact .inl later_zero
     · refine .inr fun {n'} _ Hx _ HF => ?_
       by_cases h0' : n' = 0
       · subst h0'; exact P.mono (H 0 (SIdx.neq_0_lt_0.mp h0)) Hx .refl
@@ -708,12 +710,9 @@ theorem ownM_forall [OrdIncN M] (f : A → M) :
 theorem later_ownM (a : M) : ▷ ownM a ⊢ ∃ b, ownM b ∧ ▷ (a ≡ b) := by
   intro n x hx
   rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-  · exact ⟨iprop(ownM x.val ∧ ▷ (a ≡ x.val)), ⟨x.val, rfl⟩, ordN_refl x.val,
-      fun m Hm => absurd Hm (SIdx.not_lt_zero m)⟩
-  · have hkn := SIdx.isSucc_lt hk
-    let ⟨b, hb, hab⟩ := ordN_extend hk (validN_of_le (SIdx.lt_le_incl hkn) x.property) (hx k hkn)
-    exact ⟨iprop(ownM b ∧ ▷ (a ≡ b)), ⟨b, rfl⟩, hb,
-      fun _ Hm => hab.symm.le (SIdx.isSucc_lt_r hk Hm)⟩
+  · exact ⟨iprop(ownM x.val ∧ ▷ (a ≡ x.val)), ⟨x.val, rfl⟩, ordN_refl x.val, later_zero⟩
+  · let ⟨b, hb, hab⟩ := ordN_extend hk (x.le _).property ((later_isSucc hk).mp hx)
+    exact ⟨iprop(ownM b ∧ ▷ (a ≡ b)), ⟨b, rfl⟩, hb, (later_isSucc hk).mpr hab.symm⟩
 
 theorem pure_soundness : (⊢ ⌜P⌝) → P := (· 0 ⟨unit, unit_validN⟩ (ordN_refl unit))
 
@@ -759,9 +758,8 @@ theorem bupd_ownM_update {x y : M} (hupd : x ~~> y) : ownM x ⊢ |==> ownM y := 
 instance ownM_timeless (a : M) [OFE.DiscreteE a] : BI.Timeless (ownM a) where
   timeless n x hx := by
     rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-    · exact .inl fun m Hm => absurd Hm (SIdx.not_lt_zero m)
-    · have hkn := SIdx.isSucc_lt hk
-      let ⟨_, hb, hab⟩ := ordN_extend hk (validN_of_le (SIdx.lt_le_incl hkn) x.property) (hx k hkn)
+    · exact .inl later_zero
+    · let ⟨_, hb, hab⟩ := ordN_extend hk (x.le _).property ((later_isSucc hk).mp hx)
       exact .inr (OFE.DiscreteE.discrete (hab.symm.le SIdx.le_0_l) ▸ hb)
 
 @[rocq_alias uPred.ownM_persistent]

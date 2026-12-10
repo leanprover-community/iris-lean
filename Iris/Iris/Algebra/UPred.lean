@@ -183,7 +183,7 @@ instance instUPredOFunctorContractive [URFunctorContractive F] : COFE.OFunctorCo
       ((URFunctorContractive.map_contractive.1 (x := (x.snd, x.fst)) (y := (y.snd, y.fst))) ?_ a).le Hmn
     exact fun m Hm => ⟨(HKL m Hm).2, (HKL m Hm).1⟩
 
-def uPredTruncation (K : LimitCut) : COFE.Truncation K (UPred M) where
+def COFE.Truncation.uPred (K : LimitCut) : COFE.Truncation K (UPred M) where
   truncate := ⟨fun P => ⟨fun n x => ∀ m, K.mem m → (Hle : m ≤ n) → P m (x.le Hle),
     fun HP Hx Hn m hm Hle => P.mono (HP m hm (SIdx.le_trans Hle Hn)) (Hx.le Hle) SIdx.le_refl⟩,
     ⟨fun _ _ _ H _ _ Hk _ => forall_congr' fun _ => forall_congr' fun _ => forall_congr' fun Hle =>
@@ -193,9 +193,10 @@ def uPredTruncation (K : LimitCut) : COFE.Truncation K (UPred M) where
   truncated _ _ H := OFE.eq_dist.mpr fun _ _ _ _ _ =>
     forall_congr' fun m => forall_congr' fun hm => forall_congr' fun _ => H m hm m _ SIdx.le_refl _
 
-instance : COFE.Truncatable (UPred M) := ⟨uPredTruncation⟩
+instance instTruncatableUPred : COFE.Truncatable (UPred M) := ⟨.uPred⟩
 
-instance [URFunctor F] : COFE.OFunctorTruncatable (UPredOF F) := ⟨fun _ => uPredTruncation _⟩
+instance instOFunctorTruncatableUPredOF [URFunctor F] : COFE.OFunctorTruncatable (UPredOF F) :=
+  ⟨fun _ => .uPred _⟩
 
 end UPred
 

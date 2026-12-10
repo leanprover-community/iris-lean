@@ -109,6 +109,13 @@ def later (P : SiProp) : SiProp where
 #rocq_ignore siProp_later_aux "Not needed in Lean."
 #rocq_ignore siProp_later_unseal "Not needed in Lean."
 
+theorem later_zero {P : SiProp} : (later P).holds 0 :=
+  fun m hm => absurd hm (SIdx.not_lt_zero m)
+
+theorem later_isSucc {P : SiProp} {n sn : SI} (h : IsSucc n sn) :
+    (later P).holds sn ↔ P.holds n :=
+  ⟨fun H => H n h.1, fun H _ hm => P.closed H (SIdx.isSucc_lt_r h hm)⟩
+
 /-! ## OFE / COFE / BIBase instances -/
 
 @[rocq_alias siProp_entails]
@@ -260,15 +267,15 @@ instance instBI : BI SiProp where
   later_sForall_2 n h m hm p hp := h _ ⟨p, rfl⟩ n SIdx.le_refl hp m hm
   later_sExists_false {Φ} n h := by
     rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-    · exact .inl fun m hm => absurd hm (SIdx.not_lt_zero m)
-    · obtain ⟨P, hΦP, hPk⟩ := h k (SIdx.isSucc_lt hk)
-      exact .inr ⟨_, ⟨P, rfl⟩, hΦP, fun _ hm => P.closed hPk (SIdx.isSucc_lt_r hk hm)⟩
+    · exact .inl later_zero
+    · obtain ⟨P, hΦP, hPk⟩ := (later_isSucc hk).mp h
+      exact .inr ⟨_, ⟨P, rfl⟩, hΦP, (later_isSucc hk).mpr hPk⟩
   later_sep.mp _ h := ⟨fun m hm => (h m hm).1, fun m hm => (h m hm).2⟩
   later_sep.mpr _ h m hm := ⟨h.1 m hm, h.2 m hm⟩
   later_persistently := ⟨fun _ => id, fun _ => id⟩
   later_false_em {P} n hP := by
     by_cases h0 : n = 0
-    · exact .inl fun m hm => absurd (h0 ▸ hm) (SIdx.not_lt_zero m)
+    · exact .inl (h0 ▸ later_zero)
     · refine .inr fun n' _ hF => ?_
       by_cases h0' : n' = 0
       · exact h0' ▸ hP 0 (SIdx.neq_0_lt_0.mp h0)
@@ -294,11 +301,11 @@ theorem biEntails_of_iff {P Q : SiProp} (h : ∀ n, P.holds n ↔ Q.holds n) : P
     iprop(P ∨ Q).holds n ↔ P.holds n ∨ Q.holds n := .rfl
 
 @[simp] theorem later_holds_zero {P : SiProp} : iprop(▷ P).holds 0 ↔ True :=
-  ⟨fun _ => trivial, fun _ m hm => absurd hm (SIdx.not_lt_zero m)⟩
+  iff_true_intro later_zero
 
 @[simp] theorem later_holds_succ {P : SiProp} {n} :
     iprop(▷ P).holds (n + 1) ↔ P.holds n :=
-  ⟨fun h => h n (SIdx.lt_succ_self n), fun h _ hm => P.closed h (SIdx.lt_succ_r.mp hm)⟩
+  later_isSucc (SIdxSucc.succ_isSucc n)
 
 @[simp] theorem exists_holds {α : Sort _} {Φ : α → SiProp} {n} :
     iprop(∃ x, Φ x).holds n ↔ ∃ x, (Φ x).holds n :=
@@ -501,8 +508,8 @@ theorem cmraValid_entails_iff [ORA A] [ORA B] {a : A} {b : B} :
 instance cmraValid_timeless [ORA A] [ORA.Discrete A] {a : A} : Timeless (cmraValid a : SiProp) where
   timeless n h := by
     rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-    · exact .inl fun m hm => absurd hm (SIdx.not_lt_zero m)
-    · exact .inr (discrete_valid (validN_of_le SIdx.le_0_l (h k (SIdx.isSucc_lt hk)))).validN
+    · exact .inl later_zero
+    · exact .inr (discrete_valid (valid0_of_validN ((later_isSucc hk).mp h))).validN
 
 /-! ## Soundness lemmas -/
 
