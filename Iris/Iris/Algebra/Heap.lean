@@ -960,8 +960,7 @@ theorem map_mono [ORA V'] (f : V → V') (hf : ∀ x y : V, x ≼ y → f x ≼ 
   obtain ⟨z, hz⟩ := Option.map_mono f hf (lookup_inc.mp Hinc i)
   exact ⟨z, by rw [get?_map, get?_map, hz]⟩
 
-open Algebra in
-open Classical in
+open Algebra Classical in
 @[rocq_alias big_opM_singletons]
 theorem bigOpM_singletons {M' : Type _ → Type _} {K V : Type _}
     [LawfulFiniteMap M' K] [ORA V] (m : M' V) :
@@ -972,8 +971,7 @@ theorem bigOpM_singletons {M' : Type _ → Type _} {K V : Type _}
     rw [BigOpM.bigOpM_insert_eq _ x hi, ih]
     exact (equiv_iff_eq.mp (Heap.insert_equiv_singleton_op_singleton hi)).symm
 
-open Algebra in
-open Classical in
+open Algebra Classical in
 @[rocq_alias big_opS_gset_to_gmap, rocq_alias big_opS_gset_to_gmap_L]
 theorem bigOpS_ofSet {A S : Type _} [LawfulFiniteSet S A] {M' : Type _ → Type _}
     {V : Type _} [LawfulFiniteMap M' A] [ORA V] (a : V) (s : S) :
