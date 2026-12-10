@@ -689,7 +689,7 @@ instance {T} [RFunctor T] :
     rw (config := { occs := .pos [2] }) [<- (View.map_id x)]
     refine OFE.eq_dist.mpr (fun n => View.map_ne x (fun a => ?_) (fun b => ?_))
     · exact (COFE.OFunctor.map_id (F := PartialMapOF H T) a).dist
-    · refine OFE.Dist.trans ?_ (map_id _ b).dist
+    · refine OFE.Dist.trans ?_ (LawfulPartialMap.map_id (m := b)).dist
       apply PartialMap.map_ne
       exact fun _ => ⟨rfl, (RFunctor.map_id _).dist⟩
   map_comp f g f' g' x := by
@@ -699,7 +699,7 @@ instance {T} [RFunctor T] :
     · exact (inferInstance : URFunctor (PartialMapOF H T)).map_comp _ _ _ _ a
     · simp only [Prod.mapC, ORA.Hom.id, PartialMap.mapC]
       refine .trans ?_ (PartialMap.map_compose _ _ _ _)
-      refine congrArg (PartialMap.map _ · _) ?_
+      refine congrArg (PartialMap.map · _) ?_
       rw [Prod.map_comp_map]
       refine funext fun p => ?_
       exact Prod.ext rfl (RFunctor.map_comp _ _ _ _ p.2)
