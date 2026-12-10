@@ -117,27 +117,27 @@ variable {F K V : Type _} {H : Type _ → Type _}
 variable [LawfulPartialMap H K] [ORA V]
 
 theorem auth_op_frag_validI_ord [Sbi PROP] [IncOrd V] (dp : DFrac) (m : H V) k dq v :
-  ✓ (Auth dp m • Frag k dq v) ⊣⊢
+  ✓ (HeapView.Auth dp m • Frag k dq v) ⊣⊢
     ∃ v' dq', ⌜✓ dp⌝ ∧ ⌜get? m k = .some v'⌝ ∧ ✓ (dq', v') ∧
       some (dq, v) ≼ₒ some (dq', v') := by
   sbi_unfold; intro _; exact auth_op_frag_validN_iff_ord
 
 @[rocq_alias gmap_view_both_dfrac_validI]
 theorem auth_op_frag_validI [Sbi PROP] [OrdIncN V] (dp : DFrac) (m : H V) k dq v :
-  ✓ (Auth dp m • Frag k dq v) ⊣⊢
+  ✓ (HeapView.Auth dp m • Frag k dq v) ⊣⊢
     ∃ v' dq', ⌜✓ dp⌝ ∧ ⌜get? m k = .some v'⌝ ∧ ✓ (dq', v') ∧
       some (dq, v) ≼ some (dq', v') := by
   sbi_unfold; intro _; exact auth_op_frag_validN_iff
 
 @[rocq_alias gmap_view_both_validI]
 theorem auth_op_frag_one_validI [Sbi PROP] (dp : DFrac) (m : H V) k v :
-  ✓ (Auth dp m • Frag k (.own One.one) v) ⊣⊢
+  ✓ (HeapView.Auth dp m • Frag k (.own One.one) v) ⊣⊢
     ⌜✓ dp⌝ ∧ ✓ v ∧ get? m k ≡ .some v := by
   sbi_unfold; intro _; exact auth_op_frag_one_validN_iff
 
 theorem auth_op_frag_validI_total_ord [Sbi PROP] [OrderRefl V] [IncOrd V] (dp : DFrac) (m : H V)
     k dq v :
-  ✓ (Auth dp m • Frag k dq v) ⊢
+  ✓ (HeapView.Auth dp m • Frag k dq v) ⊢
     ∃ v', ⌜✓ dp⌝ ∧ ⌜✓ dq⌝ ∧ ⌜get? m k = .some v'⌝ ∧
       ✓ v' ∧ v ≼ₒ v' := by
   sbi_unfold; intro _; exact auth_op_frag_validN_total_iff_ord
@@ -145,7 +145,7 @@ theorem auth_op_frag_validI_total_ord [Sbi PROP] [OrderRefl V] [IncOrd V] (dp : 
 @[rocq_alias gmap_view_both_validI_total]
 theorem auth_op_frag_validI_total [Sbi PROP] [OrderRefl V] [OrdIncN V] (dp : DFrac) (m : H V)
     k dq v :
-  ✓ (Auth dp m • Frag k dq v) ⊢
+  ✓ (HeapView.Auth dp m • Frag k dq v) ⊢
     ∃ v', ⌜✓ dp⌝ ∧ ⌜✓ dq⌝ ∧ ⌜get? m k = .some v'⌝ ∧
       ✓ v' ∧ v ≼ v' := by
   sbi_unfold; intro _; exact auth_op_frag_validN_total_iff
@@ -465,7 +465,7 @@ theorem singleton_validI [ORA V] (i : K) (x : V) :
 theorem heap_union_equiv_eqI [OFE V] (m m1 m2 : M V) :
     m ≡ m1 ∪ m2 ⊣⊢
       ∃ m1' m2', ⌜m = m1' ∪ m2'⌝ ∧ m1' ≡ m1 ∧ m2' ≡ m2 := by
-  sbi_unfold; intro _; exact _root_.PartialMap.union_dist_iff
+  sbi_unfold; intro _; exact PartialMap.union_dist_iff
 
 end heap
 

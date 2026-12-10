@@ -25,7 +25,8 @@ All sets are given the discrete Leibniz OFE, and as a consequence, is not relate
 OFE/ORA on the element type.
 -/
 
-open Iris Std ORA OFE LawfulSet
+namespace Iris
+open Iris.Std ORA OFE LawfulSet
 
 inductive DisjointLeibnizSet (S : Type _) where
   | valid : S → DisjointLeibnizSet S
@@ -473,3 +474,5 @@ below, and the `gset` typeclass instances / mixins are provided by the generic i
 #rocq_ignore gset_disj_ra_mixin "Provided by the `CMRA (DisjointLeibnizSet S)` instance."
 #rocq_ignore gset_disj_cmra_discrete "Provided by `ORA.Discrete (DisjointLeibnizSet S)`."
 #rocq_ignore gset_disj_ucmra_mixin "Provided by the `UCMRA (DisjointLeibnizSet S)` instance."
+
+end Iris

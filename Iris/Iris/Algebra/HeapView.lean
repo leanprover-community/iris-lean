@@ -35,10 +35,10 @@ It provides authoritative and fragmental ownership over heap elements with fract
 
 local stepindex Nat
 
-open Iris
+namespace Iris
 
 section heapView
-open Std PartialMap Heap OFE ORA
+open Iris.Std PartialMap Heap OFE ORA
 
 variable (K V : Type _) (H : Type _ → Type _) [LawfulPartialMap H K] [ORA V]
 
@@ -168,7 +168,7 @@ end heapView
 
 namespace HeapView
 
-open Heap OFE View One DFrac ORA PartialMap Std LawfulPartialMap
+open Iris.Std Heap OFE View One DFrac ORA PartialMap LawfulPartialMap
 
 variable {K V : Type _} {H : Type _ → Type _} [LawfulPartialMap H K] [ORA V]
 
@@ -724,7 +724,7 @@ end heapViewFunctor
 end HeapView
 
 section FiniteHeapView
-open Std PartialMap Heap OFE ORA HeapView
+open Iris.Std PartialMap Heap OFE ORA HeapView
 open One DFrac LawfulPartialMap Algebra
 
 variable {K V : Type _} {H : Type _ → Type _} [DecidableEq K] [LawfulFiniteMap H K] [ORA V]
@@ -825,3 +825,5 @@ theorem update_big_alloc (m1 m2 : H V) dq
       · rw [BigOpM.bigOpM_insert_eq _ _ Hm2]
 
 end FiniteHeapView
+
+end Iris
