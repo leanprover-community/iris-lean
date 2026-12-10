@@ -35,10 +35,10 @@ It provides authoritative and fragmental ownership over heap elements with fract
 
 local stepindex Nat
 
-open Iris
+namespace Iris
 
 section heapView
-open Std PartialMap Heap OFE ORA
+open Iris.Std PartialMap Heap OFE ORA
 
 variable (K V : Type _) (H : Type _ → Type _) [LawfulPartialMap H K] [ORA V]
 
@@ -168,7 +168,7 @@ end heapView
 
 namespace HeapView
 
-open Heap OFE View One DFrac ORA PartialMap Std LawfulPartialMap
+open Iris.Std Heap OFE View One DFrac ORA PartialMap LawfulPartialMap
 
 variable {K V : Type _} {H : Type _ → Type _} [LawfulPartialMap H K] [ORA V]
 
@@ -689,7 +689,7 @@ instance {T} [RFunctor T] :
     rw (config := { occs := .pos [2] }) [<- (View.map_id x)]
     refine OFE.eq_dist.mpr (fun n => View.map_ne x (fun a => ?_) (fun b => ?_))
     · exact (COFE.OFunctor.map_id (F := PartialMapOF H T) a).dist
-    · refine OFE.Dist.trans ?_ (map_id _ b).dist
+    · refine OFE.Dist.trans ?_ (LawfulPartialMap.map_id (m := b)).dist
       apply PartialMap.map_ne
       exact fun _ => ⟨rfl, (RFunctor.map_id _).dist⟩
   map_comp f g f' g' x := by
@@ -699,7 +699,7 @@ instance {T} [RFunctor T] :
     · exact (inferInstance : URFunctor (PartialMapOF H T)).map_comp _ _ _ _ a
     · simp only [Prod.mapC, ORA.Hom.id, PartialMap.mapC]
       refine .trans ?_ (PartialMap.map_compose _ _ _ _)
-      refine congrArg (PartialMap.map _ · _) ?_
+      refine congrArg (PartialMap.map · _) ?_
       rw [Prod.map_comp_map]
       refine funext fun p => ?_
       exact Prod.ext rfl (RFunctor.map_comp _ _ _ _ p.2)
@@ -724,7 +724,7 @@ end heapViewFunctor
 end HeapView
 
 section FiniteHeapView
-open Std PartialMap Heap OFE ORA HeapView
+open Iris.Std PartialMap Heap OFE ORA HeapView
 open One DFrac LawfulPartialMap Algebra
 
 variable {K V : Type _} {H : Type _ → Type _} [DecidableEq K] [LawfulFiniteMap H K] [ORA V]
@@ -825,3 +825,5 @@ theorem update_big_alloc (m1 m2 : H V) dq
       · rw [BigOpM.bigOpM_insert_eq _ _ Hm2]
 
 end FiniteHeapView
+
+end Iris

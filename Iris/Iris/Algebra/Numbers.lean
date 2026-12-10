@@ -28,6 +28,8 @@ local stepindex Nat
 
 open Std
 
+namespace Iris
+
 class IdentityFree (α : Type _) [Add α] where
   id_free {a b : α} : ¬ Add.add a b = a
 
@@ -49,7 +51,7 @@ theorem LeftCancelAdd.cancel_right {x₁ x₂ y : α} [Add α] [LeftCancelAdd α
 /- Constant core -/
 namespace CommMonoidLike
 
-open Iris Iris.OFE Add Zero One Associative Commutative LawfulLeftIdentity ORA
+open OFE Add Zero One Associative Commutative LawfulLeftIdentity ORA
 
 variable [OFE α] [OFE.Discrete α]
 variable [Add α] [Associative (α := α) (· + ·)] [Commutative (α := α) (· + ·)]
@@ -145,7 +147,7 @@ end CommMonoidLike
 /- Universal core -/
 namespace OrdCommMonoidLike
 
-open Iris Iris.OFE Add Zero One Associative Commutative LawfulLeftIdentity ORA IdempotentOp
+open OFE Add Zero One Associative Commutative LawfulLeftIdentity ORA IdempotentOp
 
 variable [OFE α] [OFE.Discrete α]
 variable [Add α] [Associative (α := α) (· + ·)] [Commutative (α := α) (· + ·)]
@@ -247,7 +249,7 @@ end OrdCommMonoidLike
 /- NoCore core -/
 namespace PosCommMonoidLike
 
-open Iris Iris.OFE Add Zero One Associative Commutative LawfulLeftIdentity ORA
+open OFE Add Zero One Associative Commutative LawfulLeftIdentity ORA
 
 variable [OFE α] [OFE.Discrete α]
 variable [Add α] [Associative (α := α) (· + ·)] [Commutative (α := α) (· + ·)]
@@ -309,8 +311,6 @@ wrapped in custom structures:
 - (ℤ, max): `MaxInt`
 - (ℕ, min): `MinNat`
 -/
-
-namespace Iris
 
 section MaxNat
 open ORA

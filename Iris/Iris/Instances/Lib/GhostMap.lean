@@ -32,7 +32,7 @@ variable [LawfulFiniteMap H K] [GhostMapG GF K V H]
 
 @[rocq_alias ghost_map_auth]
 def ghost_map_auth (γ : GName) (dq : DFrac) (m : H V) : IProp GF :=
-  iOwn (E := GhostMapG.elem) γ (Auth dq (Std.PartialMap.map (fun x ↦ toAgree ⟨x⟩) m))
+  iOwn (E := GhostMapG.elem) γ (HeapView.Auth dq (Std.PartialMap.map (fun x ↦ toAgree ⟨x⟩) m))
 
 #rocq_ignore ghost_map_auth_def "Not needed"
 #rocq_ignore ghost_map_auth_aux "Not needed"
@@ -206,7 +206,7 @@ theorem ghost_map_alloc_strong [DecidableEq K] (P : GName → Prop) (m : H V) :
   unfold ghost_map_elem ghost_map_auth
   iintro %Hinf
   imod iOwn_alloc_strong (E := GhostMapG.elem)
-    (Auth (DFrac.own 1) (V := Agree (DiscreteO V)) (∅ : H _)) P Hinf with ⟨%γ, %HP, G⟩
+    (HeapView.Auth (DFrac.own 1) (V := Agree (DiscreteO V)) (∅ : H _)) P Hinf with ⟨%γ, %HP, G⟩
   · simpa only [auth_valid_iff] using DFrac.valid_own_one
   · iexists γ; iframe %HP
     iapply BIUpdate.mono <| sep_mono_right <| bigOpM_iOwn_entail γ _ m

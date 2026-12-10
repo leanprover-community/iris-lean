@@ -17,7 +17,8 @@ local stepindex Nat
 
 /-! ## The multiset union ORA -/
 
-open Iris Std ORA OFE
+namespace Iris
+open Iris.Std ORA OFE
 
 @[grind!, rocq_alias gmultisetO, rocq_alias gmultisetR, rocq_alias gmultisetUR]
 inductive LeibnizMultiSet (MS : Type _) where
@@ -135,3 +136,5 @@ theorem bigOpMS_singletons (X : MS) :
   | disjUnion_singleton a X ih => rw [BigOpMS.bigOpMS_insert, ih, op_disjUnion]
 
 end LeibnizMultiSet
+
+end Iris
