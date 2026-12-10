@@ -20,7 +20,7 @@ The authoritative camera has 2 types of elements:
 
 local stepindex Nat
 
-open Iris
+namespace Iris
 
 open OFE ORA UORA View
 
@@ -200,7 +200,7 @@ instance {a b1 b2 : A} [h : IsOp d a b1 b2] :
 #rocq_ignore auth_frag_sep_homomorphism "Found by typeclass inference from the View.Frag instance"
 
 section BigOp
-open Algebra Std
+open Algebra Iris.Std
 
 @[rocq_alias big_opL_auth_frag]
 theorem bigOpL_frag (g : Nat → C → A) (l : List C) :
@@ -703,3 +703,5 @@ instance instRFunctorContractiveAuthRF {T : COFE.OFunctorPre} [URFunctorContract
     apply View.map_ne <;> apply URFunctorContractive.map_contractive.1 h
 
 end Auth
+
+end Iris

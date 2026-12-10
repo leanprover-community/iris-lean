@@ -18,7 +18,7 @@ public import Iris.Algebra.LocalUpdates
 
 local stepindex Nat
 
-open Iris
+namespace Iris
 
 abbrev ViewRel (A B : Type _) := Nat → A → B → Prop
 
@@ -499,7 +499,7 @@ instance {b b1 b2 : B} [h : IsOp d b b1 b2] :
   is_op := by rw [h.is_op]; exact frag_op_eq
 
 section BigOp
-open Algebra Std
+open Algebra Iris.Std
 
 @[rocq_alias view_frag_sep_homomorphism]
 instance : MonoidHomomorphism ORA.op ORA.op unit unit (· = ·) (Frag : B → View R) where
@@ -874,7 +874,7 @@ theorem auth_one_op_frag_updateP {Pab : A → B → Prop}
     obtain ⟨_, a0, He', Hrel'⟩ := H
     have Hrel : R n a (b • bf) := by
       apply IsViewRel.mono_inc Hrel' (toAgree.inj He').symm _ n.le_refl
-      apply Iris.OFE.Dist.to_incN
+      apply OFE.Dist.to_incN
       refine comm.dist.trans (.trans ?_ comm.dist)
       refine op_ne.ne ?_
       exact (unit_left_id_dist b).symm
@@ -883,7 +883,7 @@ theorem auth_one_op_frag_updateP {Pab : A → B → Prop}
     · exists a'; exists b'
     · refine ⟨a', .rfl, ?_⟩
       apply IsViewRel.mono_inc Hrel'' .rfl _ n.le_refl
-      apply Iris.OFE.Dist.to_incN
+      apply OFE.Dist.to_incN
       refine comm.dist.trans (.trans ?_ comm.dist)
       refine op_ne.ne <| unit_left_id_dist b'
   · letI _ := own_whole_exclusive
@@ -998,7 +998,7 @@ theorem auth_alloc (Hup : ∀ n bf, R n a bf → R n a (b • bf)) :
     refine ⟨Hq, a', Hag, ?_⟩
     have HR' := IsViewRel.mono_inc HR (toAgree.inj Hag).symm (incN_op_right n unit bf) n.le_refl
     apply IsViewRel.mono_inc (Hup n bf HR') (toAgree.inj Hag) ?_ n.le_refl
-    apply Iris.OFE.Dist.to_incN
+    apply OFE.Dist.to_incN
     refine comm.dist.trans (.trans ?_ comm.dist)
     refine op_ne.ne ?_
     exact (unit_left_id_dist _)
@@ -1009,7 +1009,7 @@ theorem auth_alloc (Hup : ∀ n bf, R n a bf → R n a (b • bf)) :
     have Heq  := Agree.toAgree_includedN.mp ⟨ag, Hag.symm⟩
     have HR' := IsViewRel.mono_inc Hrel Heq.symm (incN_op_right n unit bf) n.le_refl
     apply IsViewRel.mono_inc (Hup _ _ HR') Heq ?_ n.le_refl
-    apply Iris.OFE.Dist.to_incN
+    apply OFE.Dist.to_incN
     refine comm.dist.trans (.trans ?_ comm.dist)
     refine op_ne.ne ?_
     exact (unit_left_id_dist _)
@@ -1152,3 +1152,5 @@ def mapC [OFE A] [UORA B] [OFE A'] [UORA B']
 end ViewMap
 
 end View
+
+end Iris

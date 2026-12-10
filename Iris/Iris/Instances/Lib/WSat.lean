@@ -82,7 +82,7 @@ def ownD (S : PosSet) : IProp GF :=
 abbrev liftInv (I : InvMap (IProp GF)) := map toAgree (map invariant_unfold I)
 
 abbrev invMap (I : InvMap (IProp GF)) : InvMapF.ap (IProp GF) :=
-  Auth (own 1) (liftInv I)
+  HeapView.Auth (own 1) (liftInv I)
 
 @[rocq_alias wsat]
 def wsat : IProp GF := iprop(
@@ -354,7 +354,7 @@ theorem ownI_alloc_open [W : WsatGS GF] (φ : Pos → Prop) (P : IProp GF)
 @[rocq_alias wsat_alloc]
 theorem wsat_alloc [instWp : WsatGpreS GF] :
     ⊢ |==> ∃ (W : WsatGS GF), wsat (W := W) ∗ ownE ⊤ := by
-  imod (iOwn_alloc (E := instWp.inv) (Auth (.own 1) ∅) auth_one_valid) with ⟨%γ, H⟩
+  imod (iOwn_alloc (E := instWp.inv) (HeapView.Auth (.own 1) ∅) auth_one_valid) with ⟨%γ, H⟩
   imod (iOwn_alloc (E := instWp.enabled) (valid ⊤) ⟨⟩) with ⟨%γe, He⟩
   imod (iOwn_alloc (E := instWp.disabled) (valid ∅) ⟨⟩) with ⟨%γd, Hd⟩
   imodintro

@@ -21,13 +21,14 @@ meta import Iris.Std.RocqPorting
 
 local stepindex Nat
 
-open Iris Std
+namespace Iris
+open Iris.Std
 
 section OFE
 
 open OFE
 
-namespace PartialMap
+namespace Std.PartialMap
 
 @[rocq_alias gmap_ofe_mixin, rocq_alias gmapO]
 instance instOFE [LawfulPartialMap M K] [OFE V] : OFE (M V) where
@@ -187,7 +188,7 @@ theorem union_dist_iff [LawfulPartialMap M K] [OFE V] {n : Nat} {m m₁ m₂ : M
       LawfulPartialMap.get?_filter, LawfulPartialMap.get?_zipWith]
     cases get? m k <;> cases get? m₁ k <;> cases get? m₂ k <;> simp_all
 
-open Iris.Algebra in
+open Algebra in
 @[rocq_alias big_opM_ne_2]
 theorem bigOpM_dist_2 [LawfulFiniteMap M' K] [OFE M] [MonoidOps op unit] [OFE V]
     {Φ Ψ : K → V → M} {m₁ m₂ : M' V} {n : Nat} (hm : m₁ ≡{n}≡ m₂)
@@ -224,7 +225,7 @@ def chain [LawfulPartialMap M K] [OFE V] (k : K) (c : Chain (M V)) : Chain (Opti
 theorem chain_get [LawfulPartialMap M K] [OFE V] (k : K) (c : Chain (M V)) :
     (chain k c) i = get? (c i) k := by simp [chain]
 
-end PartialMap
+end Std.PartialMap
 
 @[rocq_alias gmap_compl, rocq_alias gmap_cofe]
 instance Heap.instCOFE [LawfulPartialMap M K] [COFE V] : COFE (M V) where
@@ -959,8 +960,7 @@ theorem map_mono [ORA V'] (f : V → V') (hf : ∀ x y : V, x ≼ y → f x ≼ 
   obtain ⟨z, hz⟩ := Option.map_mono f hf (lookup_inc.mp Hinc i)
   exact ⟨z, by rw [get?_map, get?_map, hz]⟩
 
-open Iris.Algebra in
-open Classical in
+open Algebra Classical in
 @[rocq_alias big_opM_singletons]
 theorem bigOpM_singletons {M' : Type _ → Type _} {K V : Type _}
     [LawfulFiniteMap M' K] [ORA V] (m : M' V) :
@@ -971,8 +971,7 @@ theorem bigOpM_singletons {M' : Type _ → Type _} {K V : Type _}
     rw [BigOpM.bigOpM_insert_eq _ x hi, ih]
     exact (equiv_iff_eq.mp (Heap.insert_equiv_singleton_op_singleton hi)).symm
 
-open Iris.Algebra in
-open Classical in
+open Algebra Classical in
 @[rocq_alias big_opS_gset_to_gmap, rocq_alias big_opS_gset_to_gmap_L]
 theorem bigOpS_ofSet {A S : Type _} [LawfulFiniteSet S A] {M' : Type _ → Type _}
     {V : Type _} [LawfulFiniteMap M' A] [ORA V] (a : V) (s : S) :
@@ -1307,50 +1306,41 @@ section HeapFunctor
 
 variable {K} (H : Type _ → Type _) [LawfulPartialMap H K]
 
-namespace PartialMap
-open ORA
-
-def map (f : α → β) : H α → H β := PartialMap.bindAlter (fun _ a => some <| f a)
+namespace Std.PartialMap
+open ORA LawfulPartialMap Std.PartialMap
 
 @[rocq_alias map_fmap_ne, rocq_alias gmap_fmap_ne]
-instance [OFE α] [OFE β] {f : α → β} [hne : OFE.NonExpansive f] : OFE.NonExpansive (map H f) where
+instance [OFE α] [OFE β] {f : α → β} [hne : OFE.NonExpansive f] :
+    OFE.NonExpansive (map (M := H) f) where
   ne := by
     simp only [HasDist.dist, OFE.Dist, Option.Forall₂, map, get?_bindAlter, Option.bind]
     refine fun n m1 m2 => forall_imp fun k => ?_
     cases get? m1 k <;> cases get? m2 k <;> simp
     apply OFE.NonExpansive.ne
 
-theorem map_id [OFE α] (a : H α) :
-    PartialMap.map H id a = a := OFE.eq_dist.mpr <| by
-  intro n x
-  simp [PartialMap.map, get?_bindAlter, Option.bind]
-  rcases get? a x <;> simp
-
 @[rocq_alias gmapO_map]
 def mapO [OFE α] [OFE β] (f : α -n> β) : OFE.Hom (H α) (H β) where
-  f := map H f
+  f := map f
   ne := inferInstance
 
 @[rocq_alias gmap_fmap_ne_ext, rocq_alias gmapO_map_ne]
-theorem map_ne [OFE α] [OFE β] (f g : α -> β) {heq : f ≡{n}≡ g} : map H f m ≡{n}≡ map H g m := by
+theorem map_ne [OFE α] [OFE β] (f g : α -> β) {heq : f ≡{n}≡ g} :
+    map (M := H) f m ≡{n}≡ map g m := by
   simp [HasDist.dist, OFE.Dist, Option.Forall₂, map, get?_bindAlter]
   intro k
   cases get? m k <;> simp
   exact heq _
 
 theorem map_compose [OFE α] [OFE β] [OFE γ] (f : α -> β) (g : β -> γ) m :
-    map H (g.comp f) m = map H g (map H f m) := OFE.eq_dist.mpr <| by
+    map (M := H) (g.comp f) m =
+      map g (map (M := H) f m) := OFE.eq_dist.mpr <| by
   intro n k
   simp [map, get?_bindAlter]
   cases get? m k <;> simp
 
-theorem get?_map (f : α → β) (m : H α) (k : K) : get? (map H f m) k = (get? m k).map f := by
-  simp only [map, get?_bindAlter]
-  cases get? m k <;> rfl
-
 @[rocq_alias gmap_fmap_cmra_morphism]
 def mapC [ORA α] [ORA β] (f : α -C> β) : Hom (H α) (H β) where
-  f := PartialMap.map H f
+  f := map (M := H) f
   ne := inferInstance
   validN {n x} := by
     simp only [map, ValidN, Heap.validN, optionValidN]
@@ -1391,8 +1381,8 @@ instance {F} [COFE.OFunctor F] : COFE.OFunctor (PartialMapOF H F) where
     apply map_ne
     apply COFE.OFunctor.map_ne.ne <;> simp_all
   map_id x := by
-    refine .trans ?_ (map_id H x)
-    exact congrArg (map H · x) (funext fun a => COFE.OFunctor.map_id a)
+    refine .trans ?_ map_id
+    exact congrArg (map · x) (funext fun a => COFE.OFunctor.map_id a)
   map_comp f g f' g' m := OFE.eq_dist.mpr <| by
     simp [mapO, map]
     intro n x
@@ -1415,8 +1405,8 @@ instance {F} [RFunctor F] : URFunctor (PartialMapOF H F) where
     apply map_ne
     apply RFunctor.map_ne.ne <;> simp_all
   map_id x := by
-    refine .trans ?_ (map_id H x)
-    exact congrArg (map H · x) (funext fun a => RFunctor.map_id a)
+    refine .trans ?_ map_id
+    exact congrArg (map · x) (funext fun a => RFunctor.map_id a)
   map_comp f g f' g' m := OFE.eq_dist.mpr <| by
     simp [mapC, map]
     intro n x
@@ -1439,4 +1429,8 @@ instance {F} [RFunctorContractive F] : URFunctorContractive (PartialMapOF H F) w
 #rocq_ignore gmapRF "Found by typeclass inference"
 #rocq_ignore gmapRF_contractive "Found by typeclass inference"
 
-end PartialMap
+end Std.PartialMap
+
+end HeapFunctor
+
+end Iris
