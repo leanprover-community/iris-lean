@@ -330,12 +330,12 @@ instance sbiUnfold_later [hP : SbiUnfold clo P Pi] :
     refine siPure_mono_bi (biEntails_of_iff fun n => ?_)
     match n with
     | 0 =>
-      refine ⟨fun _ m hm => ?_, fun _ => trivial⟩
+      refine later_holds_zero.trans ⟨fun _ m hm => ?_, fun _ => trivial⟩
       match m with
       | 0 => exact trivial
       | _ + 1 => omega
     | _ + 1 =>
-      refine ⟨fun hh m hm => ?_, fun hh k hk => hh (k + 1) (by omega)⟩
+      refine later_holds_succ.trans ⟨fun hh m hm => ?_, fun hh k hk => hh (k + 1) (by omega)⟩
       match m with
       | 0 => exact trivial
       | _ + 1 => exact hh _ (by omega)

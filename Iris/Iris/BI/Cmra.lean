@@ -256,9 +256,9 @@ def _root_.SiProp.cmraOrder (a b : A) : SiProp where
 instance _root_.SiProp.cmraOrder_timeless [ORA.Discrete A] {a b : A} :
     Timeless (SiProp.cmraOrder a b) where
   timeless := fun n h => by
-    cases n with
-    | zero => left; trivial
-    | succ n => right; exact ordN_of_ord _ (discrete_ord (ord0_of_ordN h))
+    rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
+    · exact .inl SiProp.later_zero
+    · exact .inr (ordN_of_ord _ (discrete_ord (ord0_of_ordN ((SiProp.later_isSucc hk).mp h))))
 
 /-- The internal order `a ≼ₒ b`, holding at step index `n` when `a ≼ₒ{n} b`; ownership is
 monotone along it (`ownM_mono`). -/

@@ -6,48 +6,48 @@ Authors: Markus de Medeiros
 module
 
 public import Iris.Algebra.CMRA
-public import Iris.Algebra.StepIndexFinite
 
 @[expose] public section
-
-local stepindex Nat
 
 namespace Iris
 open ORA
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 -- EXPERIMENT: UPred Leibniz by construction
 -- https://leanprover.zulipchat.com/#narrow/channel/490604-iris-lean/topic/Bi-entailment.20and.20generalized.20rewriting/with/565019365
 @[ext]
-structure ValidAt (M : Type _) [UORA M] (n : Nat) where
+structure ValidAt (M : Type _) [UORA M] (n : SI) where
   val : M
   property : ✓{n} val
 
-instance {M : Type _} [UORA M] {n : Nat} : CoeOut (ValidAt M n) M where
+instance {M : Type _} [UORA M] {n : SI} : CoeOut (ValidAt M n) M where
   coe := (·.val)
 
-def ValidAt.le {M : Type _} [UORA M] {n m : Nat} (Hle : m ≤ n) : ValidAt M n → ValidAt M m :=
+def ValidAt.le {M : Type _} [UORA M] {n m : SI} (Hle : m ≤ n) : ValidAt M n → ValidAt M m :=
   fun v => ⟨v.val, validN_of_le Hle v.property⟩
 
 @[simp]
-theorem ValidAt.le_val {M : Type _} [UORA M] {n m : Nat} {Hle : m ≤ n} {v : ValidAt M n} :
+theorem ValidAt.le_val {M : Type _} [UORA M] {n m : SI} {Hle : m ≤ n} {v : ValidAt M n} :
   (v.le Hle).val = v.val := by rfl
 
 @[simp]
-theorem ValidAt.le_rfl {M : Type _} [UORA M] {n : Nat} {Hle : n ≤ n} {v : ValidAt M n} :
+theorem ValidAt.le_rfl {M : Type _} [UORA M] {n : SI} {Hle : n ≤ n} {v : ValidAt M n} :
   v.le Hle = v := by rfl
 
 /-- The data of a UPred object is an indexed proposition over M (Bundled version) -/
 @[ext, rocq_alias uPred]
 structure UPred (M : Type _) [UORA M] where
-  holds : (n : Nat) → ValidAt M n → Prop
+  holds : (n : SI) → ValidAt M n → Prop
   mono {n1 n2} {x1 : ValidAt M n1} {x2 : ValidAt M n2} :
     holds n1 x1 → (x1 : M) ≼ₒ{n2} (x2 : M) → (Hle : n2 ≤ n1) → holds n2 x2
 
-def UPred.holds_unpacked {M : Type _} [UORA M] (P : UPred M) (n : Nat) (x : M) (Hx : ✓{n} x) :
+def UPred.holds_unpacked {M : Type _} [UORA M] (P : UPred M) (n : SI) (x : M) (Hx : ✓{n} x) :
     Prop :=
   P.holds n ⟨x, Hx⟩
 
-theorem UPred.mono_unpacked {M : Type _} [UORA M] (P : UPred M) {n1 n2 : Nat} {x1 x2 : M}
+theorem UPred.mono_unpacked {M : Type _} [UORA M] (P : UPred M) {n1 n2 : SI} {x1 x2 : M}
     (Hx1 : ✓{n1} x1) (Hx2 : ✓{n2} x2) (HP : P.holds_unpacked n1 x1 Hx1) (Hxle : x1 ≼ₒ{n2} x2)
     (Hle : n2 ≤ n1) : P.holds_unpacked n2 x2 Hx2 :=
   P.mono HP Hxle Hle
@@ -55,7 +55,7 @@ theorem UPred.mono_unpacked {M : Type _} [UORA M] (P : UPred M) {n1 n2 : Nat} {x
 /-- The definition of UPred is equivalent to separately proving pointwise down-closure,
 non-expansivity, and monotonicity. -/
 @[rocq_alias uPred_alt]
-theorem uPred_alt {M : Type _} [UORA M] (P : Nat → M → Prop) :
+theorem uPred_alt {M : Type _} [UORA M] (P : SI → M → Prop) :
     (∀ {n1 n2} {x1 x2 : M}, P n1 x1 → x1 ≼ₒ{n1} x2 → n2 ≤ n1 → P n2 x2) ↔
     ((∀ {x : M} {n1 n2}, n2 ≤ n1 → P n1 x → P n2 x) ∧
      (∀ {n} {x1 x2 : M}, x1 ≡{n}≡ x2 → ∀ m, m ≤ n → (P m x1 ↔ P m x2)) ∧
@@ -64,15 +64,15 @@ theorem uPred_alt {M : Type _} [UORA M] (P : Nat → M → Prop) :
   · intro H
     refine ⟨fun Hle HP => H HP .rfl Hle, ?_, ?_⟩
     · refine fun He m Hm => ⟨fun HP => ?_, fun HP => ?_⟩
-      · exact H HP (ordN_of_dist_of_ordN (He.le Hm) .rfl) (Nat.le_refl _)
-      · exact H HP (ordN_of_dist_of_ordN (He.le Hm).symm .rfl) (Nat.le_refl _)
-    · exact fun Hinc m Hm HP => H HP (ordN_of_ordN_le Hm Hinc) (Nat.le_refl _)
+      · exact H HP (ordN_of_dist_of_ordN (He.le Hm) .rfl) SIdx.le_refl
+      · exact H HP (ordN_of_dist_of_ordN (He.le Hm).symm .rfl) SIdx.le_refl
+    · exact fun Hinc m Hm HP => H HP (ordN_of_ordN_le Hm Hinc) SIdx.le_refl
   · refine fun ⟨Hdc, _, Hmono⟩ n1 n2 x1 x2 HP Hinc Hle => ?_
-    exact Hmono (ordN_of_ordN_le Hle Hinc) n2 (Nat.le_refl _) (Hdc Hle HP)
+    exact Hmono (ordN_of_ordN_le Hle Hinc) n2 SIdx.le_refl (Hdc Hle HP)
 
 instance [UORA M] : Inhabited (UPred M) := ⟨fun _ _ => True, fun _ _ _ => ⟨⟩⟩
 
-instance [UORA M] : CoeFun (UPred M) (fun _ => (n : Nat) → ValidAt M n → Prop) where
+instance [UORA M] : CoeFun (UPred M) (fun _ => (n : SI) → ValidAt M n → Prop) where
   coe x := x.holds
 
 section UPred
@@ -91,9 +91,9 @@ instance : OFE (UPred M) where
   eq_dist' {P Q} := by
     refine ⟨fun h _ _ _ _ _ => h ▸ Iff.rfl, fun h => ?_⟩
     ext n e
-    exact h n n e.val (Nat.le_refl n) e.property
+    exact h n n e.val SIdx.le_refl e.property
   dist_lt Hdist Hlt _ _ Hle Hvalid :=
-    Hdist _ _ (Nat.le_trans Hle (Nat.le_of_succ_le Hlt)) Hvalid
+    Hdist _ _ (SIdx.le_trans Hle (SIdx.lt_le_incl Hlt)) Hvalid
 
 #rocq_ignore uPred_equiv' "Inlined in the `OFE` construction"
 #rocq_ignore uPred_equiv "Not needed"
@@ -104,30 +104,40 @@ instance : OFE (UPred M) where
 
 @[rocq_alias uPred_ne]
 theorem uPred_ne {P : UPred M} {n} {m₁ m₂ : ValidAt M n} (H : (m₁ : M) ≡{n}≡ (m₂ : M)) : P n m₁ ↔ P n m₂ :=
-  ⟨fun H' => P.mono H' H.to_ordN .refl, fun H' => P.mono H' H.symm.to_ordN .refl⟩
+  ⟨fun H' => P.mono H' H.to_ordN SIdx.le_refl, fun H' => P.mono H' H.symm.to_ordN SIdx.le_refl⟩
 
 #rocq_ignore uPred_proper "OFE is Leibniz; use equality"
 
 @[rocq_alias uPred_holds_ne]
 theorem uPred_holds_ne {P Q : UPred M} {n₁ n₂} {x : M}
     (HPQ : P ≡{n₂}≡ Q) (Hn : n₂ ≤ n₁) (Hx : ✓{n₂} x) (Hx' : ✓{n₁} x) (HQ : Q n₁ ⟨x, Hx'⟩) : P n₂ ⟨x, Hx⟩ :=
-  (HPQ _ _ .refl Hx).mpr (Q.mono HQ .rfl Hn)
+  (HPQ _ _ SIdx.le_refl Hx).mpr (Q.mono HQ .rfl Hn)
 
 @[rocq_alias uPred_cofe]
 instance : IsCOFE (UPred M) where
-  lbcompl := (·.elim)
-  conv_lbcompl := (·.elim)
-  lbcompl_ne := (·.elim)
   compl c := {
     holds n x := ∀ n', (Hle : n' ≤ n) → (c n') n' (x.le Hle)
     mono {n1 n2 x1 x2 HP Hx12 Hn12 n3 Hn23} := by
-      refine mono _ (HP n3 (Nat.le_trans Hn23 Hn12)) ?_ .refl
+      refine mono _ (HP n3 (SIdx.le_trans Hn23 Hn12)) ?_ SIdx.le_refl
       exact Hx12.le Hn23
   }
   conv_compl {n c i x} Hin Hv := by
-    refine .trans ?_ (c.cauchy Hin _ _ .refl Hv).symm
-    refine ⟨fun H => H _ .refl, fun H n' Hn' => ?_⟩
-    exact (c.cauchy Hn' _ _ .refl _).mp (mono _ H .rfl Hn')
+    refine .trans ?_ (c.cauchy Hin _ _ SIdx.le_refl Hv).symm
+    refine ⟨fun H => H _ SIdx.le_refl, fun H n' Hn' => ?_⟩
+    exact (c.cauchy Hn' _ _ SIdx.le_refl _).mp (mono _ H .rfl Hn')
+  lbcompl _ c := {
+    holds k x := ∀ p hp, (Hle : p ≤ k) → (c.bchain p hp) p (x.le Hle)
+    mono HP Hx12 Hn12 p hp Hle :=
+      mono _ (HP p hp (SIdx.le_trans Hle Hn12)) (Hx12.le Hle) SIdx.le_refl
+  }
+  conv_lbcompl {n} _ c {m} hm k x hk hv := by
+    have hkn := SIdx.le_lt_trans hk hm
+    refine .trans ?_ (c.bcauchy hkn hm hk k x SIdx.le_refl hv).symm
+    refine ⟨fun H => H _ hkn SIdx.le_refl, fun H p hp hpk => ?_⟩
+    exact (c.bcauchy hp hkn hpk p _ SIdx.le_refl _).mp (mono _ H .rfl hpk)
+  lbcompl_ne _ _ _ _ H _ _ hk _ :=
+    forall_congr' fun p => forall_congr' fun hp => forall_congr' fun hpk =>
+      H p hp p _ (SIdx.le_trans hpk hk) _
 
 #rocq_ignore uPred_compl "Inlined in the `IsCOFE` construction"
 
@@ -172,6 +182,19 @@ instance instUPredOFunctorContractive [URFunctorContractive F] : COFE.OFunctorCo
     refine uPred_ne (P := P) <|
       ((URFunctorContractive.map_contractive.1 (x := (x.snd, x.fst)) (y := (y.snd, y.fst))) ?_ a).le Hmn
     exact fun m Hm => ⟨(HKL m Hm).2, (HKL m Hm).1⟩
+
+def COFE.Truncation.uPred (K : LimitCut) : COFE.Truncation K (UPred M) where
+  truncate := ⟨fun P => ⟨fun n x => ∀ m, K.mem m → (Hle : m ≤ n) → P m (x.le Hle),
+    fun HP Hx Hn m hm Hle => P.mono (HP m hm (SIdx.le_trans Hle Hn)) (Hx.le Hle) SIdx.le_refl⟩,
+    ⟨fun _ _ _ H _ _ Hk _ => forall₃_congr fun _ _ Hle => H _ _ (SIdx.le_trans Hle Hk) _⟩⟩
+  conv P _ hm _ _ hk _ := ⟨fun H => H _ (K.down hk hm) SIdx.le_refl, fun H _ _ Hle => P.mono H .rfl Hle⟩
+  truncated _ _ H := OFE.eq_dist.mpr fun _ _ _ _ _ =>
+    forall₃_congr fun m hm _ => H m hm m _ SIdx.le_refl _
+
+instance instTruncatableUPred : COFE.Truncatable (UPred M) := ⟨.uPred⟩
+
+instance instOFunctorTruncatableUPredOF [URFunctor F] : COFE.OFunctorTruncatable (UPredOF F) :=
+  ⟨fun _ => .uPred _⟩
 
 end UPred
 
