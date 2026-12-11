@@ -192,16 +192,14 @@ theorem lfp_tp_intro (G : (α → PROP) → (α → PROP)) (x : α) :
   iframe HF
   iintro %Ms
   rw [disjUnion_empty_right]
-  -- FIXME(#758): iinduction does not work
-  induction Ms using multiset_ind with
+  iinduction Ms using multiset_ind with
   | empty => iintro _; iapply lfp_tp_empty
   | disjUnion_singleton M Ms IHM =>
     iintro HMs
     icases BigSepMS.bigSepMS_insert $$ HMs with ⟨HM, HMs⟩
     iapply lfp_tp_disjUnion G $$ [HM]
     · iapply lfp_tp_singleton G M $$ HM
-    irevert HMs
-    exact IHM
+    iapply IHM $$ HMs
 
 end lfp_tp_lemmas
 
