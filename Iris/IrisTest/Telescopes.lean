@@ -19,7 +19,8 @@ variable {PROP : Type} [inst : BI PROP] {TT : Tele.{0}}
 
 /- Delaboration of the empty telescope. -/
 /-- info: ⟦tele⟧ : Tele -/
-#guard_msgs in #check ⟦tele⟧
+#guard_msgs in
+#check ⟦tele⟧
 
 /- Delaboration of a telescope with multiple explicitly typed dependent binders. -/
 /-- info: ⟦tele (n : Nat) (b : Bool) (s : String)⟧ : Tele -/
@@ -49,11 +50,13 @@ set_option pp.universes true in
 /- Delaboration of a telescope with dependent binders. -/
 set_option linter.unusedVariables false in
 /-- info: ⟦tele (n : Nat) (f : Fin n)⟧ : Tele -/
-#guard_msgs in #check ⟦tele (n : Nat) (f : Fin n)⟧
+#guard_msgs in
+#check ⟦tele (n : Nat) (f : Fin n)⟧
 
 /- Delaboration of `Tele.Arg.nil` -/
 /-- info: ⟦tele_arg⟧ : ⟦tele⟧.Arg -/
-#guard_msgs in #check ⟦tele_arg⟧
+#guard_msgs in
+#check ⟦tele_arg⟧
 
 /- Delaboration of `Tele.Arg.cons` -/
 /-- info: ⟦tele_arg 3, true⟧ : ⟦tele (x : Nat) (x : Bool)⟧.Arg -/
