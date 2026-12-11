@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2022 Lars König. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Lars König, Mario Carneiro, Michael Sammler, Alvin Tang
 -/
@@ -14,7 +14,8 @@ public import Iris.ProofMode.Tactics.Trivial
 namespace Iris.ProofMode
 
 public section
-open BI Std
+
+open BI Iris.Std
 
 @[rocq_alias tac_impl_intro_drop]
 theorem imp_intro_drop [BI PROP] {P Q A1 A2 : PROP}
@@ -75,7 +76,7 @@ theorem wand_intro_spatial [BI PROP] {P Q A1 A2 : PROP}
   "Functionality shared with the case destruction pattern for clearing"
 
 public meta section
-open Lean Elab Tactic Meta Qq BI Std
+open Lean Elab Tactic Meta Qq BI Iris.Std
 
 /--
   Used by `iIntroCore` for the pure and quantifier cases.
@@ -188,7 +189,7 @@ partial def iIntroCore {u} {prop : Q(Type u)} {bi : Q(BI $prop)}
           fun hyps' goal' fvars => withoutFVars (u := 0) fvars
             <| iIntroCore hyps' goal' ((ref, .clear selPats) :: pats) k
       | ⟨true, s⟩ :: selPats =>
-        let res ← s.resolveOne hyps >>= iFrame hyps Q
+        let res ← s.resolveOne hyps .bottomToTop >>= iFrame hyps Q
         res.finish (iIntroCore · · ((ref, .clear selPats) :: pats) k)
     | .intro ⟨_, .pure pat⟩ =>
       iIntroCoreForallIntro hyps pat Q none fun _ _ hyps' B =>
@@ -237,7 +238,15 @@ elab "iintro " pats:(colGt ppSpace introPat)* : tactic => do
   -- parse syntax
   let pats ← liftMacroM <| pats.mapM <| IntroPat.parse
 
-  ProofModeM.runTactic `iintro λ mvar { hyps, goal, .. } => do
+  ProofModeM.runTactic `iintro fun mvar { hyps, goal, .. } => do
     let pf ← iIntroCore hyps goal pats.toList
 
     mvar.assign pf
+
+end
+
+end
+
+end ProofMode
+
+end Iris

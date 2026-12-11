@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -19,9 +19,13 @@ public import Iris.Std.List
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris
 
-open BI CMRA OFE Iris Std LawfulSet Excl COFE ProofMode
+open BI ORA OFE Iris Iris.Std LawfulSet Excl COFE ProofMode
+
+local bi (IProp GF)
 
 /-! # Cancelable Invariants -/
 
@@ -81,12 +85,11 @@ instance instPersistentCinv (N : Namespace) (γ : GName) (P : IProp GF) :
 
 @[rocq_alias cinv_own_valid]
 theorem own_valid {γ : GName} {q1 q2 : Qp} :
-    ⊢@{IProp GF} own γ q1 -∗ own γ q2 -∗ ⌜(q1 + q2).val ≤ 1⌝ := by
+    ⊢ own γ q1 -∗ own γ q2 -∗ ⌜(q1 + q2).val ≤ 1⌝ := by
   unfold own
   iintro H1 H2
-  ihave H := iOwn_op $$ [H1 H2]; iframe
-  ihave H := iOwn_cmraValid $$ H
-  icases internalCmraValid_discrete $$ H with %H
+  icombine H1 H2 as H
+  ihave %H := iOwn_cmraValid $$ H
   ipureintro
   exact H.2
 
@@ -94,7 +97,7 @@ theorem own_valid {γ : GName} {q1 q2 : Qp} :
 instance instFractionalOwn (γ : GName) :
     Fractional (fun p : Qp => own (GF := GF) γ p) where
   fractional p q := by
-    show iOwn (E := W.inv) γ ((none, some (DFrac.own (p + q)))) ⊣⊢ _
+    change iOwn (E := W.inv) γ ((none, some (DFrac.own (p + q)))) ⊣⊢ _
     refine .trans ?_ iOwn_op
     exact equiv_iff.mp rfl
 
@@ -106,7 +109,7 @@ instance instAsFractionalOwn (γ : GName) (q : Qp) :
 
 @[rocq_alias cinv_own_excl_alloc]
 theorem own_excl_alloc (P : GName → Prop) (HP : PredInfinite P) :
-    ⊢@{IProp GF} |==> ∃ γ, ⌜P γ⌝ ∗ excl γ ∗ own γ (1 : Qp) := by
+    ⊢ |==> ∃ γ, ⌜P γ⌝ ∗ excl γ ∗ own γ (1 : Qp) := by
   imod iOwn_alloc_strong (E := W.inv)
     ((some (Excl.excl ()), none) • (none, some (DFrac.own 1)) :
       CInvF (IProp GF) (IProp GF)) P ?_
@@ -158,7 +161,7 @@ nonrec theorem cinv_iff {N : Namespace} {γ : GName} {P Q : IProp GF} :
 
 @[rocq_alias cinv_alloc_strong]
 theorem alloc_strong (P : GName → Prop) (HP : PredInfinite P) (E : CoPset) (N : Namespace) :
-    ⊢@{IProp GF} |={E}=> ∃ γ, ⌜P γ⌝ ∗ own γ (1 : Qp) ∗
+    ⊢ |={E}=> ∃ γ, ⌜P γ⌝ ∗ own γ (1 : Qp) ∗
       ∀ Q, ▷ Q ={E}=∗ cinv N γ Q := by
   imod own_excl_alloc P HP with ⟨%γ, %HPγ, Hexcl, Hown⟩
   imodintro
@@ -174,7 +177,7 @@ theorem alloc_strong (P : GName → Prop) (HP : PredInfinite P) (E : CoPset) (N 
 @[rocq_alias cinv_alloc_strong_open]
 theorem alloc_strong_open (P : GName → Prop) (HP : PredInfinite P) (E : CoPset) (N : Namespace)
   (Hsub : ↑N ⊆ E) :
-    ⊢@{IProp GF} |={E}=> ∃ γ, ⌜P γ⌝ ∗ own γ (1 : Qp) ∗
+    ⊢ |={E}=> ∃ γ, ⌜P γ⌝ ∗ own γ (1 : Qp) ∗
       ∀ (Q : IProp GF), |={E, E \ ↑N}=> cinv N γ Q ∗ (▷ Q ={E \ ↑N, E}=∗ True) := by
   imod own_excl_alloc P HP with ⟨%γ, %HPγ, Hexcl, Hown⟩
   imodintro
@@ -194,7 +197,7 @@ theorem alloc_strong_open (P : GName → Prop) (HP : PredInfinite P) (E : CoPset
 
 @[rocq_alias cinv_alloc_cofinite]
 theorem alloc_cofinite (G : List GName) (E : CoPset) (N : Namespace) :
-    ⊢@{IProp GF} |={E}=> ∃ γ, ⌜γ ∉ G⌝ ∗ own γ (1 : Qp) ∗
+    ⊢ |={E}=> ∃ γ, ⌜γ ∉ G⌝ ∗ own γ (1 : Qp) ∗
       ∀ Q, ▷ Q ={E}=∗ cinv N γ Q :=
   alloc_strong (· ∉ G) (PredInfinite.not_mem G) E N
 
@@ -210,7 +213,7 @@ theorem alloc (E : CoPset) (N : Namespace) (P : IProp GF) :
 
 @[rocq_alias cinv_alloc_open]
 theorem alloc_open (E : CoPset) (N : Namespace) (P : IProp GF) (Hsub : ↑N ⊆ E) :
-    ⊢@{IProp GF} |={E, E \ ↑N}=> ∃ γ, cinv N γ P ∗ own γ (1 : Qp) ∗
+    ⊢ |={E, E \ ↑N}=> ∃ γ, cinv N γ P ∗ own γ (1 : Qp) ∗
       (▷ P ={E \ ↑N, E}=∗ True) := by
   imod alloc_strong_open (fun _ => True) PredInfinite.true E N Hsub
     with ⟨%γ, _, Hown, Hmake⟩
@@ -316,7 +319,7 @@ set_option synthInstance.checkSynthOrder false in
 @[rocq_alias into_acc_cinv]
 instance intoAcc_cinv (E : CoPset) (N : Namespace) (γ : GName) (P : IProp GF) (p : Qp) :
     IntoAcc (X := Unit) (cinv N γ P) (↑N ⊆ E) (own γ p) (fupd E (E \ ↑N)) (fupd (E \ ↑N) E)
-      (fun _ => iprop(▷ P ∗ own γ p)) (fun _ => iprop(▷ P)) (λ _ => none) where
+      (fun _ => iprop(▷ P ∗ own γ p)) (fun _ => iprop(▷ P)) (fun _ => none) where
   into_acc := by
     dsimp only [accessor, Option.getD]
     iintro %x #Hinv Hown

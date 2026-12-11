@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Alvin Tang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alvin Tang
 -/
@@ -12,10 +12,13 @@ public import Iris.Std.TC
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris
 
 section Laterable
-open BI OFE Std ProofMode
+open BI OFE Iris.Std ProofMode
+local bi PROP
 
 /-- Require that the proposition `P` is laterable. -/
 @[rocq_alias Laterable]
@@ -54,8 +57,7 @@ theorem intuitionistic_laterable [BI PROP] (P : PROP)
 
 @[rocq_alias persistent_laterable]
 instance persistent_laterable [BI PROP] [BIAffine PROP] (P : PROP) [Persistent P] :
-    Laterable P := by
-  apply intuitionistic_laterable <;> infer_instance
+    Laterable P := intuitionistic_laterable _
 
 @[rocq_alias sep_laterable]
 instance sep_laterable [BI PROP] (P Q : PROP) [instP : Laterable P] [instQ : Laterable Q] :
@@ -124,15 +126,8 @@ def make_laterable [BI PROP] (Q : PROP) : PROP :=
 
 @[rocq_alias make_laterable_ne]
 instance make_laterable_ne [BI PROP] : NonExpansive <| make_laterable (PROP := PROP) where
-  ne := by
-    intro n P Q HPQ
-    unfold make_laterable
-    apply exists_ne
-    intro R
-    apply sep_ne.ne; rfl
-    apply intuitionistically_ne.ne
-    apply wand_ne.ne; rfl
-    apply except0_ne.ne; assumption
+  ne {_ _ _} h := exists_ne fun _ => sep_ne.ne .rfl
+    (intuitionistically_ne.ne (wand_ne.ne .rfl (except0_ne.ne h)))
 
 @[rw_mono_rule, rocq_alias make_laterable_mono]
 theorem make_laterable_mono [BI PROP] {Q1 Q2 : PROP} (h : Q1 ⊢ Q2) :
@@ -270,3 +265,5 @@ instance fromModal_make_laterable [BI PROP] [Timeless (emp : PROP)] io (P : PROP
     iassumption
 
 end Laterable
+
+end Iris

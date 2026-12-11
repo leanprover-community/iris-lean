@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors:
 -/
 module
 
@@ -14,7 +13,7 @@ public import Iris.ProgramLogic.WeakestPre
 /-!  # Logically atomic Hoare triples -/
 
 namespace Iris
-open ProgramLogic Language Language.Notation Std Std.LawfulSet BI ProofMode
+open ProgramLogic Language Language.Notation Iris.Std Std.LawfulSet BI ProofMode
 
 section definition
 
@@ -223,7 +222,7 @@ theorem persistent_seq_wp_atomic {α : ⟦tele⟧ → IProp GF}
   iintro !> %y Hβ %z Hpost
   imod HΦ with ⟨%⟨⟩, -, -, Hclose⟩
   imod Hclose $$ Hβ with HΦ
-  isimp only [Tele.app_bind] at HΦ
+  isimp only [Tele.lam, Tele.app, Tele.bind, Tele.app_bind] at HΦ
   iapply HΦ $$ Hpost
 
 @[rocq_alias atomic_wp_mask_weaken]

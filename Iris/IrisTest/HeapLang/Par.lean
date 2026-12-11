@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Klaus Kraßnitzer
 -/
@@ -8,6 +8,7 @@ module
 public import Iris.HeapLang.Lib.Par
 
 @[expose] public section
+
 namespace IrisTest.HeapLang.Par
 
 open Iris HeapLang BI Iris ProgramLogic Spawn Iris.HeapLang.Par

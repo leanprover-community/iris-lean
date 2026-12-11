@@ -1,6 +1,7 @@
 /-
-Copyright (c) 2026 Fernando Leal. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Fernando Leal
 -/
 module
 
@@ -142,3 +143,9 @@ theorem subredexes_are_values {e : Expr} (hsub : ∀ Ki e', e = fillItem Ki e' �
     grind only [→ fill_val]
 
 end EctxItemLanguage
+
+end
+
+end ProgramLogic
+
+end Iris

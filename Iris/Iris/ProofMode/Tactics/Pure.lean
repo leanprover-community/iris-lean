@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2022 Lars König. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Lars König, Mario Carneiro, Michael Sammler
 -/
@@ -10,7 +10,8 @@ public import Iris.ProofMode.Tactics.Basic
 namespace Iris.ProofMode
 
 public section
-open BI Std
+
+open BI Iris.Std
 
 @[rocq_alias tac_pure]
 theorem pure_elim_spatial [BI PROP] {P P' A Q : PROP} {φ : Prop}
@@ -115,7 +116,7 @@ def iPureIntroCore {u} {prop : Q(Type u)} (_bi : Q(BI $prop))
   Lean context.
 -/
 elab "ipure " colGt hyp:ident : tactic => do
-  ProofModeM.runTactic `ipure λ mvar { bi, e, hyps, goal, .. } => do
+  ProofModeM.runTactic `ipure fun mvar { bi, e, hyps, goal, .. } => do
 
   let ivar ← hyps.findWithInfo hyp
   let ⟨_, hyps', _, out', p, _, pf⟩ := hyps.remove true ivar
@@ -129,7 +130,7 @@ elab "ipure " colGt hyp:ident : tactic => do
   regular Lean context and destructs it using the `rcases` destruction pattern.
 -/
 elab "ipure " colGt hyp:ident " with " pat:rcasesPat : tactic => do
-  ProofModeM.runTactic `ipure λ mvar { bi, e, hyps, goal, .. } => do
+  ProofModeM.runTactic `ipure fun mvar { bi, e, hyps, goal, .. } => do
 
   let ivar ← hyps.findWithInfo hyp
   let ⟨_, hyps', _, out', p, _, pf⟩ := hyps.remove true ivar
@@ -142,7 +143,7 @@ elab "ipure " colGt hyp:ident " with " pat:rcasesPat : tactic => do
   `iempintro` solves an `emp` goal, provided that the spatial context is affine.
 -/
 elab "iempintro" : tactic => do
-  ProofModeM.runTactic `iempintro λ mvar { prop, e, goal, .. } => do
+  ProofModeM.runTactic `iempintro fun mvar { prop, e, goal, .. } => do
 
   let .true ← isDefEq goal q(emp : $prop) | throwIPMError "goal is not `emp`"
   let .some _ ← trySynthInstanceQ q(Affine $e)
@@ -153,13 +154,22 @@ elab "iempintro" : tactic => do
   `ipureintro` turns a goal of the form `⌜φ⌝` into the Lean goal `φ`.
 -/
 elab "ipureintro" : tactic => do
-  ProofModeM.runTactic `ipureintro λ mvar { bi, e, goal, .. } => do
+  ProofModeM.runTactic `ipureintro fun mvar { bi, e, goal, .. } => do
     let ⟨pf, m⟩ ← iPureIntroCore bi e goal
     addMVarGoal m
     mvar.assign pf
 
 -- TODO: what is the best lean automation tactic to call here?
--- `assumption` is necessary if the goal contains mvars
+-- Fall back to `assumption` if simplification leaves metavariables unresolved.
 macro_rules
   | `(tactic| itrivial) =>
-    `(tactic| (first | ipureintro | exfalso) <;> (first | simp [*] | assumption) <;> done)
+    `(tactic| (first | ipureintro | exfalso) <;>
+      (first | (simp [*] <;> done) | assumption) <;> done)
+
+end
+
+end
+
+end ProofMode
+
+end Iris

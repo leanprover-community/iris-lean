@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Michael Sammler. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Michael Sammler
 -/
@@ -13,6 +13,7 @@ public import Iris.ProofMode.Tactics.Basic
 namespace Iris.ProofMode
 
 public section
+
 open BI
 
 @[rocq_alias tac_modal_elim]
@@ -24,7 +25,7 @@ theorem mod [BI PROP] {e} {Φ} {p p'} {A A' Q Q' : PROP}
   _ ⊢ Q                       := he.elim_modal hΦ
 
 public meta section
-open Lean Elab Tactic Meta Qq Std
+open Lean Elab Tactic Meta Qq Iris.Std
 
 /--
 Eliminate a modality from `A` by transforming the goal from `P ∗ □?p A ⊢ Q` to `P ∗ □?p' A' ⊢ Q'`,
@@ -60,3 +61,11 @@ def iModCore {prop : Q(Type u)} (_bi : Q(BI $prop))
   -- show `P ∗ □?p' A' ⊢ Q'`
   let pf ← k p'' A'' Q''
   return q(mod $pf $hΦ)
+
+end
+
+end
+
+end ProofMode
+
+end Iris

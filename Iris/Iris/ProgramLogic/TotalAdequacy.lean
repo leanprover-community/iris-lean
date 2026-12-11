@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Marcelo Fornet. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Marcelo Fornet, Zongyuan Liu
 -/
@@ -10,10 +10,14 @@ public import Iris.ProgramLogic.Adequacy
 
 namespace Iris.ProgramLogic
 
-open Iris OFE COFE BI Iris.BI Iris.Algebra Std FromMathlib LawfulSet
+open Iris OFE COFE BI Iris.BI Iris.Algebra Iris.Std FromMathlib LawfulSet
 open Language Language.Notation
 
+local bi (IProp GF)
+
 @[expose] public section
+
+local stepindex Nat
 
 /-! ## Total adequacy -/
 
@@ -23,10 +27,11 @@ variable {Expr State Obs Val : Type _} [Λ : Language Expr State Obs Val]
 variable {hlc : HasLC} {GF : BundledGFunctors}
 variable [ι : IrisGS_gen hlc Expr GF]
 
-local instance : OFE (List Expr) := OFE.ofDiscrete _
+local instance [Language Expr State Obs Val] : OFE (List Expr) := OFE.ofDiscrete _
 local instance list_nonexpansive (Ψ : List Expr → IProp GF) : NonExpansive Ψ :=
   ⟨fun _ _ _ hxy => hxy ▸ .rfl⟩
-local instance : OFE Val := OFE.ofDiscrete _
+local instance : OFE CoPset := OFE.ofDiscrete _
+local instance [Language Expr State Obs Val] : OFE Expr := OFE.ofDiscrete _
 
 namespace twptp
 
@@ -62,7 +67,7 @@ instance pre_mono_inst : BIMonoPred (pre (ι := ι)) where
     iintro #HXY %t₁ Hpre
     unfold pre
     iintro %t₂ %σ₁ %ns %κ %κs %σ₂ %nt %Hstep Hσ
-    imod Hpre $$ %_ %_ %_ %_ %_ %_ %_ %Hstep Hσ with ⟨%nt', %hκ, Hσ, HX⟩
+    imod Hpre $$ [//] Hσ with ⟨%nt', %hκ, Hσ, HX⟩
     iframe %hκ Hσ
     iapply HXY $$ HX
   mono_pred_ne.ne {X} _ _ ht := ht ▸ .rfl
@@ -102,7 +107,7 @@ theorem permutation {t₁ t₁' : List Expr} (Hp : t₁.Perm t₁') :
   simp only [(twptp.unfold t').to_eq, pre]
   iintro %t₂ %σ₁ %ns %κ %κs %σ₂ %nt %Hstep Hσ
   obtain ⟨t₂', H₂perm, Hstep'⟩ := Language.perm_of_step Htt'.symm Hstep
-  imod Hpre $$ %_ %_ %_ %_ %_ %_ %_ %Hstep' Hσ with ⟨%nt', %hκ, Hσ, ⟨HIH, -⟩⟩
+  imod Hpre $$ [//] Hσ with ⟨%nt', %hκ, Hσ, ⟨HIH, -⟩⟩
   iframe %hκ Hσ
   iapply HIH $$ %t₂ %H₂perm.symm
 
@@ -120,7 +125,7 @@ theorem app (t₁ t₂ : List Expr) :
   simp only [(twptp.unfold (ι := ι) (r₁ ++ r₂)).to_eq, pre]
   iintro %t' %σ₁ %ns %κ %κs %σ₂ %nt %Hstep Hσ
   rcases step_append_inv r₁ r₂ Hstep with (⟨r₁', Hstep₁, Hperm⟩ | ⟨r₂', Hstep₂, Hperm⟩)
-  · imod Hr₁ $$ %_ %_ %_ %_ %_ %_ %_ %Hstep₁ Hσ with ⟨%nt', %hκ, Hσ, ⟨IH₁, -⟩⟩
+  · imod Hr₁ $$ [//] Hσ with ⟨%nt', %hκ, Hσ, ⟨IH₁, -⟩⟩
     imodintro
     iframe %hκ Hσ
     iapply permutation Hperm.symm
@@ -130,7 +135,7 @@ theorem app (t₁ t₂ : List Expr) :
     iintro !> %u ⟨-, $⟩
     unfold pre
     iassumption
-  · imod Hr₂ $$ %_ %_ %_ %_ %_ %_ %_ %Hstep₂ Hσ with ⟨%nt', %hκ, Hσ, ⟨IH₂, -⟩⟩
+  · imod Hr₂ $$ [//] Hσ with ⟨%nt', %hκ, Hσ, ⟨IH₂, -⟩⟩
     iframe %hκ Hσ
     iunfold Ψ₂, pre at IH₂
     iapply permutation Hperm.symm $$ (IH₂ $$ %r₁ Hr₁)
@@ -190,7 +195,7 @@ theorem twptp_total (t : List Expr) (σ : State) (ns nt : Nat) :
   iapply fupd_finally_mono (pure_mono (Acc.intro _))
   iintro %⟨t₂, σ₂⟩ %⟨κ, Hstep⟩
   unfold twptp.pre
-  imod IH $$ %_ %_ %_ %_ %_ %_ %_ %Hstep Hσ with ⟨%nt', %hκ, Hσ, ⟨IH, -⟩⟩
+  imod IH $$ [//] Hσ with ⟨%nt', %hκ, Hσ, ⟨IH, -⟩⟩
   iapply IH $$ %σ₂ %(ns + 1) %nt' Hσ
 
 end ThreadPool

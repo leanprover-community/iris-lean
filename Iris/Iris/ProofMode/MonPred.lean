@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors:
 -/
 module
 
@@ -13,8 +12,10 @@ public import Iris.ProofMode.SynthInstance
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris.ProofMode
-open BI Std MonPred
+open BI Iris.Std MonPred
 
 section Classes
 
@@ -1102,3 +1103,7 @@ instance makeMonPredAt_internalEq {A} [OFE A] (d : MakeMonPredAt.Kind)
   make_monPred_at := monPred_at_internal_eq i x y
 
 end SbiInstances
+
+end ProofMode
+
+end Iris

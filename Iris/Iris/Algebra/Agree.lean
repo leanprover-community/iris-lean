@@ -1,15 +1,17 @@
 /-
-Copyright (c) 2025 Leo Stefanesco. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Leo Stefanesco, Puming Liu, Sergei Stepanenko
 -/
 module
 
 public import Iris.Algebra.CMRA
-public import Iris.Algebra.OFE
+public import Iris.Algebra.StepIndexFinite
 public import Iris.Algebra.IsOp
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Iris
 
@@ -165,6 +167,10 @@ theorem validN_succ {x : Raw α} : x.validN (n + 1) → x.validN n := by
   simp only [validN_iff]; intro hsuc a ha b hb
   exact OFE.dist_lt (hsuc a ha b hb) (by omega)
 
+theorem validN_lt {x : Raw α} (hlt : m < n) : x.validN n → x.validN m := by
+  simp only [validN_iff]; intro h a ha b hb
+  exact OFE.dist_lt (h a ha b hb) hlt
+
 theorem validN_op_left {x y : Raw α} : (op x y).validN n → x.validN n := by
   simp only [op, validN_iff, List.mem_append]
   exact fun h a ha b hb => h _ (.inl ha) _ (.inl hb)
@@ -272,7 +278,7 @@ theorem mem_of_forall_dist {a : α} {l : List α} (h : ∀ n, ∃ b ∈ l, a ≡
     by_cases hc : a = c
     · exact hc ▸ List.mem_cons_self
     · refine List.mem_cons_of_mem _ (ih fun n => ?_)
-      obtain ⟨n₀, hn₀⟩ := Classical.not_forall.mp fun hall => hc (OFE.eq_dist_2 hall)
+      obtain ⟨n₀, hn₀⟩ := Classical.not_forall.mp fun hall => hc (OFE.eq_dist.mpr hall)
       obtain ⟨b, hb, hd⟩ := h (max n n₀)
       rcases List.mem_cons.mp hb with rfl | hb'
       · exact absurd (hd.le (Nat.le_max_right n n₀)) hn₀
@@ -353,6 +359,7 @@ theorem mem_of_agree (x : Agree α) : ∃ a, a ∈ x := x.ind fun r => Raw.mem r
 end Agree
 
 namespace Agree
+open ORA
 
 variable [OFE α] [OFE β]
 
@@ -381,16 +388,16 @@ theorem dist_mk {n} {x y : Raw α} : mk x ≡{n}≡ mk y ↔ Raw.dist n x y := .
 
 @[rocq_alias agree_comm]
 theorem op_comm {x y : Agree α} : op x y = op y x :=
-  OFE.eq_dist_2 (ind₂ (fun _ _ => Raw.op_comm) x y)
+  OFE.eq_dist.mpr (ind₂ (fun _ _ => Raw.op_comm) x y)
 
 theorem op_commN {x y : Agree α} : op x y ≡{n}≡ op y x := op_comm.dist
 
 @[rocq_alias agree_assoc]
 theorem op_assoc {x y z : Agree α} : op x (op y z) = op (op x y) z :=
-  OFE.eq_dist_2 (ind₃ (fun _ _ _ => Raw.op_assoc) x y z)
+  OFE.eq_dist.mpr (ind₃ (fun _ _ _ => Raw.op_assoc) x y z)
 
 theorem op_idemp {x : Agree α} : op x x = x :=
-  OFE.eq_dist_2 (x.ind fun _ => Raw.idemp)
+  OFE.eq_dist.mpr (x.ind fun _ => Raw.idemp)
 
 @[rocq_alias agree_validN_ne]
 theorem validN_ne {x y : Agree α} : x ≡{n}≡ y → validN n x → validN n y :=
@@ -398,6 +405,9 @@ theorem validN_ne {x y : Agree α} : x ≡{n}≡ y → validN n x → validN n y
 
 theorem validN_succ {x : Agree α} : validN (n + 1) x → validN n x :=
   x.ind fun _ => Raw.validN_succ
+
+theorem validN_lt {x : Agree α} (hlt : m < n) : validN n x → validN m x :=
+  x.ind fun _ => Raw.validN_lt hlt
 
 theorem validN_op_left {x y : Agree α} : validN n (op x y) → validN n x :=
   ind₂ (fun _ _ => Raw.validN_op_left) x y
@@ -417,10 +427,9 @@ theorem op_invN {x y : Agree α} : validN n (op x y) → x ≡{n}≡ y :=
 
 @[rocq_alias agree_op_inv]
 theorem op_inv {x y : Agree α} : valid (op x y) → x = y :=
-  ind₂ (fun _ _ h => OFE.eq_dist_2 (Raw.op_inv h)) x y
+  ind₂ (fun _ _ h => OFE.eq_dist.mpr (Raw.op_inv h)) x y
 
-@[rocq_alias agree_cmra_mixin]
-instance instCMRA : CMRA (Agree α) where
+@[instance_reducible] def cmraData : CMRAData (Agree α) where
   pcore := some
   op := op
   ValidN := validN
@@ -429,17 +438,20 @@ instance instCMRA : CMRA (Agree α) where
   pcore_ne := by simp
   validN_ne := validN_ne
   valid_iff_validN := fun {x} => x.ind fun _ => .rfl
-  validN_succ := validN_succ
+  validN_lt h hlt := validN_lt hlt h
   assoc := op_assoc
   comm := op_comm
   pcore_op_left := fun {x cx} h => by obtain rfl := Option.some.inj h; exact op_idemp
   pcore_idem := fun {x cx} h => by obtain rfl := Option.some.inj h; exact rfl
-  pcore_op_mono := fun {x cx} h y => by obtain rfl := Option.some.inj h; exact ⟨y, rfl⟩
   validN_op_left := validN_op_left
   extend {n x y₁ y₂ hval heq₁} := by
     have heq₂ := op_invN (validN_ne heq₁ hval)
     have heq₃ : op y₁ y₂ ≡{n}≡ y₁ := op_ne.ne heq₂.symm |>.trans op_idemp.dist
     exact ⟨x, x, op_idemp.symm, heq₁.trans heq₃, heq₁.trans heq₃ |>.trans heq₂⟩
+  pcore_op_mono := fun {x cx} h y => by obtain rfl := Option.some.inj h; exact ⟨y, rfl⟩
+
+@[rocq_alias agree_cmra_mixin]
+instance instCMRA : CMRA (Agree α) := ofCMRAData Agree.cmraData
 
 #rocq_ignore agreeR "Use the plain Agree type with a typeclass instance instead."
 #rocq_ignore agree_op_instance "Use the CMRA instance instead."
@@ -452,10 +464,10 @@ theorem validN_def {x : Agree α} : ✓{n} x ↔ validN n x := .rfl
 theorem valid_def {x : Agree α} : ✓ x ↔ valid x := .rfl
 
 @[rocq_alias agree_pcore]
-theorem pcore_some {x : Agree α} : CMRA.pcore x = some x := rfl
+theorem pcore_some {x : Agree α} : pcore x = some x := rfl
 
 @[rocq_alias agree_cmra_total]
-instance : CMRA.IsTotal (Agree α) where
+instance : IsTotal (Agree α) where
   total x := ⟨x, rfl⟩
 
 @[rocq_alias agree_idemp]
@@ -466,42 +478,50 @@ theorem idemp {x : Agree α} : x • x = x := op_idemp
 #rocq_ignore to_agree_op_invN "Use the general Agree.op_invN theorem"
 #rocq_ignore to_agree_op_inv "Use the general Agree.op_inv theorem"
 
+instance instDiscrete [OFE.Discrete α] : OFE.Discrete (Agree α) where
+  discrete_0 {x y} := ind₂ (fun _ _ h => OFE.eq_dist.mpr (Raw.discrete_0 h)) x y
+
 @[rocq_alias agree_cmra_discrete]
-instance instCMRADiscrete [OFE.Discrete α] : CMRA.Discrete (Agree α) where
-  discrete_0 {x y} := ind₂ (fun _ _ h => OFE.eq_dist_2 (Raw.discrete_0 h)) x y
+instance instORADiscrete [OFE.Discrete α] : ORA.Discrete (Agree α) where
   discrete_valid {x} := x.ind fun _ => Raw.discrete_valid
 
-instance instDiscrete [OFE.Discrete α] : OFE.Discrete (Agree α) where
-  discrete_0 {x y} := ind₂ (fun _ _ h => OFE.eq_dist_2 (Raw.discrete_0 h)) x y
-
-@[rocq_alias agree_includedN]
-theorem includedN {x y : Agree α} : x ≼{n} y ↔ y ≡{n}≡ y • x := by
+theorem ordN {x y : Agree α} : x ≼ₒ{n} y ↔ y ≡{n}≡ y • x := by
   refine ⟨fun ⟨z, h⟩ => ?_, fun h => ⟨y, h.trans op_commN⟩⟩
   calc
     y ≡{n}≡ x • z := h
     _ ≡{n}≡ (x • x) • z := .op_l idemp.symm.dist
-    _ ≡{n}≡ x • (x • z) := CMRA.op_assocN.symm
+    _ ≡{n}≡ x • (x • z) := op_assocN.symm
     _ ≡{n}≡ x • y := h.symm.op_r
     _ ≡{n}≡ y • x := op_commN
 
-@[rocq_alias agree_included]
-theorem included {x y : Agree α} : x ≼ y ↔ y = y • x :=
-  ⟨fun ⟨z, h⟩ => OFE.eq_dist_2 fun _ => includedN.mp ⟨z, h.dist⟩,
-   fun h => ⟨y, h.trans op_comm⟩⟩
+@[rocq_alias agree_includedN]
+theorem includedN {x y : Agree α} : x ≼{n} y ↔ y ≡{n}≡ y • x := incN_iff_ordN.trans ordN
 
-@[rocq_alias agree_valid_includedN]
-theorem valid_includedN {x y : Agree α} : ✓{n} y → x ≼{n} y → x ≡{n}≡ y := by
+theorem ord {x y : Agree α} : x ≼ₒ y ↔ y = y • x :=
+  ⟨fun ⟨z, h⟩ => OFE.eq_dist.mpr fun _ => ordN.mp ⟨z, h.dist⟩, fun h => ⟨y, h.trans op_comm⟩⟩
+
+@[rocq_alias agree_included]
+theorem included {x y : Agree α} : x ≼ y ↔ y = y • x := inc_iff_ord.trans ord
+
+theorem valid_ordN {x y : Agree α} : ✓{n} y → x ≼ₒ{n} y → x ≡{n}≡ y := by
   intro hval ⟨z, heq⟩
   calc
     x ≡{n}≡ x • x := idemp.dist.symm
     _ ≡{n}≡ x • z := (op_invN <| heq.validN.mp hval).op_r
     _ ≡{n}≡ y := heq.symm
 
-@[rocq_alias agree_valid_included]
-theorem valid_included {x y : Agree α} : ✓ y → x ≼ y → x = y := by
+@[rocq_alias agree_valid_includedN]
+theorem valid_includedN {x y : Agree α} : ✓{n} y → x ≼{n} y → x ≡{n}≡ y :=
+  fun hv h => valid_ordN hv (incN_iff_ordN.mp h)
+
+theorem valid_ord {x y : Agree α} : ✓ y → x ≼ₒ y → x = y := by
   intro hval ⟨z, heq⟩
   have hz : x = z := op_inv (heq ▸ hval : ✓ (x • z))
   rw [heq, ← hz, idemp]
+
+@[rocq_alias agree_valid_included]
+theorem valid_included {x y : Agree α} : ✓ y → x ≼ y → x = y :=
+  fun hv h => valid_ord hv (inc_iff_ord.mp h)
 
 set_option synthInstance.checkSynthOrder false in
 instance {x : Agree α} : IsOp d x x x where
@@ -530,7 +550,7 @@ theorem Agree.toAgree_injN {a b : α} : toAgree a ≡{n}≡ toAgree b → a ≡{
 
 @[rocq_alias to_agree_inj]
 theorem Agree.toAgree_inj {a b : α} : toAgree a = toAgree b → a = b :=
-  fun heq => OFE.eq_dist_2 fun _ => toAgree_injN heq.dist
+  fun heq => OFE.eq_dist.mpr fun _ => toAgree_injN heq.dist
 
 @[simp] theorem Agree.toAgree_validN {a : α} : ✓{n} toAgree a := Raw.toAgree_validN (a := a) (n := n)
 
@@ -543,7 +563,7 @@ theorem Agree.toAgree_uninjN {x : Agree α} : ✓{n} x → ∃ a, toAgree a ≡{
 
 @[rocq_alias to_agree_uninj]
 theorem Agree.toAgree_uninj {x : Agree α} : ✓ x → ∃ a, toAgree a = x :=
-  x.ind fun _ h => (Raw.toAgree_uninj h).imp fun _ h => OFE.eq_dist_2 fun n => h n
+  x.ind fun _ h => (Raw.toAgree_uninj h).imp fun _ h => OFE.eq_dist.mpr fun n => h n
 
 instance toAgree.ne : OFE.NonExpansive (toAgree : α → Agree α) := instNonExpansive_toAgree
 
@@ -551,33 +571,41 @@ theorem toAgree.inj {a1 a2 : α} {n} (H : toAgree a1 ≡{n}≡ toAgree a2) : a1 
   Agree.toAgree_injN H
 
 namespace Agree
+open ORA
 
 @[rocq_alias agree_cancelable]
-instance {x : Agree α} : CMRA.Cancelable x where
+instance {x : Agree α} : Cancelable x where
   cancelableN hval heq :=
     (Agree.op_invN hval).symm.trans (Agree.op_invN ((OFE.Dist.validN heq).mp hval))
 
 @[rocq_alias agree_core_id]
-instance (x : Agree α) : CMRA.CoreId x where
+instance (x : Agree α) : CoreId x where
   core_id := pcore_some
 
-@[simp, rocq_alias to_agree_includedN]
-theorem toAgree_includedN {a b : α} : toAgree a ≼{n} toAgree b ↔ a ≡{n}≡ b := by
+@[simp]
+theorem toAgree_ordN {a b : α} : toAgree a ≼ₒ{n} toAgree b ↔ a ≡{n}≡ b := by
   refine ⟨?_, ?_⟩ <;> intro h
-  · exact toAgree_injN (valid_includedN trivial h)
+  · exact toAgree_injN (valid_ordN trivial h)
   · exists toAgree a
     calc
       toAgree b ≡{n}≡ toAgree a := OFE.NonExpansive.ne h.symm
       _         ≡{n}≡ toAgree a • toAgree a := idemp.dist.symm
 
-@[simp, rocq_alias to_agree_included]
-theorem toAgree_included {a b : α} : toAgree a ≼ toAgree b ↔ a = b := by
+@[simp, rocq_alias to_agree_includedN]
+theorem toAgree_includedN {a b : α} : toAgree a ≼{n} toAgree b ↔ a ≡{n}≡ b :=
+  incN_iff_ordN.trans toAgree_ordN
+
+@[simp]
+theorem toAgree_ord {a b : α} : toAgree a ≼ₒ toAgree b ↔ a = b := by
   refine ⟨?_, ?_⟩ <;> intro h
-  · exact toAgree_inj (valid_included (fun _ => trivial) h)
+  · exact toAgree_inj (valid_ord (fun _ => trivial) h)
   · exists toAgree a
     calc
       toAgree b = toAgree a := congrArg toAgree h.symm
-      _         = toAgree a • toAgree a := (CMRA.pcore_op_left rfl).symm
+      _         = toAgree a • toAgree a := (pcore_op_left rfl).symm
+
+@[simp, rocq_alias to_agree_included]
+theorem toAgree_included {a b : α} : toAgree a ≼ toAgree b ↔ a = b := inc_iff_ord.trans toAgree_ord
 
 #rocq_ignore to_agree_included_L "Use toAgree_included"
 
@@ -595,7 +623,7 @@ theorem toAgree_op_validN_iff_dist {a b : α} :
 
 @[rocq_alias to_agree_discrete]
 instance toAgree.is_discrete {a : α} [OFE.DiscreteE a] : OFE.DiscreteE (toAgree a) where
-  discrete {y} := y.ind fun _ h => OFE.eq_dist_2 (Raw.toAgree_discrete h)
+  discrete {y} := y.ind fun _ h => OFE.eq_dist.mpr (Raw.toAgree_discrete h)
 
 end Agree
 
@@ -603,7 +631,7 @@ end Agree
 theorem toAgree_op_valid_iff_eq {a : α} :
     ✓ (toAgree a • toAgree b) ↔ a = b := by
   rw [OFE.eq_dist]
-  simp [CMRA.valid_iff_validN, Agree.toAgree_op_validN_iff_dist]
+  simp [ORA.valid_iff_validN, Agree.toAgree_op_validN_iff_dist]
 
 #rocq_ignore to_agree_op_inv_L "Use toAgree_op_valid_iff_eq"
 
@@ -641,18 +669,18 @@ instance instNonExpansive_AgreeMap' : OFE.NonExpansive (Agree.map' f) where
 
 variable (f) in
 @[rocq_alias agree_map_morphism]
-def Agree.map : (Agree α) -C> (Agree β) where
+def Agree.map : (Agree α) -C> (Agree β) := CMRA.Hom.toORA {
   f := map' f
   ne := instNonExpansive_AgreeMap'
   validN {_n x} := x.ind fun _ => Raw.map'_validN
   pcore _ := rfl
-  op x y := ind₂ (fun _ _ => congrArg mk Raw.map'_op) x y
+  op x y := ind₂ (fun _ _ => congrArg mk Raw.map'_op) x y }
 
 @[simp] theorem Agree.map_mk (f : α → β) [OFE.NonExpansive f] (x : Raw α) :
     Agree.map f (mk x) = mk (Raw.map' f x) := rfl
 
 @[rocq_alias agreeO_map]
-abbrev Agree.map_hom : (Agree α) -n> (Agree β) := CMRA.Hom.toHom (Agree.map f)
+abbrev Agree.map_hom : (Agree α) -n> (Agree β) := (Agree.map f).toHom
 
 @[rocq_alias agreeO_map_ne]
 theorem Agree.map_ne {f g : α → β} [OFE.NonExpansive f] [OFE.NonExpansive g] {x : Agree α}
@@ -665,7 +693,7 @@ theorem Agree.map_ne {f g : α → β} [OFE.NonExpansive f] [OFE.NonExpansive g]
 @[rocq_alias agree_map_ext]
 theorem Agree.agree_map_ext {f g : α → β} [OFE.NonExpansive f] [OFE.NonExpansive g] {x : Agree α}
     (H : ∀ a, f a = g a) : map f x = map g x :=
-  OFE.eq_dist_2 fun _ => map_ne (H · |>.dist)
+  OFE.eq_dist.mpr fun _ => map_ne (H · |>.dist)
 
 @[rocq_alias agree_map_id]
 theorem Agree.map_id (x : Agree α) : Agree.map id x = x :=
@@ -698,8 +726,13 @@ instance {F} [COFE.OFunctor F] : RFunctor (AgreeRF F) where
     rw [← Agree.map_compose]
     exact Agree.agree_map_ext (fun a => COFE.OFunctor.map_comp f g f' g' a)
 
+instance instRFunctorAffineAgreeRF {F} [COFE.OFunctor F] : RFunctorAffine (AgreeRF F) where
+  affine := inferInstance
+
 @[rocq_alias agreeRF_contractive]
 instance {F} [COFE.OFunctorContractive F] : RFunctorContractive (AgreeRF F) where
   map_contractive.1 H _ := Agree.map_ne (COFE.OFunctorContractive.map_contractive.1 H)
 
 end agree_rfunctor
+
+end Iris

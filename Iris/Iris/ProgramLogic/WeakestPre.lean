@@ -1,6 +1,7 @@
 /-
-Copyright (c) 2026 Fernando Leal. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Fernando Leal
 -/
 module
 
@@ -15,9 +16,13 @@ public import Iris.Std.CoPset
 
 namespace Iris
 
-open ProgramLogic Language.Notation Std Iris.BI
+open ProgramLogic Language.Notation Iris.Std Iris.BI
+
+local bi (IProp GF)
 
 @[expose] public section
+
+local stepindex Nat
 
 /-!
 TODO: AddModal, ElimAcc instances
@@ -32,7 +37,7 @@ This was not a problem in Iris Rocq becuse of canonical structures.
 In Iris Lean, we instead fix our choice of `State` from the choice
 of `Expr`, so `Expr` cannot be inferred from `State` instead.
 -/
-class StateInterp (State : Type _) (Obs : outParam $ Type _) (GF : BundledGFunctors)
+class StateInterp (State : Type _) (Obs : outParam <| Type _) (GF : BundledGFunctors)
   where
     /-- Interpretation of a state in a language model. Takes a state,
     number of steps, list of observations prior to the state, and number of
@@ -74,10 +79,12 @@ def wp.pre (s : Stuckness) (wp : CoPset -> Expr -> (Val -> IProp GF) -> IProp GF
     (e₁ : Expr) (Φ : Val -> IProp GF) : IProp GF :=
   match toVal e₁ with
   | some v => iprop(|={E}=> Φ v)
-  | none => iprop(∀ (σ₁ : State) (ns : Nat) (obs obs' : List Obs) (nt : Nat),
-    stateInterp σ₁ ns (obs ++ obs') nt ={E,∅}=∗
+  | none => iprop(∀ (σ₁ : State) (ns : Nat) (obs : List Obs) (nt : Nat),
+    stateInterp σ₁ ns obs nt ={E,∅}=∗
     ⌜s.MaybeReducible (e₁, σ₁)⌝ ∗
-    ∀ e₂ σ₂ eₜ, ⌜(e₁, σ₁) -<obs>-> (e₂, σ₂, eₜ)⌝ -∗
+    ∀ e₂ σ₂ eₜ ob obs',
+      ⌜obs = ob ++ obs'⌝ -∗
+      ⌜(e₁, σ₁) -<ob>-> (e₂, σ₂, eₜ)⌝ -∗
       £ (ι.numLatersPerStep ns + 1) ={∅}▷=∗^[ι.numLatersPerStep ns + 1] |={∅,E}=>
       stateInterp σ₂ (ns + 1) obs' (nt + eₜ.length) ∗
       wp E e₂ Φ ∗ [∗list] e' ∈ eₜ, wp ⊤ e' ι.forkPost)
@@ -95,13 +102,15 @@ instance wp.pre.contractive s : OFE.Contractive (wp.pre s (ι := ι)) where
       refine BI.forall_ne (fun ns => ?_)
       refine BI.forall_ne (fun obs => ?_)
       refine BI.forall_ne (fun obs' => ?_)
-      refine BI.forall_ne (fun nt => ?_)
       refine BI.wand_ne.ne .rfl ?_
       refine BIFUpdate.ne.ne ?_
       refine BI.sep_ne.ne .rfl ?_
       refine BI.forall_ne (fun e₂  => ?_)
       refine BI.forall_ne (fun σ₂ => ?_)
       refine BI.forall_ne (fun eₜ => ?_)
+      refine BI.forall_ne (fun ob => ?_)
+      refine BI.forall_ne (fun obs' => ?_)
+      refine BI.wand_ne.ne .rfl ?_
       refine BI.wand_ne.ne .rfl ?_
       refine BI.wand_ne.ne .rfl ?_
       refine BIFUpdate.ne.ne ?_
@@ -126,9 +135,8 @@ section Wp
 
 @[rocq_alias wp_unfold]
 theorem wp_unfold {s E} {e : Expr} {Φ : Val → IProp GF} :
-    WP e @ s ; E {{ Φ }} ⊣⊢ wp.pre s (Wp.wp (PROP := IProp GF) s) E e Φ :=
-  BI.equiv_iff.1 <| OFE.eq_dist_2 <|
-    fun _n => (fixpoint_unfold (f := (wp.pre s).toContractiveHom)).dist E e Φ
+    WP e @ s ; E {{ Φ }} ⊣⊢ wp.pre s (Wp.wp s) E e Φ :=
+  BI.equiv_iff.1 <| congrArg (· E e Φ) (fixpoint_unfold (f := (wp.pre s).toContractiveHom))
 
 @[rocq_alias wp_ne]
 instance wp_ne {s : Stuckness} {E} {e : Expr} :
@@ -144,7 +152,6 @@ instance wp_ne {s : Stuckness} {E} {e : Expr} :
       refine BI.forall_ne fun σ₁ => ?_
       refine BI.forall_ne fun ns => ?_
       refine BI.forall_ne fun obs => ?_
-      refine BI.forall_ne fun obs' => ?_
       refine BI.forall_ne fun nt => ?_
       refine BI.wand_ne.ne .rfl ?_
       refine BIFUpdate.ne.ne ?_
@@ -152,6 +159,9 @@ instance wp_ne {s : Stuckness} {E} {e : Expr} :
       refine BI.forall_ne fun e₂  => ?_
       refine BI.forall_ne fun σ₂ => ?_
       refine BI.forall_ne fun eₜ => ?_
+      refine BI.forall_ne fun ob => ?_
+      refine BI.forall_ne fun obs' => ?_
+      refine BI.wand_ne.ne .rfl ?_
       refine BI.wand_ne.ne .rfl ?_
       refine BI.wand_ne.ne .rfl ?_
       refine step_fupdN_contractive.distLater_dist fun m n_m => ?_
@@ -171,7 +181,6 @@ theorem wp_contractive (s : Stuckness) E (e : Expr) (h : toVal e = none) :
     refine BI.forall_ne fun σ₁ => ?_
     refine BI.forall_ne fun ns => ?_
     refine BI.forall_ne fun obs => ?_
-    refine BI.forall_ne fun obs' => ?_
     refine BI.forall_ne fun nt => ?_
     refine BI.wand_ne.ne .rfl ?_
     refine BIFUpdate.ne.ne ?_
@@ -179,6 +188,9 @@ theorem wp_contractive (s : Stuckness) E (e : Expr) (h : toVal e = none) :
     refine BI.forall_ne fun e₂  => ?_
     refine BI.forall_ne fun σ₂ => ?_
     refine BI.forall_ne fun eₜ => ?_
+    refine BI.forall_ne fun ob => ?_
+    refine BI.forall_ne fun obs => ?_
+    refine BI.wand_ne.ne .rfl ?_
     refine BI.wand_ne.ne .rfl ?_
     refine BI.wand_ne.ne .rfl ?_
     refine step_fupdN_contractive.distLater_dist fun m n_m => ?_
@@ -204,7 +216,7 @@ theorem wp_strong_mono {s₁ s₂ : Stuckness} {E₁ E₂} {e : Expr} {Φ Ψ : V
   match toVal e with
   | none =>
     dsimp only
-    iintro %σ₁ %ns %obs %obs' %nt Hσ
+    iintro %σ₁ %ns %obs %nt Hσ
     imod fupd_mask_subseteq hE with Hclose
     icases H $$ Hσ with >⟨%h, H⟩
     imodintro
@@ -212,9 +224,9 @@ theorem wp_strong_mono {s₁ s₂ : Stuckness} {E₁ E₂} {e : Expr} {Φ Ψ : V
     · simp only [LE.le] at hs
       ipureintro
       grind [cases Stuckness]
-    · iintro %e₂ %σ₂ %eₜ #hstep hc
-      dsimp only [Nat.repeat]
-      imod H $$ hstep hc with H
+    · iintro %e₂ %σ₂ %eₜ %ob %obs' %hsplit #hstep hc
+      dsimp only [step_fupdN]
+      imod H $$ [//] hstep hc with H
       iintro !> !>; imod H; iintro !>
       iapply step_fupdN_wand $$ H
       iintro >⟨aux, H, Hefs⟩
@@ -235,7 +247,7 @@ theorem wp_strong_mono {s₁ s₂ : Stuckness} {E₁ E₂} {e : Expr} {Φ Ψ : V
     iapply HΦ $$ h
 
 @[rocq_alias fupd_wp]
-theorem fupd_wp {s : Stuckness}{E}{e : Expr} {Φ : Val → IProp GF} :
+theorem fupd_wp {s : Stuckness} {E} {e : Expr} {Φ : Val → IProp GF} :
     (|={E}=> WP e @ s ; E {{ Φ }}) ⊢ WP e @ s ; E {{ Φ }} := by
   simp only [wp_unfold.to_eq]
   iintro H
@@ -246,7 +258,7 @@ theorem fupd_wp {s : Stuckness}{E}{e : Expr} {Φ : Val → IProp GF} :
     iassumption
   | none =>
     simp only [wp.pre, h]
-    iintro %σ₁ %ns %obs %obs' %nt
+    iintro %σ₁ %ns %obs %nt
     imod H with H
     iassumption
 
@@ -278,12 +290,12 @@ theorem wp_atomic {s : Stuckness} {E1 E2 : CoPset} {e : Expr} {Φ : Val → IPro
     iassumption
   | none =>
     simp only [wp.pre, He]
-    iintro %σ₁ %ns %obs %obs' %nt Hσ
+    iintro %σ₁ %ns %obs %nt Hσ
     imod H
     imod H $$ Hσ with ⟨$, H⟩
     imodintro
-    iintro %e2 %σ2 %efs %Hstep Hcred
-    ihave aux := H $$ %e2 %σ2 %efs %Hstep Hcred
+    iintro %e2 %σ2 %efs %ob %obs' %hsplit %Hstep Hcred
+    ihave aux := H $$ %e2 %σ2 %efs %ob %obs' %hsplit %Hstep Hcred
     iapply step_fupdN_wand $$ aux
     iintro >(⟨Hσ,H,Hefs⟩)
     irevert %ι
@@ -298,7 +310,7 @@ theorem wp_atomic {s : Stuckness} {E1 E2 : CoPset} {e : Expr} {Φ : Val → IPro
         iframe
       | none =>
         iintro %ι
-        icases H $$ %σ2 %(ns +1) %([]) %_ %(nt + efs.length) [Hσ] with >⟨%h, _⟩
+        icases H $$ %σ2 %(ns +1) %obs' %(nt + efs.length) [Hσ] with >⟨%h, _⟩
         · exact .rfl
         exact ((Language.not_reducible_iff_irreducible.mpr (ι.atomic Hstep)) h).elim
     | .MaybeStuck =>
@@ -310,7 +322,7 @@ theorem wp_atomic {s : Stuckness} {E1 E2 : CoPset} {e : Expr} {Φ : Val → IPro
       iframe
 
 @[rocq_alias wp_credit_access]
-theorem wp_credit_access {s : Stuckness} {E : CoPset} {e : Expr} {Φ} {P: IProp GF} (h : toVal e = none)
+theorem wp_credit_access {s : Stuckness} {E : CoPset} {e : Expr} {Φ} {P : IProp GF} (h : toVal e = none)
     (Htri : ∀ m k, ι.numLatersPerStep m + ι.numLatersPerStep k ≤ ι.numLatersPerStep (m + k)) :
     (∀ (σ₁ : State) ns obs nt,
       stateInterp σ₁ ns obs nt ={E}=∗
@@ -322,18 +334,18 @@ theorem wp_credit_access {s : Stuckness} {E : CoPset} {e : Expr} {Φ} {P: IProp 
   simp only [wp_unfold.to_eq]
   iintro Hupd Hwp
   simp only [wp.pre, h]
-  iintro %σ₁ %ns %obs %obs' %nt Hσ₁
+  iintro %σ₁ %ns %obs %nt Hσ₁
   imod Hupd $$ Hσ₁ with ⟨%k, %m, Hσ₁, %h, Hpost⟩; subst h
   imod Hwp $$ Hσ₁ with ⟨$,Hwp⟩
   imodintro
-  iintro %e₂ %σ₂ %efs %Hstep Hc
+  iintro %e₂ %σ₂ %efs %ob %obs %Hsplit %Hstep Hc
   simp only [lc_split.to_eq]
   icases Hc with ⟨Hc,Hone⟩
   ihave Hc := lc_weaken _ (Htri m k) $$ Hc
   icases lc_split $$ Hc with ⟨Hm, Hk⟩
   icombine Hm Hone as Hm
-  dsimp only [Nat.repeat]
-  ihave Hwp := Hwp $$ [//] [Hm]
+  dsimp only [step_fupdN]
+  ihave Hwp := Hwp $$ [//] [//] [Hm]
   · simp [lc_split.to_eq]; itrivial
   iapply step_fupd_wand $$ Hwp; iintro Hwp
   iapply step_fupdN_le (n := ι.numLatersPerStep m) (by grind only) LawfulSet.subset_refl
@@ -346,7 +358,7 @@ theorem wp_credit_access {s : Stuckness} {E : CoPset} {e : Expr} {Φ} {P: IProp 
 
 @[rocq_alias wp_step_fupdN_strong]
 theorem wp_step_fupdN_strong {s : Stuckness} {E1 E2 : CoPset} {e : Expr} {P : IProp GF} {Φ} {n}
-    (toVal_e : toVal e = none)  (E2_E1 : E2 ⊆ E1) :
+    (toVal_e : toVal e = none) (E2_E1 : E2 ⊆ E1) :
     (∀ (σ : State) ns obs nt, stateInterp σ ns obs nt ={E1, ∅}=∗ ⌜n ≤ ι.numLatersPerStep ns + 1⌝)
     ∧ ((|={E1,E2}=> |={∅}▷=>^[n] |={E2,E1}=> P)
     ∗ WP e @ s ; E2 {{ v, P ={E1}=∗ Φ v}}) ⊢
@@ -356,31 +368,31 @@ theorem wp_step_fupdN_strong {s : Stuckness} {E1 E2 : CoPset} {e : Expr} {P : IP
     iintro ⟨-, ⟨Hp, Hwp⟩⟩
     iapply wp_strong_mono (Std.IsPreorder.le_refl s) E2_E1 $$ Hwp
     iintro %v H
-    dsimp only [Nat.repeat]
+    dsimp only [step_fupdN]
     imod Hp
     imod Hp
     iapply H $$ Hp
   | n+1 =>
     simp only [wp_unfold.to_eq]
     simp only [wp.pre, toVal_e]
-    iintro H %σ₁ %ns %obs %obs' %nt Hσ₁
+    iintro H %σ₁ %ns %obs %nt Hσ₁
     by_cases Hn : n ≤ ι.numLatersPerStep ns
     · icases H with ⟨-, ⟨Hp, Hwp⟩⟩
       imod Hp
-      dsimp only [Nat.repeat]
+      dsimp only [step_fupdN]
       imod Hwp $$ Hσ₁ with ⟨$, H⟩
-      iintro !> %e₂ %σ₂ %efs %Hstep Hcred
-      icases H $$ %_ %_ %_ %Hstep Hcred with H
+      iintro !> %e₂ %σ₂ %efs %ob %obs' %Hsplit %Hstep Hcred
+      icases H $$ [//] %Hstep Hcred with H
       imod H; imod Hp
       iintro !> !>
       imod H; imod Hp
       imodintro
       generalize ι.numLatersPerStep ns = n0 at *
-      induction n generalizing n0 with
+      iinduction n generalizing! %n0 with
       | zero =>
         iapply step_fupdN_wand $$ H
         iintro >⟨$, Hwp, $⟩
-        dsimp only [Nat.repeat]
+        dsimp only [step_fupdN]
         imod Hp
         imodintro
         iapply wp_strong_mono (Std.IsPreorder.le_refl s) E2_E1 $$ Hwp
@@ -388,11 +400,9 @@ theorem wp_step_fupdN_strong {s : Stuckness} {E1 E2 : CoPset} {e : Expr} {P : IP
         iapply HΦ $$ Hp
       | succ n IH =>
         obtain ⟨n0, rfl⟩ : ∃ n0', n0 = n0' + 1 := by cases n0 <;> grind
-        dsimp only [Nat.repeat]
+        dsimp only [step_fupdN]
         imod Hp; imod H; imodintro; imodintro; imod Hp; imod H; imodintro
-        -- TODO: remove this once we have iinduction
-        unfold ProofMode.Entails' at IH
-        iapply IH n0 (Nat.le_of_succ_le_succ Hn) $$ [$]
+        iapply IH $$ %n0 %(Nat.le_of_succ_le_succ Hn) H Hp
     · icases H with ⟨interp, -⟩
       imod interp $$ Hσ₁ with %h
       grind only
@@ -415,18 +425,18 @@ theorem wp_bind_iff (K : Expr → Expr) [κ : Language.Context K] {s : Stuckness
   | none =>
     rw [wp_unfold.to_eq]
     dsimp only
-    simp only [wp.pre, κ.toVal_eq_none_fill h, Nat.repeat]
+    simp only [wp.pre, κ.toVal_eq_none_fill h, step_fupdN]
     isplit <;>
-    (iintro H %σ₁ %step %obs %obs' %n Hσ; imod H $$ [$] with ⟨%_, H⟩; imodintro; isplit)
+    (iintro H %σ₁ %step %obs %n Hσ; imod H $$ [$] with ⟨%_, H⟩; imodintro; isplit)
     · ipureintro; grind only [cases Stuckness, Language.Context.reducible_fill]
-    · iintro %e₂ %σ₂ %efs %HKstep Hcred
+    · iintro %e₂ %σ₂ %efs %ob %obs' %Hsplit %HKstep Hcred
       obtain ⟨e₂', rfl, Hstep⟩ := κ.primStep_fill_inv h HKstep
-      icases H $$ %e₂' %σ₂ %efs %Hstep Hcred with >H; imodintro; imodintro
+      icases H $$ %e₂' %σ₂ %efs %ob %obs' %Hsplit %Hstep Hcred with >H; imodintro; imodintro
       imod H; imodintro; iapply step_fupdN_wand $$ H; iintro H
       imod H with ⟨$, H, $⟩; imodintro; iapply IH $$ H
     · ipureintro; grind only [cases Stuckness, Language.Context.reducible_fill_inv]
-    · iintro %e₂ %σ₂ %efs %Hstep Hcred
-      icases H $$ %(K e₂) %σ₂ %efs %(κ.primStep_fill Hstep) Hcred with >H; imodintro; imodintro
+    · iintro %e₂ %σ₂ %efs %ob %obs' %Hsplit %Hstep Hcred
+      icases H $$ %(K e₂) %σ₂ %efs %ob %obs' %Hsplit %(κ.primStep_fill Hstep) Hcred with >H; imodintro; imodintro
       imod H; imodintro; iapply step_fupdN_wand $$ H; iintro H
       imod H with ⟨$, H, $⟩; imodintro; iapply IH $$ H
 
@@ -543,7 +553,7 @@ theorem wp_step_fupd {s : Stuckness} {E₁ E₂ : CoPset} {e : Expr} {P : IProp 
     iapply fupd_mask_intro_discard LawfulSet.empty_subset $$ [HR]
     itrivial
   · imod HR
-    dsimp only [Nat.repeat]
+    dsimp only [step_fupdN]
     iframe
 
 @[rocq_alias wp_frame_step_l]
@@ -562,7 +572,7 @@ theorem wp_frame_step_r {s : Stuckness} {E₁ E₂ : CoPset} {e : Expr} {Φ : Va
   (BI.sep_comm.1.trans <| wp_frame_step_l h1 h2 |>.trans <| wp_mono (fun _ => BI.sep_comm.1))
 
 @[rocq_alias wp_frame_step_l']
-theorem wp_frame_step_l' {s : Stuckness} {E₁ E₂ : CoPset} {e : Expr}{Φ : Val → IProp GF} {R : IProp GF}
+theorem wp_frame_step_l' {s : Stuckness} {E₁ E₂ : CoPset} {e : Expr} {Φ : Val → IProp GF} {R : IProp GF}
     (toVal_e : toVal e = none) (E₂E₁ : E₂ ⊆ E₁) :
     (▷ R) ∗ WP e @ s; E₂ {{ Φ }} ⊢ WP e @ s; E₁ {{ v, R ∗ Φ v }} := by
   iintro ⟨Hu, Hwp⟩
@@ -600,7 +610,7 @@ theorem wp_wand_r {s : Stuckness} {E : CoPset} {e : Expr} {Φ : Val → IProp GF
   BI.wand_elim wp_wand
 
 @[rocq_alias wp_frame_wand]
-theorem wp_frame_wand {s : Stuckness} {E : CoPset} {e : Expr} {Φ :Val → IProp GF} {R : IProp GF} :
+theorem wp_frame_wand {s : Stuckness} {E : CoPset} {e : Expr} {Φ : Val → IProp GF} {R : IProp GF} :
     R ⊢ WP e @ s; E {{ v, R -∗ Φ v }} -∗ WP e @ s; E {{ Φ }} := by
   iintro R Hwp
   iapply wp_wand $$ Hwp
@@ -727,3 +737,7 @@ instance elimAcc_wp_nonatomic {X} E (α β : X → IProp GF) (γ : X → Option 
       | some P => iapply HΦ $$ Hclose
 
 end ProofModeClasses
+
+end
+
+end Iris

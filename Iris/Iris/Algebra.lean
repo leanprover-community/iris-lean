@@ -1,3 +1,7 @@
+/-
+Copyright (c) The Iris-Lean Contributors
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Iris.Algebra.Agree
@@ -30,6 +34,8 @@ public import Iris.Algebra.OFE
 public import Iris.Algebra.Porting
 public import Iris.Algebra.ReservationMap
 public import Iris.Algebra.StepIndex
+public import Iris.Algebra.StepIndexFinite
+public import Iris.Algebra.StepIndexTrivial
 public import Iris.Algebra.UFrac
 public import Iris.Algebra.Updates
 public import Iris.Algebra.UPred

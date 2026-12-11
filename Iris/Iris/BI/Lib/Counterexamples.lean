@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Alvin Tang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alvin Tang
 -/
@@ -13,6 +13,7 @@ public import Iris.ProofMode
 namespace Iris
 
 open Iris.Std BI ProofMode
+local bi PROP
 
 /-
   The excluded middle `P ∨ ¬P` makes the separating conjunction trivial for
@@ -21,7 +22,7 @@ open Iris.Std BI ProofMode
 -/
 namespace AffineEM
 
-variable {PROP : Type _} [BI PROP]
+variable {PROP : Type _} [BI PROP] [BIPersistentlyExist PROP]
 variable (em : ∀ P : PROP, ⊢ P ∨ ¬P)
 variable (P Q : PROP)
 include em
@@ -55,8 +56,9 @@ end AffineEM
 namespace LoebEM
 
 @[rocq_alias löb_em.later_anything]
-theorem later_anything [BI PROP] (em : ∀ P : PROP, ⊢ P ∨ ¬P) [BILoeb PROP] :
-    ⊢@{PROP} ▷ P := by
+theorem later_anything [BI PROP] [BIPersistentlyExist PROP]
+    (em : ∀ P : PROP, ⊢ P ∨ ¬P) [BILoeb PROP] :
+    ⊢ ▷ P := by
   icases (em iprop(▷ False)) with #(HP | HnotP)
   · inext
     iexfalso
@@ -67,8 +69,9 @@ theorem later_anything [BI PROP] (em : ∀ P : PROP, ⊢ P ∨ ¬P) [BILoeb PROP
     iassumption
 
 @[rocq_alias löb_em.later_inconsistent]
-theorem later_inconsistent [Sbi PROP] (em : ∀ P : PROP, ⊢ P ∨ ¬P) : ⊢@{PROP} False := by
-  apply later_soundness (PROP := PROP) (P := iprop(False))
+theorem later_inconsistent [Sbi PROP] [BIPersistentlyExist PROP]
+    (em : ∀ P : PROP, ⊢ P ∨ ¬P) : ⊢ False := by
+  apply later_soundness (P := iprop(False))
   apply later_anything
   assumption
 
@@ -77,7 +80,8 @@ end LoebEM
 /- We need the `▷` in a "Saved Proposition" construction with name-dependent allocation. -/
 namespace SavedProp
 
-variable [BI PROP] [instAffine : BIAffine PROP] {P Q : PROP}
+variable [BI PROP] [instPersExist : BIPersistentlyExist PROP]
+  [instAffine : BIAffine PROP] {P Q : PROP}
 variable (bupd : PROP → PROP)
 variable (ident : Type _) (saved : ident → PROP → PROP)
 variable [instPers : ∀ (i : ident) (P : PROP), Persistent (saved i P)]
@@ -91,12 +95,12 @@ variable (sprop_agree : ∀ (i : ident) (P Q : PROP), saved i P ∧ saved i Q �
 variable (consistency : ¬(⊢ bupd iprop(False)))
 
 include bupd_mono in
-omit instAffine in
+omit instAffine instPersExist in
 @[rw_mono_rule, rocq_alias savedprop.bupd_mono']
 theorem bupd_mono' (h : P ⊢ Q) : bupd P ⊢ bupd Q := bupd_mono h
 
 include bupd_frame_right bupd_trans bupd_mono in
-omit instAffine in
+omit instAffine instPersExist in
 @[rocq_alias savedprop.elim_modal_bupd]
 theorem elim_modal_bupd (p : Bool) : ElimModal True p io false (bupd P) P (bupd Q) (bupd Q) where
   elim_modal _ := calc
@@ -109,7 +113,7 @@ theorem elim_modal_bupd (p : Bool) : ElimModal True p io false (bupd P) P (bupd 
 def A (i : ident) : PROP := iprop(∃ P, □ (¬P ∗ saved i P))
 
 include sprop_alloc_dep in
-omit instAffine instPers in
+omit instAffine instPers instPersExist in
 @[rocq_alias savedprop.A_alloc]
 theorem A_alloc : ⊢ bupd (∃ i, saved i (A ident saved i)) := sprop_alloc_dep
 
@@ -242,7 +246,7 @@ variable (gname : Type _) (start finished : gname → PROP)
 
 variable (sts_alloc : ⊢ fupd M0 (∃ γ, start γ))
 variable (start_finish : ∀ γ, start γ ⊢ fupd M0 (finished γ))
-variable (finished_not_start : ∀ γ, start γ ∗ finished γ ⊢ (False : PROP))
+variable (finished_not_start : ∀ γ, start γ ∗ finished γ ⊢ False)
 variable (finished_dup : ∀ γ, finished γ ⊢ finished γ ∗ finished γ)
 
 @[reducible, rocq_alias inv.saved]
@@ -341,7 +345,7 @@ theorem saved_NA (i : gname) :
       ElimModal True p .out false (fupd E P) P (fupd E Q) (fupd E Q) :=
     elim_fupd_fupd fupd fupd_mono fupd_fupd fupd_frame_left p E
   iintro #Hi !> #HA
-  ihave ⟨%P', HNP, Hi'⟩ := HA
+  ihave ⟨%P', #⟨HNP, Hi'⟩⟩ := HA
   imod saved_cast fupd name inv fupd_intro fupd_mono fupd_fupd fupd_frame_left
     inv_fupd gname start finished start_finish finished_not_start finished_dup
     (P := A fupd name inv gname start finished i) (Q := P') i $$ [] with HP
@@ -391,7 +395,7 @@ variable [∀ γ, Persistent (finished γ)]
 
 variable (sts_alloc : ⊢ fupd M0 (∃ γ, start γ))
 variable (start_finish : ∀ γ, start γ ⊢ fupd M0 (finished γ))
-variable (finished_not_start : ∀ γ, start γ ∗ finished γ ⊢ (False : PROP))
+variable (finished_not_start : ∀ γ, start γ ∗ finished γ ⊢ False)
 
 @[reducible, rocq_alias inv.B]
 def B : PROP := iprop(□ fupd M1 iprop(False))
@@ -494,7 +498,7 @@ variable (fupd_frame_left :
 variable (cinv_alloc : ∀ {E : Mask} (P : PROP), ▷ P ⊢ fupd E E iprop(∃ γ, cinv γ P ∗ cinv_own γ))
 variable (cinv_acc :
   ∀ (P : PROP) (γ : gname), cinv γ P -∗ cinv_own γ -∗
-    fupd M1 M0 iprop(▷ P ∗ cinv_own γ ∗ (▷ P -∗ fupd M0 M1 (emp : PROP))))
+    fupd M1 M0 iprop(▷ P ∗ cinv_own γ ∗ (▷ P -∗ fupd M0 M1 emp)))
 
 include fupd_mono in
 @[rw_mono_rule, rocq_alias linear.fupd_mono']
@@ -526,7 +530,7 @@ theorem elim_fupd_fupd {p : Bool} {E1 E2 E3 : Mask} :
 
 include cinv_alloc cinv_acc fupd_mono fupd_fupd fupd_frame_left in
 @[rocq_alias linear.leak]
-theorem leak : P ⊢ fupd M1 M1 (emp : PROP) := by
+theorem leak : P ⊢ fupd M1 M1 emp := by
   haveI {p : Bool} {E1 E2 E3 : Mask} {P Q : PROP} :
       ElimModal True p .out false (fupd E1 E2 P) P (fupd E1 E3 Q) (fupd E2 E3 Q) :=
     elim_fupd_fupd (io := .out) fupd fupd_mono fupd_fupd fupd_frame_left
@@ -544,7 +548,9 @@ end Linear
 -/
 namespace LaterCreditsPlain
 
-variable [instSbi : Sbi PROP] [instBFupd : BIFUpdate PROP]
+variable [instSbi : Sbi PROP]
+  [instPersExist : BIPersistentlyExist PROP]
+  [instBFupd : BIFUpdate PROP]
 variable {lc : PROP}
 
 variable (lc_fupd_elim_later : ∀ E P, lc ∗ ▷ P ⊢ |={E}=> P)
@@ -554,6 +560,7 @@ variable (fupd_keep_si_pure' : ∀ {E : CoPset} (E' : CoPset) (Pi : SiProp) (R :
   (|={E,E'}=> <si_pure> Pi) ∧ (<si_pure> Pi ={E}=∗ R) ⊢ |={E}=> R)
 
 include lc_fupd_elim_later fupd_keep_si_pure' in
+omit instPersExist in
 @[rocq_alias later_credits_plain.lc_fupd_elim_later_keep]
 theorem lc_fupd_elim_later_keep {E : CoPset} {P : PROP} [inst1 : Plain P] [inst2 : Absorbing P] :
     ⊢ lc -∗ ▷ P ={E}=∗ lc ∗ P := by
@@ -565,15 +572,6 @@ theorem lc_fupd_elim_later_keep {E : CoPset} {P : PROP} [inst1 : Plain P] [inst2
     exact Plain.plain
   · iintro HP' !> {$Hlc} {HP}
     exact siPure_siEmpValid_elim
-
-omit instBFupd in
-@[rocq_alias later_credits_plain.laterN_False]
-theorem laterN_False [BILoeb PROP] : ⊢@{PROP} ∃ n, ▷^[n] False := by
-  iloeb as IH
-  icases IH with ⟨%n, Hn⟩
-  iexists n + 1
-  dsimp [BIBase.laterN, Nat.repeat]
-  iassumption
 
 include lc_fupd_elim_later lc_soundness fupd_keep_si_pure' in
 @[rocq_alias later_credits_plain.contradiction]
@@ -593,3 +591,5 @@ theorem contradiction [BILoeb PROP] : False := by
     iapply IH $$ Hlc Hfalse
 
 end LaterCreditsPlain
+
+end Iris

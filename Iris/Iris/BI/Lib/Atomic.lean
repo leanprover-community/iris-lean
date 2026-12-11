@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros, Alvin Tang
 -/
@@ -12,6 +12,8 @@ public meta import Iris.ProofMode
 public meta import Iris.Std.RocqPorting
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Iris
 open Iris.Std Iris.ProofMode BI OFE
@@ -267,7 +269,7 @@ theorem aupd_aacc {Eo Ei : CoPset} {α : TA.Arg → PROP} {β Φ : TA.Arg → TB
 theorem atomic_update_mask_weaken {Eo1 Eo2 Ei : CoPset} {α : TA.Arg → PROP}
     {β Φ : TA.Arg → TB.Arg → PROP} (HE : Eo1 ⊆ Eo2) :
     atomic_update Eo1 Ei α β Φ ⊢ atomic_update Eo2 Ei α β Φ := by
-  show atomic_update Eo1 Ei α β Φ ⊢ bi_greatest_fixpoint (atomic_update_pre Eo2 Ei α β Φ) ()
+  change atomic_update Eo1 Ei α β Φ ⊢ bi_greatest_fixpoint (atomic_update_pre Eo2 Ei α β Φ) ()
   iintro HAU
   iapply greatest_fixpoint_coiter (atomic_update_pre Eo2 Ei α β Φ)
     (fun _ => atomic_update Eo1 Ei α β Φ) $$ [] HAU
@@ -299,7 +301,7 @@ theorem aupd_intro {Eo Ei : CoPset} {P Q : PROP} {α : TA.Arg → PROP}
     {β Φ : TA.Arg → TB.Arg → PROP} [Absorbing P] [Persistent P]
     (HAU : P ∧ Q ⊢ atomic_acc Eo Ei α Q β Φ) :
     P ∧ Q ⊢ atomic_update Eo Ei α β Φ := by
-  show iprop(P ∧ Q) ⊢ bi_greatest_fixpoint (atomic_update_pre Eo Ei α β Φ) ()
+  change iprop(P ∧ Q) ⊢ bi_greatest_fixpoint (atomic_update_pre Eo Ei α β Φ) ()
   iintro ⟨#HP, HQ⟩
   iapply greatest_fixpoint_coiter (atomic_update_pre Eo Ei α β Φ) (fun _ => Q) $$ [] HQ
   iintro !> %_ HQ
@@ -498,7 +500,7 @@ corresponding atomic accessor (`atomic_acc`), whose abort condition is the
 separating conjunction of the spatial hypotheses.
 -/
 elab "iauintro" : tactic => do
-  ProofModeM.runTactic `iauintro λ mvar { hyps, goal, .. } => do
+  ProofModeM.runTactic `iauintro fun mvar { hyps, goal, .. } => do
     let_expr atomic_update _ _ _ _ _ Eo Ei α β Φ := goal
       | throwIPMError "the goal {goal} is not an atomic update"
     -- Split the context into its intuitionistic and spatial parts
@@ -524,7 +526,7 @@ elab "iaaccintro" spats:(colGt ppSpace specPat)+ : tactic => do
     | ⟨_, .pure t⟩ :: rest => (some t, rest)
     | _                    => (none, spats)
 
-  ProofModeM.runTactic `iaaccintro λ mvar { prop, e, hyps, goal, .. } => do
+  ProofModeM.runTactic `iaaccintro fun mvar { prop, e, hyps, goal, .. } => do
     let_expr atomic_acc _ _ _ _ _ Eo Ei α P β Φ := goal
       | throwIPMError "the goal {goal} is not an atomic accessor"
     have Eo : Q(CoPset) := Eo

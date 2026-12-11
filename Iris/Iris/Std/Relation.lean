@@ -1,3 +1,7 @@
+/-
+Copyright (c) The Iris-Lean Contributors
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Iris.Std.FromMathlib
@@ -48,3 +52,5 @@ theorem Iterate.head_induction_on {b : α} {motive : ∀ (n : Nat) (a : α), Ite
 
 abbrev StronglyNormalizing {α : Type _} (step : α → α → Prop) (x : α) : Prop :=
   Acc (flip step) x
+
+end Relation

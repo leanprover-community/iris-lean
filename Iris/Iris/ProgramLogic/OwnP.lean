@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -15,7 +15,11 @@ namespace Iris.ProgramLogic
 
 open BI ExclAuth Language Language.Notation Std.LawfulSet Iris.ProgramLogic.PrimStep
 
+local bi (IProp GF)
+
 @[expose] public section
+
+local stepindex Nat
 
 abbrev ownPRF (State : Type) : COFE.OFunctorPre := constOF (ExclAuthR (A := stateO State))
 
@@ -62,7 +66,7 @@ def ownP [ι : OwnPGS State GF] (σ : State) : IProp GF :=
 
 @[rocq_alias ownP_adequacy]
 theorem ownP_adequacy [OwnPGpreS State GF] (s : Stuckness) (e : Expr) (σ : State) (φ : Val → Prop)
-    (Hwp : ∀ [OwnPGS State GF], ownP (GF := GF) σ ⊢ WP e @ s; ⊤ {{ v, ⌜φ v⌝ }}) :
+    (Hwp : ∀ [OwnPGS State GF], ownP (GF := GF) σ ⊢ WP e @ s ; ⊤ {{ v, ⌜φ v⌝ }}) :
     adequate s e σ (fun v _ => φ v) := by
   unfold ownP at Hwp
   refine wp_adequacy (GF := GF) s e σ φ @fun _ κs => ?_
@@ -78,7 +82,7 @@ theorem ownP_adequacy [OwnPGpreS State GF] (s : Stuckness) (e : Expr) (σ : Stat
 theorem ownP_invariance [OwnPGpreS State GF] (s : Stuckness) (e : Expr) (σ₁ : State)
     (t₂ : List Expr) (σ₂ : State) (φ : State → Prop)
     (Hwp : ∀ [OwnPGS State GF],
-      ownP (GF := GF) σ₁ ={⊤}=∗ WP e @ s; ⊤ {{ _v, True }} ∗ |={⊤,∅}=> ∃ σ', ownP σ' ∧ ⌜φ σ'⌝)
+      ownP (GF := GF) σ₁ ={⊤}=∗ WP e @ s ; ⊤ {{ _v, True }} ∗ |={⊤,∅}=> ∃ σ', ownP σ' ∧ ⌜φ σ'⌝)
     (Hsteps : ([e], σ₁) -·->ₜₚ* (t₂, σ₂)) :
     φ σ₂ := by
   unfold ownP at Hwp
@@ -104,14 +108,14 @@ variable {s : Stuckness} {E : CoPset} {e e₁ e₂ : Expr} {Φ : Val → IProp G
 variable {σ σ₁ σ₂ : State} {ns nt : Nat} {κs : List Obs}
 
 @[rocq_alias ownP_eq]
-theorem ownP_eq : ⊢@{IProp GF} stateInterp σ₁ ns κs nt -∗ ownP σ₂ -∗ ⌜σ₁ = σ₂⌝ := by
+theorem ownP_eq : ⊢ stateInterp σ₁ ns κs nt -∗ ownP σ₂ -∗ ⌜σ₁ = σ₂⌝ := by
   simp only [stateInterp, ownP]
   iintro Hauth Hfrag
   icombine Hauth Hfrag gives %Hvalid
   ipureintro; exact DiscreteO.eqv_inj (agree Hvalid)
 
 @[rocq_alias ownP_state_twice]
-theorem ownP_state_twice : ownP σ₁ ∗ ownP σ₂ ⊢@{IProp GF} False := by
+theorem ownP_state_twice : ownP σ₁ ∗ ownP σ₂ ⊢ False := by
   unfold ownP
   iintro ⟨H₁, H₂⟩
   icombine H₁ H₂ gives %Hvalid
@@ -133,14 +137,14 @@ theorem ownP_lift_step :
   iintro H
   cases hv : toVal e₁
   · iapply wp_lift_step hv
-    iintro %σ₁ %ns %obs %obs' %nt Hσ
+    iintro %σ₁ %ns %obs %nt Hσ
     imod H with ⟨%σ₁', %Hsafe, >Hσf, Hcont⟩
     icases ownP_eq $$ Hσ Hσf with %Heq
     subst Heq
     imodintro
     isplit
     · ipureintro; cases s <;> grind
-    iintro !> %e₂ %σ₂ %eₜ %Hstep Hcred
+    iintro !> %e₂ %σ₂ %eₜ %ob %obs' %Hsplit %Hstep Hcred
     unfold ownP
     imod iOwn_update_op (update (a' := ⟨σ₂⟩)) $$ [$Hσ $Hσf] with ⟨Hσ, Hσf⟩
     iframe Hσ
@@ -172,13 +176,14 @@ theorem ownP_lift_pure_step [Inhabited State] (Hsafe : ∀ σ₁, ReducibleOrNot
     ⊢ WP e₁ @ s; E {{ Φ }} := by
   iintro H
   iapply wp_lift_step (by have := Hsafe default; cases s <;> grind)
-  iintro %σ₁ %ns %obs %obs' %nt Hσ
+  iintro %σ₁ %ns %obs %nt Hσ
   iapply fupd_mask_intro empty_subset
   iintro Hclose
   isplit
   · ipureintro; cases s <;> grind
-  iintro !> %e₂ %σ₂ %eₜ %Hstep Hcred
+  iintro !> %e₂ %σ₂ %eₜ %ob %obs' %Hsplit %Hstep Hcred
   obtain ⟨rfl, rfl⟩ := Hpure Hstep
+  obtain rfl : obs = obs' := by simpa using Hsplit
   imod Hclose
   imodintro
   iframe Hσ

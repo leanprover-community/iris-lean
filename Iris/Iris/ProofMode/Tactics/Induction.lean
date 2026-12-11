@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Yunsong Yang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Yunsong Yang, Michael Sammler, Alvin Tang
 -/
@@ -10,6 +10,7 @@ public import Iris.ProofMode.Tactics.RevertIntro
 namespace Iris.ProofMode
 
 public section
+
 open BI
 
 /--
@@ -43,7 +44,7 @@ theorem revert_IH [BI PROP] {P Q R : PROP} {φ}
   _ ⊢ Q ∗ □ R     := sep_mono_left intuitionistically_elim
 
 public meta section
-open BI Std Lean Elab Tactic Meta Qq Parser.Tactic
+open BI Iris.Std Lean Elab Tactic Meta Qq Parser.Tactic
 
 syntax (name := iinduction) "iinduction " colGt term
   (" using " ident)? (generalizingSelPats)? (inductionAlts)? : tactic
@@ -167,25 +168,65 @@ private def checkCtors (ctors : List Name) (parsedAlts : Alts) : ProofModeM Unit
 
     handledCtors := handledCtors.insert alt.ctor
 
+
+/--
+  A replacement for `MVarId.induction` that supports arbitrary eliminators, in particular
+  those given by `using r` or registered with `@[induction_eliminator]`.
+
+  Based on `Lean.MVarId.induction` in `Lean.Meta.Tactic.Induction` and
+  `evalInductionCore` in `Lean.Elab.Tactic.Induction`.
+-/
+private def inductionWithElim (mvarId : MVarId) (fvar : FVarId) (elimName : Name)
+    (varNames : Array AltVarNames) : ProofModeM <| Array InductionSubgoal :=
+  mvarId.withContext do
+    let elimInfo ← getElimInfo elimName
+    -- The indices of the target are implicit targets of the eliminator
+    let targets ← addImplicitTargets elimInfo #[mkFVar fvar]
+    let targetFVarIds ← targets.mapM (pure ·.fvarId!)
+    -- Revert the hypotheses depending on the targets
+    let ⟨reverted, mvarId'⟩ ← mvarId.revert <| ← getFVarsToGeneralize targets
+    mvarId'.withContext do
+      let result ← Lean.Elab.Tactic.ElimApp.mkElimApp elimInfo targets <| ← mvarId'.getTag
+      let elimArgs := result.elimApp.getAppArgs
+      Lean.Elab.Tactic.ElimApp.setMotiveArg mvarId'
+        elimArgs[elimInfo.motivePos]!.mvarId! targetFVarIds
+      mvarId'.assign result.elimApp
+      -- Subgoals of the eliminator
+      result.others.forM addMVarGoal
+      let mut subgoals := #[]
+      for alt in result.alts, names in varNames do
+        let some altInfo := elimInfo.altsInfo.find? (·.name == alt.name)
+          | throwIPMError "unknown alternative `{alt.name}`"
+        -- Fields and induction hypotheses are introduced with the user-supplied names
+        let ⟨fields, g⟩ ← alt.mvarId.introN altInfo.numFields names.varNames
+          (useNamesForExplicitOnly := !names.explicit)
+        let ⟨_, g⟩ ← g.introNP reverted.size
+        let g ← g.tryClearMany targetFVarIds
+        subgoals := subgoals.push { mvarId := g, fields := fields.map mkFVar }
+      return subgoals
+
 private def iInductionCore {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
     (hyps : Hyps bi e) (goal : Q($prop)) (fvar : FVarId)
     (parsedAlts : Option Alts) (altRecName : Option Name) (genSelTargets : List SelTarget) :
     ProofModeM Q($e ⊢ $goal) := do
   let targets := genSelTargets ++
-    (hyps.spatialIVarIds.map ({ kind := .ipm ·, explicit := false })).filter
+    ((hyps.spatialIVarIds .topToBottom).map ({ kind := .ipm ·, explicit := false })).filter
       (not <| (genSelTargets.map (·.kind)).contains ·.kind)
 
   -- Find the recursor name and constructor names of the inductive datatype
-  let fvarType ← liftM <| (inferType <| mkFVar fvar) >>= whnf
-  let recName ← match fvarType.getAppFn with
-  | .const indName _ =>
-    match (← getEnv).find? indName with
-    | some (.inductInfo _) =>
-      altRecName.elim
-        (getCustomEliminator? #[mkFVar fvar] true <&> (·.getD <| mkRecName indName))
-        pure
-    | _ => throwIPMError "{indName} is not inductive"
-  | _ => throwIPMError "unable to determine inductive type"
+  let recName ← match altRecName with
+  | some n => pure n
+  | none =>
+    match ← getCustomEliminator? #[mkFVar fvar] true with
+    | some n => pure n
+    | none =>
+      let fvarType ← liftM <| (inferType <| mkFVar fvar) >>= whnf
+      match fvarType.getAppFn with
+      | .const indName _ =>
+        match (← getEnv).find? indName with
+        | some (.inductInfo _) => pure <| mkRecName indName
+        | _ => throwIPMError "{indName} is not inductive"
+      | _ => throwIPMError "unable to determine inductive type"
 
   let matcher := fun ctor alt => alt.ctor != .anonymous && ctor == alt.ctor
 
@@ -224,9 +265,8 @@ private def iInductionCore {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
       -- Create a new metavariable for the proof goal upon reverting hypotheses
       let m ← mkBIGoal hyps' goal'
 
-      -- Use built-in induction in Lean to generate the subgoals for induction
-      let subgoals ← m.mvarId!.withContext do
-        m.mvarId!.induction fvar recName varNames
+      -- Generate the subgoals for induction using the eliminator
+      let subgoals ← inductionWithElim m.mvarId! fvar recName varNames
 
       -- Handle each subgoal generated by Lean's induction
       for ⟨s, ctor⟩ in subgoals.toList.zip recCtors do
@@ -376,16 +416,16 @@ elab_rules : tactic
   | `(tactic| iinduction $x $[using $r]? generalizing $genSelPats* $[$alts]?) => do
     let fvar ← generalizeTermWithFVar x
     -- Parse the recursor name provided by the user
-    let recName := r.map (·.getId)
+    let recName ← r.mapM (realizeGlobalConstNoOverloadWithInfo ·)
 
-    ProofModeM.runTactic `iinduction λ mvar { hyps, goal, .. } => do
+    ProofModeM.runTactic `iinduction fun mvar { hyps, goal, .. } => do
       -- Parse the list of alternative names supplied by the user
       let parsedAlts ← alts.mapM parseInductionAlts
 
       let genSelTargets ← do
         -- Parse the selection patterns for generalising hypotheses
         let parsedGenSelPats ← liftMacroM <| SelPat.parse genSelPats
-        let genSelTargets ← SelPat.resolve hyps parsedGenSelPats
+        let genSelTargets ← SelPat.resolve hyps parsedGenSelPats .topToBottom
         -- Check for dependencies with the hypotheses in the selection targets
         checkDependentHyps hyps genSelTargets fvar genSelPats
           (fun pats => `(tactic| iinduction $x $[using $r]? generalizing $pats* $[$alts]?))
@@ -397,9 +437,9 @@ elab_rules : tactic
   | `(tactic| iinduction $x $[using $r]? $[generalizing! $genSelPats*]? $[$alts]?) => do
     let fvar ← generalizeTermWithFVar x
     -- Parse the recursor name provided by the user
-    let recName := r.map (·.getId)
+    let recName ← r.mapM (realizeGlobalConstNoOverloadWithInfo ·)
 
-    ProofModeM.runTactic `iinduction λ mvar { hyps, goal, .. } => do
+    ProofModeM.runTactic `iinduction fun mvar { hyps, goal, .. } => do
       -- Parse the list of alternative names supplied by the user
       let parsedAlts ← alts.mapM parseInductionAlts
 
@@ -414,9 +454,17 @@ elab_rules : tactic
         | some genSelPats =>
           -- Parse the selection patterns provided by the tactic user
           let parsedGenSelPats ← liftMacroM <| SelPat.parse genSelPats
-          let genSelTargets ← SelPat.resolve hyps parsedGenSelPats
+          let genSelTargets ← SelPat.resolve hyps parsedGenSelPats .topToBottom
           -- Include dependent hypotheses as well
           mkGenSelTargets genSelTargets
 
       let pf ← iInductionCore hyps goal fvar parsedAlts recName genSelTargets
       mvar.assign pf
+
+end
+
+end
+
+end ProofMode
+
+end Iris

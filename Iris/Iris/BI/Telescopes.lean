@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -12,6 +12,8 @@ public import Iris.Std.Telescopes
 public import Iris.Std.DelabRule
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Iris.BI
 open Iris.Std Lean

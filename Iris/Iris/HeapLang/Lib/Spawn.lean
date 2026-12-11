@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zongyuan Liu, Klaus Kraßnitzer
 -/
@@ -16,6 +16,8 @@ namespace Iris.HeapLang
 open BI Iris ProgramLogic
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Spawn
 
@@ -143,4 +145,9 @@ theorem join_spec (Ψ : Val → IProp GF) (l : Loc) :
 end Specs
 
 end Spawn
+
 end
+
+end HeapLang
+
+end Iris

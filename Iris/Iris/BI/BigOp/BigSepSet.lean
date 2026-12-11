@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2025 Zongyuan Liu. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zongyuan Liu
 -/
@@ -21,6 +21,7 @@ open Iris.Algebra BigOpL BigOpS BIBase Iris.Std BigSepL LawfulSet
 
 variable {PROP : Type _} [BI PROP]
 variable {S : Type _} {A : Type _} [LawfulFiniteSet S A]
+local bi PROP
 
 namespace BigSepS
 
@@ -68,7 +69,7 @@ theorem bigSepS_empty_intro {P : PROP} [Affine P] {Φ : A → PROP} :
   Affine.affine.trans bigSepS_empty.2
 
 @[rocq_alias big_sepS_emp]
-theorem bigSepS_emp {X : S} : ([∗set] _x ∈ X, (emp : PROP)) ⊣⊢ emp :=
+theorem bigSepS_emp {X : S} : ([∗set] _x ∈ X, emp) ⊣⊢ emp :=
   bigSepS_elements.trans bigSepL_emp
 
 @[rocq_alias big_sepS_singleton]
@@ -182,19 +183,19 @@ theorem bigSepS_elem_of_acc {Φ : A → PROP} {X : S} {x : A} (h : x ∈ X) :
 
 @[rocq_alias big_sepS_pure_1]
 theorem bigSepS_pure_intro {φ : A → Prop} {X : S} :
-    ([∗set] y ∈ X, ⌜φ y⌝) ⊢ (⌜∀ y, y ∈ X → φ y⌝ : PROP) :=
+    ([∗set] y ∈ X, ⌜φ y⌝) ⊢ ⌜∀ y, y ∈ X → φ y⌝ :=
   bigSepS_elements.1.trans <| bigSepL_pure_intro.trans <| pure_mono fun h _ hy =>
     h _ _ (List.getElem?_of_mem (LawfulFiniteSet.mem_toList.mpr hy)).choose_spec
 
 @[rocq_alias big_sepS_affinely_pure_2]
 theorem bigSepS_affinely_pure_elim {φ : A → Prop} {X : S} :
-    (<affine> (⌜∀ y, y ∈ X → φ y⌝ : PROP)) ⊢ ([∗set] y ∈ X, <affine> ⌜φ y⌝) :=
+    (<affine> ⌜∀ y, y ∈ X → φ y⌝) ⊢ ([∗set] y ∈ X, <affine> ⌜φ y⌝) :=
   (affinely_mono <| pure_mono fun h _ x hget => h x (mem_of_getElem? hget)).trans <|
   bigSepL_affinely_pure_elim.trans bigSepS_elements.2
 
 @[rocq_alias big_sepS_pure]
 theorem bigSepS_pure [BIAffine PROP] {φ : A → Prop} {X : S} :
-    ([∗set] y ∈ X, ⌜φ y⌝) ⊣⊢ (⌜∀ y, y ∈ X → φ y⌝ : PROP) :=
+    ([∗set] y ∈ X, ⌜φ y⌝) ⊣⊢ ⌜∀ y, y ∈ X → φ y⌝ :=
   ⟨bigSepS_pure_intro, (affine_affinely _).2.trans <|
     bigSepS_affinely_pure_elim.trans (bigSepS_mono fun _ => affinely_elim)⟩
 
@@ -343,6 +344,38 @@ theorem bigSepS_filter_acc (φ : A → Bool) {Φ : A → PROP} {X Y : S}
   rw [(diff_subset_decomp (fun z hz => (FiniteSet.mem_filter φ Y z).mp hz |>.elim (h z))).trans
     union_comm]
   exact (bigSepS_union hdisj).1.trans <| sep_mono_right <| wand_intro_left (bigSepS_union hdisj).2
+
+/-- Split a big separating conjunction along a subset and its complement. -/
+theorem bigSepS_split_subset {Φ : A → PROP} {X Y : S} (hsub : Y ⊆ X) :
+    ([∗set] y ∈ X, Φ y) ⊣⊢ ([∗set] y ∈ Y, Φ y) ∗ ([∗set] y ∈ X \ Y, Φ y) := by
+  conv => lhs; rw [(diff_subset_decomp hsub).trans union_comm]
+  exact bigSepS_union fun a ha => (mem_diff.mp ha.right).right ha.left
+
+/-- A version of `big_sepS_filter_acc` that also allows changing the predicate `Φ`. -/
+@[rocq_alias big_sepS_filter_acc_impl]
+theorem bigSepS_filter_acc_impl (φ : A → Bool) {Φ : A → PROP} {X : S} :
+    ([∗set] y ∈ X, Φ y) ⊢
+      ([∗set] y ∈ FiniteSet.filter φ X, Φ y) ∗
+      (∀ Ψ : A → PROP, (□ (∀ y, ⌜y ∈ X⌝ → ⌜¬ φ y⌝ → Φ y -∗ Ψ y)) -∗
+        ([∗set] y ∈ FiniteSet.filter φ X, Ψ y) -∗ [∗set] y ∈ X, Ψ y) := by
+  have hfilter : FiniteSet.filter φ X ⊆ X := fun z hz => ((FiniteSet.mem_filter φ X z).mp hz).left
+  refine (bigSepS_split_subset hfilter).mp.trans <| sep_mono_right <|
+    forall_intro fun Ψ => wand_intro <| wand_intro ?_
+  refine .trans ?_ (bigSepS_split_subset hfilter).mpr
+  refine sep_comm.mp.trans <| sep_mono_right ?_
+  calc iprop(([∗set] x ∈ X \ FiniteSet.filter φ X, Φ x) ∗ □ ∀ y, ⌜y ∈ X⌝ → ⌜¬φ y = true⌝ → Φ y -∗ Ψ y)
+    _ ⊢ ([∗set] x ∈ X \ FiniteSet.filter φ X, Φ x) ∗
+        □ ∀ x, ⌜x ∈ X \ FiniteSet.filter φ X⌝ → Φ x -∗ Ψ x :=
+        sep_mono_right <| intuitionistically_mono <| forall_mono fun y =>
+          imp_intro_swap <| pure_elim_left fun hy => ?_
+    _ ⊢ ((□ ∀ x, ⌜x ∈ X \ FiniteSet.filter φ X⌝ → Φ x -∗ Ψ x) -∗
+          [∗set] x ∈ X \ FiniteSet.filter φ X, Ψ x) ∗
+        □ ∀ x, ⌜x ∈ X \ FiniteSet.filter φ X⌝ → Φ x -∗ Ψ x := sep_mono_left bigSepS_impl
+    _ ⊢ [∗set] x ∈ X \ FiniteSet.filter φ X, Ψ x := wand_elim_left
+  have hdiff : y ∈ X ∧ ¬ φ y :=
+    match mem_diff.mp hy with
+    | ⟨hyX, hyF⟩ => ⟨hyX, fun hφ => hyF ((FiniteSet.mem_filter φ X y).mpr ⟨hyX, hφ⟩)⟩
+  exact (pure_imp_elim hdiff.left).trans (pure_imp_elim hdiff.right)
 
 @[rocq_alias big_sepS_union_2]
 theorem bigSepS_union_elim {Φ : A → PROP} {X Y : S} [∀ x, TCOr (Affine (Φ x)) (Absorbing (Φ x))] :

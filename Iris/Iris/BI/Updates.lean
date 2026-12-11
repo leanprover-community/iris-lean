@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2025 Markus de Medeiros, Remy Seassau. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros, Remy Seassau, Yunsong Yang
 -/
@@ -13,11 +13,16 @@ public import Iris.BI.Notation
 public import Iris.Algebra
 public import Iris.BI.Plainly
 public import Iris.Std.CoPset
+import Lean.Meta.Tactic.TryThis
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris
-open Iris.Std BI
+open Iris.Std BI Lean Elab Term
+
+local bi PROP
 
 /--
 Basic update modality.
@@ -69,7 +74,7 @@ class FUpd (PROP : Type _) where
 export FUpd (fupd)
 
 attribute [inherit_doc FUpd] FUpd.fupd
-syntax "|={" term ", " term "}=> " term : term
+syntax "|={" term "," term "}=> " term : term
 syntax:25 term:26 " ={" term "," term "}=∗ " term:25 : term
 syntax "|={" term "}=> " term : term
 syntax:25 term:26 " ={" term "}=∗ " term:25 : term
@@ -159,46 +164,66 @@ syntax:25 term:26 " ={" term "}[" term "]▷=∗^[" term "] " term:25 : term
 syntax "|={" term "}▷=>^[" term "] " term : term
 syntax:25 term:26 " ={" term "}▷=∗^[" term "] " term:25 : term
 
+/-- Iterated step-taking fancy update `|={Eo}[Ei]▷=>^[n] P`. -/
+@[rocq_alias step_fupdN]
+def step_fupdN {PROP : Type _} [BIBase PROP] [FUpd PROP] (Eo Ei : CoPset) : Nat → PROP → PROP
+  | 0, P => P
+  | n + 1, P => iprop(|={Eo}[Ei]▷=> step_fupdN Eo Ei n P)
+
 macro_rules
   | `(iprop(|={%$tk $E1 }[ $E2 ]▷=>^[ $n ] $P))   =>
-      ``(Nat.repeat (fun Q => iprop(|={%$tk $E1 }[ $E2 ]▷=> Q)) $n iprop($P))
+      ``($(wrapIprop tk ``step_fupdN) $E1 $E2 $n iprop($P))
   | `(iprop($P ={%$tk $E1 }[ $E2 ]▷=∗^[ $n ] $Q)) =>
-      ``(BIBase.wand iprop($P)
-         (Nat.repeat (fun Q => iprop(|={%$tk $E1 }[ $E2 ]▷=> Q)) $n iprop($Q)))
+      ``(BIBase.wand iprop($P) ($(wrapIprop tk ``step_fupdN) $E1 $E2 $n iprop($Q)))
   | `(iprop(|={%$tk $E1 }▷=>^[ $n ] $P))          =>
-      ``(Nat.repeat (fun Q => iprop(|={%$tk $E1 }[ $E1 ]▷=> Q)) $n iprop($P))
+      ``($(wrapIprop tk ``step_fupdN) $E1 $E1 $n iprop($P))
   | `(iprop($P ={%$tk $E1 }▷=∗^[ $n ] $Q))        =>
-      ``(BIBase.wand iprop($P)
-         (Nat.repeat (fun Q => iprop(|={%$tk $E1 }[ $E1 ]▷=> Q)) $n iprop($Q)))
+      ``(BIBase.wand iprop($P) ($(wrapIprop tk ``step_fupdN) $E1 $E1 $n iprop($Q)))
 
-open Lean.PrettyPrinter.Delaborator SubExpr in
-@[app_delab Nat.repeat]
-meta def delabStepFUpdN : Delab :=  do
-  let_expr Nat.repeat _ lam _ _ := ←getExpr | unreachable!
-  let n ← withNaryArg 2 delab
-  let P ← withNaryArg 3 delab
-  guard <| lam.isLambda
-  let lamBody ← withNaryArg 1 do
-    withBindingBody' `_ Pure.pure fun arg => do
-    guard <| (←getExpr).getAppFn.constName! == ``FUpd.fupd
-    withNaryArg 4 do
-      guard <| (←getExpr).getAppFn.constName! == ``BIBase.later
-      withNaryArg 2 do
-      guard <| (←getExpr).getAppFn.constName! == ``FUpd.fupd
-      withNaryArg 4 do
-      let body ← getExpr
-      guard (←Lean.Meta.isDefEq arg body)
-    delab
-  match lamBody with
-  | `(iprop(|={$E₁}▷=> $_)) => `(iprop(|={$E₁}▷=>^[$n] $P))
-  | `(iprop(|={$E₁}[$E₂]▷=> $_)) => `(iprop(|={$E₁}[$E₂]▷=>^[$n] $P))
-  | _ => failure
+delab_rule step_fupdN
+  | `($_ $E₁ $E₂ $n $P) => do
+      let P ← unpackIprop P
+      if E₁ == E₂ then ``(iprop(|={$E₁}▷=>^[$n] $P))
+      else ``(iprop(|={$E₁}[$E₂]▷=>^[$n] $P))
 
 delab_rule BIBase.wand
   | `($_ $Q iprop(|={$E₁}[$E₂]▷=>^[$n] $P)) => do
     `(iprop($(← unpackIprop Q) ={$E₁}[$E₂]▷=∗^[$n] $P))
   | `($_ $Q iprop(|={$E₁}▷=>^[$n] $P)) => do
     `(iprop($(← unpackIprop Q) ={$E₁}▷=∗^[$n] $P))
+
+/-- Error for `|={...}=> P ⊢ Q`, which parses as `|={...}=> (P ⊢ Q)`. -/
+meta def throwModalityEntailsError {α : Type} : TermElabM α := do
+  let stx ← getRef
+  let n := stx.getNumArgs
+  match stx[n - 1] with
+  | `($P ⊢ $Q) =>
+    let stx' := stx.setArg (n - 1) P
+    let stx'' : TSyntax `term := ⟨stx'⟩
+    let suggestion : TSyntax `term ← `(term| ($stx'') ⊢ $Q)
+    Lean.Meta.Tactic.TryThis.addSuggestion stx suggestion
+    throwError m!"Parsing error: \
+      the whole entailment is within the scope of the update modality. \
+      Write {suggestion} instead of {stx}."
+  | `($P ⊢@{$PROP} $Q) =>
+    let stx' := stx.setArg (n - 1) P
+    let stx'' : TSyntax `term := ⟨stx'⟩
+    let suggestion : TSyntax `term ← `(term| ($stx'') ⊢@{$PROP} $Q)
+    Lean.Meta.Tactic.TryThis.addSuggestion stx suggestion
+    throwError m!"Parsing error: \
+      the whole entailment is within the scope of the update modality. \
+      Write {suggestion} instead of {stx}."
+  | _ => throwUnsupportedSyntax
+
+elab_rules : term
+  | `(|={$_,$_}=> $_)         => throwModalityEntailsError
+  | `(|={$_}=> $_)            => throwModalityEntailsError
+  | `(|={$_}[$_]▷=> $_)      => throwModalityEntailsError
+  | `(|={$_}▷=> $_)          => throwModalityEntailsError
+  | `(|={$_}[$_]▷^$_=> $_)   => throwModalityEntailsError
+  | `(|={$_}▷^$_=> $_)       => throwModalityEntailsError
+  | `(|={$_}[$_]▷=>^[$_] $_) => throwModalityEntailsError
+  | `(|={$_}▷=>^[$_] $_)     => throwModalityEntailsError
 
 @[rocq_alias BiBUpd]
 class BIUpdate (PROP : Type _) [BI PROP] extends BUpd PROP where
@@ -213,13 +238,15 @@ class BIUpdate (PROP : Type _) [BI PROP] extends BUpd PROP where
 @[rocq_alias BiFUpd]
 class BIFUpdate (PROP : Type _) [BI PROP] extends FUpd PROP where
   [ne {E1 E2 : CoPset} : OFE.NonExpansive (iprop(|={E1,E2}=> · : PROP))]
-  subset {E1 E2 : CoPset} : E2 ⊆ E1 → ⊢ |={E1,E2}=> |={E2,E1}=> (emp : PROP)
+  subset {E1 E2 : CoPset} : E2 ⊆ E1 → ⊢ |={E1,E2}=> |={E2,E1}=> emp
   except0 {E1 E2 : CoPset} {P : PROP} : (◇ |={E1,E2}=> P) ⊢ |={E1,E2}=> P
   mono {E1 E2 : CoPset} {P Q : PROP} : (P ⊢ Q) → (|={E1,E2}=> P) ⊢ |={E1,E2}=> Q
   trans {E1 E2 E3 : CoPset} {P : PROP} : (|={E1,E2}=> |={E2,E3}=> P) ⊢ |={E1,E3}=> P
   mask_frame_right_strong {E1 E2 Ef : CoPset} {P : PROP} :
     E1 ## Ef → (|={E1,E2}=> ⌜E2 ## Ef⌝ → P) ⊢ |={E1 ∪ Ef,E2 ∪ Ef}=> P
   frame_right {E1 E2 : CoPset} {P R : PROP} : (|={E1,E2}=> P) ∗ R ⊢ |={E1,E2}=> P ∗ R
+
+attribute [instance] BIFUpdate.ne
 
 #rocq_ignore BiFUpdMixin "Included in BIFUpdate typeclass."
 
@@ -232,13 +259,13 @@ class BIFUpdateSbi (PROP : Type _) [BI PROP] [BIFUpdate PROP] [Sbi PROP] where
   fupd_keep_siPure {E} E' Pi (R : PROP) :
     (|={E,E'}=> <si_pure> Pi) ∧ (<si_pure> Pi ={E}=∗ R) ⊢ |={E}=> R
   fupd_siPure_later (E : CoPset) (Pi : SiProp) :
-    (▷ |={E}=> <si_pure> Pi) ⊢@{PROP} |={E}=> ▷ ◇ <si_pure> Pi
+    (▷ |={E}=> <si_pure> Pi) ⊢ |={E}=> ▷ ◇ <si_pure> Pi
   fupd_siPure_sForall_2 (E : CoPset) (Ψi : SiProp → Prop) :
-    (∀ q, ⌜Ψi q⌝ → |={E}=> <si_pure> q) ⊢@{PROP} |={E}=> <si_pure> (sForall Ψi)
+    (∀ q, ⌜Ψi q⌝ → |={E}=> <si_pure> q) ⊢ |={E}=> <si_pure> (sForall Ψi)
 
 @[rocq_alias BiBUpdSbi]
 class BIBUpdateSbi (PROP : Type _) [BI PROP] [BIUpdate PROP] [Sbi PROP] where
-  bupd_siPure (Pi : SiProp) : iprop(|==> <si_pure> Pi ⊢@{PROP} <si_pure> Pi)
+  bupd_siPure (Pi : SiProp) : iprop(|==> <si_pure> Pi ⊢ <si_pure> Pi)
 
 section BUpdLaws
 
@@ -289,7 +316,7 @@ theorem bupd_idem {P : PROP} : (|==> |==> P) ⊣⊢ |==> P :=
   ⟨BIUpdate.trans, BIUpdate.intro⟩
 
 @[rocq_alias bupd_or]
-theorem bupd_or {P Q: PROP} : (|==> P) ∨ (|==> Q) ⊢ |==> (P ∨ Q) :=
+theorem bupd_or {P Q : PROP} : (|==> P) ∨ (|==> Q) ⊢ |==> (P ∨ Q) :=
   or_elim (mono or_intro_l) (mono or_intro_r)
 
 @[rocq_alias bupd_and]
@@ -323,10 +350,44 @@ instance bupd_sep_homomorphism :
   map_op := bupd_sep
   map_unit := BIUpdate.intro
 
+@[rocq_alias bupd_or_homomorphism]
+instance bupd_or_homomorphism :
+  Algebra.MonoidHomomorphism (M₁ := PROP) (M₂ := PROP) or or iprop(False) iprop(False)
+    (flip Entails) bupd where
+  rel_refl := .rfl
+  rel_trans := flip .trans
+  op_proper := or_mono
+  map_ne := BIUpdate.bupd_ne
+  map_op := bupd_or
+  map_unit := BIUpdate.intro
+
+@[rocq_alias big_sepL_bupd]
+theorem BigSepL.bigSepL_bupd (Φ : Nat → A → PROP) (l : List A) :
+    ([∗list] k↦x ∈ l, |==> Φ k x) ⊢ |==> [∗list] k↦x ∈ l, Φ k x :=
+  Algebra.BigOpL.bigOpL_hom (R := flip Entails) Φ l
+
 @[rocq_alias big_sepM_bupd]
 theorem BigSepM.bigSepM_bupd [LawfulFiniteMap M' K] (Φ : K → V → PROP) {l : M' V} :
     ([∗map] k↦x ∈ l, |==> Φ k x) ⊢ |==> [∗map] k↦x ∈ l, Φ k x :=
     Algebra.BigOpM.bigOpM_hom (R := flip Entails) Φ l
+
+@[rocq_alias big_sepM2_bupd]
+theorem BigSepM2.bigSepM2_bupd [LawfulFiniteMap M' K] (Φ : K → V → W → PROP)
+    {m1 : M' V} {m2 : M' W} :
+    ([∗map] k↦x;y ∈ m1;m2, |==> Φ k x y) ⊢ |==> [∗map] k↦x;y ∈ m1;m2, Φ k x y :=
+  BigSepM2.bigSepM2_alt.mp.trans <| pure_elim_left fun hdom =>
+    (BigSepM.bigSepM_bupd _).trans <| mono <|
+      (and_intro (pure_intro hdom) .rfl).trans BigSepM2.bigSepM2_alt.mpr
+
+@[rocq_alias big_sepS_bupd]
+theorem BigSepS.bigSepS_bupd [LawfulFiniteSet S A] (Φ : A → PROP) (X : S) :
+    ([∗set] x ∈ X, |==> Φ x) ⊢ |==> [∗set] x ∈ X, Φ x :=
+  Algebra.BigOpS.hom (R := flip Entails) bupd_sep_homomorphism Φ X
+
+@[rocq_alias big_sepMS_bupd]
+theorem BigSepMS.bigSepMS_bupd [LawfulFiniteMultiSet MS A] (Φ : A → PROP) (X : MS) :
+    ([∗mset] x ∈ X, |==> Φ x) ⊢ |==> [∗mset] x ∈ X, Φ x :=
+  Algebra.BigOpMS.hom (R := flip Entails) bupd_sep_homomorphism Φ X
 
 end BUpdLaws
 
@@ -369,6 +430,17 @@ variable [BI PROP] [BIFUpdate PROP]
 
 open BIFUpdate LawfulSet
 
+@[rocq_alias updates.fupd_ne]
+instance fupd_ne {E1 E2 : CoPset} : OFE.NonExpansive (iprop(|={E1,E2}=> · : PROP)) := ne
+
+@[rocq_alias updates.fupd_mono]
+theorem fupd_mono {E1 E2 : CoPset} {P Q : PROP} (h : P ⊢ Q) : (|={E1,E2}=> P) ⊢ |={E1,E2}=> Q :=
+  mono h
+
+@[rocq_alias updates.fupd_trans]
+theorem fupd_trans {E1 E2 E3 : CoPset} {P : PROP} : (|={E1,E2}=> |={E2,E3}=> P) ⊢ |={E1,E3}=> P :=
+  trans
+
 @[rocq_alias fupd_mask_intro_subseteq]
 theorem fupd_mask_intro_subseteq {E1 E2 : CoPset} {P : PROP} (h : E2 ⊆ E1) :
     P ⊢ |={E1,E2}=> |={E2,E1}=> P := calc
@@ -378,7 +450,7 @@ theorem fupd_mask_intro_subseteq {E1 E2 : CoPset} {P : PROP} (h : E2 ⊆ E1) :
   _ ⊢ |={E1,E2}=> |={E2,E1}=> P         := mono <| frame_right.trans <| mono emp_sep.mp
 
 @[rocq_alias fupd_mask_subseteq]
-theorem fupd_mask_subseteq {E1 E2 : CoPset} (h : E2 ⊆ E1) : ⊢@{PROP} |={E1,E2}=> |={E2,E1}=> emp :=
+theorem fupd_mask_subseteq {E1 E2 : CoPset} (h : E2 ⊆ E1) : ⊢ |={E1,E2}=> |={E2,E1}=> emp :=
   fupd_mask_intro_subseteq h
 
 @[rocq_alias fupd_mask_frame_r']
@@ -386,8 +458,9 @@ theorem fupd_mask_frame_right_strong {E1 E2 Ef : CoPset} {P : PROP} :
     E1 ## Ef → (|={E1,E2}=> ⌜E2 ## Ef⌝ → P) ⊢ |={E1 ∪ Ef,E2 ∪ Ef}=> P :=
   mask_frame_right_strong
 
+@[rocq_alias updates.fupd_intro]
 theorem fupd_intro {E : CoPset} {P : PROP} : P ⊢ |={E}=> P :=
-  (fupd_mask_intro_subseteq λ _ => id).trans trans
+  (fupd_mask_intro_subseteq fun _ => id).trans trans
 
 @[rocq_alias fupd_mask_intro]
 theorem fupd_mask_intro {E1 E2 : CoPset} {P : PROP} (h : E2 ⊆ E1) :
@@ -409,6 +482,7 @@ theorem fupd_elim {E1 E2 E3 : CoPset} {P Q : PROP} (h : Q ⊢ |={E2,E3}=> P) :
     (|={E1,E2}=> Q) ⊢ |={E1,E3}=> P :=
   (mono h).trans trans
 
+@[rocq_alias updates.fupd_frame_r]
 theorem fupd_frame_right {E1 E2 : CoPset} {P Q : PROP} : (|={E1,E2}=> P) ∗ Q ⊢ |={E1,E2}=> P ∗ Q :=
   frame_right
 
@@ -460,7 +534,7 @@ theorem fupd_exist {E1 E2 : CoPset} {Φ : A → PROP} : (∃ a : A, |={E1,E2}=> 
 
 @[rocq_alias fupd_forall]
 theorem fupd_forall {E1 E2 : CoPset} {Φ : A → PROP} :
-    (|={E1,E2}=> «forall» λ a : A => Φ a) ⊢ «forall» λ a : A => iprop(|={E1,E2}=> Φ a) :=
+    (|={E1,E2}=> «forall» fun a : A => Φ a) ⊢ «forall» fun a : A => iprop(|={E1,E2}=> Φ a) :=
   forall_intro (mono <| forall_elim ·)
 
 @[rocq_alias except_0_fupd]
@@ -477,30 +551,31 @@ theorem fupd_except0 {E1 E2 : CoPset} {P : PROP} : (|={E1,E2}=> ◇ P) ⊢ |={E1
 instance {E1 E2 : CoPset} {P : PROP} [Absorbing P] : Absorbing iprop(|={E1,E2}=> P) :=
   ⟨fupd_frame_left.trans <| mono sep_elim_right⟩
 
+@[rocq_alias updates.fupd_mask_frame_r]
 theorem fupd_mask_frame_right {E1 E2 Ef : CoPset} {P : PROP} :
     E1 ## Ef → (|={E1,E2}=> P) ⊢ |={E1 ∪ Ef,E2 ∪ Ef}=> P :=
-  λ h => (mono <| imp_intro_swap and_elim_r).trans <| mask_frame_right_strong h
+  fun h => (mono <| imp_intro_swap and_elim_r).trans <| mask_frame_right_strong h
 
 @[rocq_alias fupd_mask_mono]
 theorem fupd_mask_mono {E1 E2 : CoPset} {P : PROP} :
     E1 ⊆ E2 → (|={E1}=> P) ⊢ |={E2}=> P :=
-  λ h => by simpa [subset_union_diff h] using
+  fun h => by simpa [subset_union_diff h] using
     (fupd_mask_frame_right (E2 := E1) (Ef := E2 \ E1) disjoint_diff_right)
 
 @[rocq_alias fupd_mask_frame]
 theorem fupd_mask_frame {E E' E1 E2 : CoPset} {P : PROP} :
     E1 ⊆ E → (|={E1,E2}=> |={E2 ∪ (E \ E1),E'}=> P) ⊢ |={E,E'}=> P :=
-  λ h => by simpa [subset_union_diff h] using
+  fun h => by simpa [subset_union_diff h] using
     ((fupd_mask_frame_right (P := iprop(|={E2 ∪ (E \ E1),E'}=> P)) disjoint_diff_right).trans trans)
 
 /-- A variant of [fupd_mask_frame] that works well for accessors:
   Tailored to eliminate updates of the form [|={E1,E1∖E2}=> Q] and provides a way to transform the
   closing view shift instead of letting you prove the same side-conditions twice. -/
 @[rocq_alias fupd_mask_frame_acc]
-theorem fupd_mask_frame_acc {E E' E1 E2 : CoPset} {P Q : PROP}:
+theorem fupd_mask_frame_acc {E E' E1 E2 : CoPset} {P Q : PROP} :
     E1 ⊆ E → (|={E1,E1 \ E2}=> Q) ⊢
-    (Q -∗ |={E \ E2,E'}=> (∀ R, (|={E1 \ E2,E1}=> R) -∗ |={E \ E2,E}=> R) -∗  P) -∗
-    (|={E,E'}=> P) := λ hE => by
+    (Q -∗ |={E \ E2,E'}=> (∀ R, (|={E1 \ E2,E1}=> R) -∗ |={E \ E2,E}=> R) -∗ P) -∗
+    (|={E,E'}=> P) := fun hE => by
   have hmask : E \ E2 ⊆ (E1 \ E2) ∪ (E \ E1) := by
     intro x hx; rw [mem_diff] at hx
     by_cases hx1 : x ∈ E1
@@ -513,13 +588,13 @@ theorem fupd_mask_frame_acc {E E' E1 E2 : CoPset} {P Q : PROP}:
   refine fupd_frame_left.trans <| (BIFUpdate.mono frame_right).trans <| fupd_elim ?_
   refine BIFUpdate.mono <| sep_symm.trans ?_
   refine (sep_mono_left ?_).trans wand_elim_right
-  refine forall_intro λ R => wand_intro <| frame_right.trans <| fupd_elim ?_
+  refine forall_intro fun R => wand_intro <| frame_right.trans <| fupd_elim ?_
   exact emp_sep.1.trans <| (fupd_mask_frame_right hdisj).trans <| by simp [subset_union_diff hE]
 
 @[rocq_alias fupd_mask_subseteq_emptyset_difference]
 theorem fupd_mask_subseteq_emptyset_difference {E1 E2 : CoPset} (h : E2 ⊆ E1) :
-    ⊢@{PROP} |={E1,E2}=> |={∅,E1\E2}=> emp := by
-  have H : emp ⊢@{PROP} |={E1 \ E2 ∪ E2, ∅ ∪ E2}=> |={∅, E1 \ E2}=> emp :=
+    ⊢ |={E1,E2}=> |={∅,E1\E2}=> emp := by
+  have H : emp ⊢ |={E1 \ E2 ∪ E2, ∅ ∪ E2}=> |={∅, E1 \ E2}=> emp :=
     (fupd_mask_intro_subseteq empty_subset).trans
     (fupd_mask_frame_right (disjoint_symm disjoint_diff_right))
   rw [union_comm, subset_union_diff h] at H
@@ -546,6 +621,17 @@ instance fupd_sep_homomorphism E :
   map_op := fupd_sep
   map_unit := fupd_intro
 
+@[rocq_alias fupd_or_homomorphism]
+instance fupd_or_homomorphism E :
+  Algebra.MonoidHomomorphism (M₁ := PROP) (M₂ := PROP) or or iprop(False) iprop(False)
+    (flip Entails) (fupd E E) where
+  rel_refl := .rfl
+  rel_trans := flip .trans
+  op_proper := or_mono
+  map_ne := BIFUpdate.ne
+  map_op := fupd_or
+  map_unit := fupd_intro
+
 @[rocq_alias big_sepM_fupd]
 theorem BigSepM.bigSepM_fupd [LawfulFiniteMap M' K] E (Φ : K → V → PROP) (l : M' V) :
     ([∗map] k↦x ∈ l, |={E}=> Φ k x) ⊢ |={E}=> [∗map] k↦x ∈ l, Φ k x :=
@@ -565,8 +651,26 @@ theorem BigSepL2.bigSepL2_fupd {A B : Type _} E (Φ : Nat → A → B → PROP) 
   refine .trans ?_ (mono persistent_and_affinely_sep_left.mpr)
   exact .trans (sep_mono_right (BigSepL2.bigSepL_fupd E _ _ )) fupd_frame_left
 
-#rocq_ignore fupd_mono' "Use BIFUpdate.mono."
-#rocq_ignore fupd_flip_mono' "Use BIFUpdate.mono."
+@[rocq_alias big_sepM2_fupd]
+theorem BigSepM2.bigSepM2_fupd [LawfulFiniteMap M' K] E (Φ : K → V → W → PROP)
+    (m1 : M' V) (m2 : M' W) :
+    ([∗map] k↦x;y ∈ m1;m2, |={E}=> Φ k x y) ⊢ |={E}=> [∗map] k↦x;y ∈ m1;m2, Φ k x y :=
+  BigSepM2.bigSepM2_alt.mp.trans <| pure_elim_left fun hdom =>
+    (BigSepM.bigSepM_fupd E _ _).trans <| mono <|
+      (and_intro (pure_intro hdom) .rfl).trans BigSepM2.bigSepM2_alt.mpr
+
+@[rocq_alias big_sepS_fupd]
+theorem BigSepS.bigSepS_fupd [LawfulFiniteSet S A] E (Φ : A → PROP) (X : S) :
+    ([∗set] x ∈ X, |={E}=> Φ x) ⊢ |={E}=> [∗set] x ∈ X, Φ x :=
+  Algebra.BigOpS.hom (R := flip Entails) (fupd_sep_homomorphism E) Φ X
+
+@[rocq_alias big_sepMS_fupd]
+theorem BigSepMS.bigSepMS_fupd [LawfulFiniteMultiSet MS A] E (Φ : A → PROP) (X : MS) :
+    ([∗mset] x ∈ X, |={E}=> Φ x) ⊢ |={E}=> [∗mset] x ∈ X, Φ x :=
+  Algebra.BigOpMS.hom (R := flip Entails) (fupd_sep_homomorphism E) Φ X
+
+#rocq_ignore fupd_mono' "Use fupd_mono."
+#rocq_ignore fupd_flip_mono' "Use fupd_mono."
 #rocq_ignore fupd_proper "Derivable from BIFUpdate.ne with NonExpansive.eqv"
 
 end FUpdLaws
@@ -577,19 +681,22 @@ variable [BI PROP] [BIFUpdate PROP]
 
 open BIFUpdate LawfulSet
 
-theorem step_fupdN_contractive {E1 E2 : CoPset} {n : Nat} [ι : BILaterContractive PROP] :
+instance step_fupdN_contractive {E1 E2 : CoPset} {n : Nat} [ι : BILaterContractive PROP] :
     OFE.Contractive (iprop(|={E1}[E2]▷=>^[n + 1] · : PROP)) where
   distLater_dist {i x y} xy_i := by
     induction n with
     | zero => exact ne.ne (ι.distLater_dist (ne.ne <| xy_i · ·))
     | succ n IH => exact ne.ne (later_ne.ne (ne.ne IH))
 
-theorem step_fupdN_ne {E1 E2 : CoPset} {n : Nat} :
+@[rocq_alias step_fupdN_ne]
+instance step_fupdN_ne {E1 E2 : CoPset} {n : Nat} :
     OFE.NonExpansive (iprop(|={E1}[E2]▷=>^[n] · : PROP)) where
   ne {i x y} xy_i := by
     induction n with
-    | zero => simp [Nat.repeat, xy_i]
+    | zero => exact xy_i
     | succ n IH => exact ne.ne (later_ne.ne (ne.ne IH))
+
+#rocq_ignore step_fupdN_proper "Derivable from step_fupdN_ne with NonExpansive.eqv"
 
 theorem step_fupd_mono {Eo Ei : CoPset} {P Q : PROP} :
     (Q ⊢ P) → (|={Eo}[Ei]▷=> Q) ⊢ |={Eo}[Ei]▷=> P :=
@@ -638,6 +745,12 @@ theorem step_fupd_mask_mono {Eo₁ Eo₂ Ei₁ Ei₂ : CoPset} {P : PROP}
   refine frame_right.trans ?_
   exact mono emp_sep.1
 
+@[rocq_alias step_fupd_mask_frame_r]
+theorem step_fupd_mask_frame_right {Eo Ei Ef : CoPset} {P : PROP}
+    (hEo : Eo ## Ef) (hEi : Ei ## Ef) :
+    (|={Eo}[Ei]▷=> P) ⊢ |={Eo ∪ Ef}[Ei ∪ Ef]▷=> P :=
+  (mono <| later_mono <| fupd_mask_frame_right hEi).trans (fupd_mask_frame_right hEo)
+
 @[rocq_alias step_fupd_intro]
 theorem step_fupd_intro {Ei Eo : CoPset} {P : PROP} (Ei_Eo : Ei ⊆ Eo) :
     ▷ P ⊢ |={Eo}[Ei]▷=> P := by
@@ -651,10 +764,9 @@ theorem step_fupdN_intro {Ei Eo : CoPset} {P : PROP} (Ei_Eo : Ei ⊆ Eo) :
     ▷^[n] P ⊢ |={Eo}[Ei]▷=>^[n] P :=
   match n with
   | 0 => .rfl
-  | n+1 => by
-    simp only [Nat.repeat]
+  | n+1 =>
     calc
-      _ ⊢ ▷ ▷^[n] P                         := (later_laterN n).mp
+      _ ⊢ ▷ ▷^[n] P                         := (laterN_succ_left n).mp
       _ ⊢ |={Eo}[Ei]▷=> ▷^[n] P             := step_fupd_intro Ei_Eo
       _ ⊢ |={Eo}[Ei]▷=> |={Eo}[Ei]▷=>^[n] P := step_fupd_mono <| step_fupdN_intro Ei_Eo
 
@@ -679,12 +791,43 @@ theorem step_fupdN_mono {n : Nat} {Eo Ei : CoPset} {P Q : PROP} (H : P ⊢ Q) :
   | zero => exact H
   | succ k IH => exact step_fupd_mono IH
 
+#rocq_ignore step_fupdN_mono' "Use step_fupdN_mono."
+#rocq_ignore step_fupdN_flip_mono "Use step_fupdN_mono."
+
+@[rocq_alias step_fupdN_0]
+theorem step_fupdN_0 {Eo Ei : CoPset} {P : PROP} : (|={Eo}[Ei]▷=>^[0] P) ⊣⊢ P := .rfl
+
+@[rocq_alias step_fupdN_1]
+theorem step_fupdN_1 {Eo Ei : CoPset} {P : PROP} : (|={Eo}[Ei]▷=>^[1] P) ⊣⊢ |={Eo}[Ei]▷=> P := .rfl
+
+@[rocq_alias step_fupdN_succ_l]
+theorem step_fupdN_succ_l {n : Nat} {Eo Ei : CoPset} {P : PROP} :
+    (|={Eo}[Ei]▷=>^[n + 1] P) ⊣⊢ |={Eo}[Ei]▷=> |={Eo}[Ei]▷=>^[n] P := .rfl
+
+@[rocq_alias step_fupdN_succ_r]
+theorem step_fupdN_succ_r {n : Nat} {Eo Ei : CoPset} {P : PROP} :
+    (|={Eo}[Ei]▷=>^[n + 1] P) ⊣⊢ |={Eo}[Ei]▷=>^[n] |={Eo}[Ei]▷=> P := by
+  induction n with
+  | zero => exact .rfl
+  | succ n IH => exact ⟨step_fupd_mono IH.1, step_fupd_mono IH.2⟩
+
+@[rocq_alias step_fupdN_add]
+theorem step_fupdN_add {n m : Nat} {Eo Ei : CoPset} {P : PROP} :
+    (|={Eo}[Ei]▷=>^[n + m] P) ⊣⊢ (|={Eo}[Ei]▷=>^[n] |={Eo}[Ei]▷=>^[m] P) := by
+  induction n with
+  | zero => rw [Nat.zero_add]; exact .rfl
+  | succ n IH =>
+    rw [Nat.add_right_comm n 1 m]
+    exact ⟨step_fupd_mono IH.1, step_fupd_mono IH.2⟩
+
 @[rocq_alias step_fupdN_S_fupd]
 theorem step_fupdN_S_fupd {n : Nat} {E : CoPset} {P : PROP} :
-    (|={E}[∅]▷=>^[n + 1] P) ⊣⊢ (|={E}[∅]▷=>^[n + 1] |={E}=> P) := by
-  refine ⟨step_fupd_mono <| step_fupdN_mono fupd_intro, ?_⟩
-  simp only [Nat.repeat_add]
-  exact step_fupdN_mono step_fupd_fupd.mpr
+    (|={E}[∅]▷=>^[n + 1] P) ⊣⊢ (|={E}[∅]▷=>^[n + 1] |={E}=> P) :=
+  calc
+    _ ⊣⊢ |={E}[∅]▷=>^[n] |={E}[∅]▷=> P := step_fupdN_succ_r
+    _ ⊣⊢ |={E}[∅]▷=>^[n] |={E}[∅]▷=> |={E}=> P :=
+      ⟨step_fupdN_mono step_fupd_fupd.1, step_fupdN_mono step_fupd_fupd.2⟩
+    _ ⊣⊢ _ := step_fupdN_succ_r.symm
 
 @[rocq_alias step_fupd_frame_l]
 theorem step_fupd_frame_left {Eo Ei : CoPset} {R Q : PROP} :
@@ -694,15 +837,6 @@ theorem step_fupd_frame_left {Eo Ei : CoPset} {R Q : PROP} :
     _ ⊢ ▷ R ∗ ▷ |={Ei,Eo}=> Q := sep_mono_left later_intro
     _ ⊢ ▷ (R ∗ |={Ei,Eo}=> Q)  := later_sep.mpr
     _ ⊢ ▷ |={Ei,Eo}=> R ∗ Q    := later_mono fupd_frame_left
-
-@[rocq_alias step_fupdN_add]
-theorem step_fupdN_add {n m : Nat} {Eo Ei : CoPset} {P : PROP} :
-    (|={Eo}[Ei]▷=>^[n + m] P) ⊣⊢ (|={Eo}[Ei]▷=>^[n] |={Eo}[Ei]▷=>^[m] P) := by
-  induction n with
-  | zero => rw [Nat.zero_add]; exact .rfl
-  | succ n IH =>
-    rw [Nat.add_right_comm n 1 m]
-    exact ⟨mono <| later_mono <| mono IH.1, mono <| later_mono <| mono IH.2⟩
 
 @[rocq_alias step_fupdN_frame_l]
 theorem step_fupdN_frame_left {Eo Ei : CoPset} {n : Nat} {R Q : PROP} :
@@ -759,6 +893,26 @@ theorem fupd_plain_mask [BIAffine PROP] {E E' : CoPset} {P : PROP} [Plain P] :
 theorem fupd_plain_later [BIAffine PROP] {E : CoPset} {P : PROP} [Plain P] : (▷ |={E}=> P) ⊢ |={E}=> ▷ ◇ P :=
   (later_mono (mono Plain.plain)).trans (fupd_plainly_later E P)
 
+@[rocq_alias fupd_plainly_laterN]
+theorem fupd_plainly_laterN [BIAffine PROP] (E : CoPset) (n : Nat) (P : PROP) :
+    (▷^[n] |={E}=> ■ P) ⊢ |={E}=> ▷^[n] ◇ P := by
+  induction n generalizing P with
+  | zero => exact mono <| plainly_elim.trans except0_intro
+  | succ n ih => calc
+    _ ⊢ ▷^[n] ▷ |={E}=> ■ P   := (laterN_succ_right n).mp
+    _ ⊢ ▷^[n] ▷ |={E}=> ■ ■ P := laterN_mono n <| later_mono <| mono plainly_idem.mpr
+    _ ⊢ ▷^[n] |={E}=> ▷ ◇ ■ P := laterN_mono n <| fupd_plainly_later E iprop(■ P)
+    _ ⊢ ▷^[n] |={E}=> ▷ ■ ◇ P := laterN_mono n <| mono <| later_mono except0_plainly.mp
+    _ ⊢ ▷^[n] |={E}=> ■ ▷ ◇ P := laterN_mono n <| mono later_plainly_mp
+    _ ⊢ |={E}=> ▷^[n] ◇ ▷ ◇ P := ih iprop(▷ ◇ P)
+    _ ⊢ |={E}=> ▷^[n] ▷ ◇ P   := mono <| laterN_mono n except0_later
+    _ ⊢ |={E}=> ▷^[n + 1] ◇ P := mono (laterN_succ_right n).mpr
+
+@[rocq_alias fupd_plain_laterN]
+theorem fupd_plain_laterN [BIAffine PROP] {E : CoPset} {n : Nat} {P : PROP} [Plain P] :
+    (▷^[n] |={E}=> P) ⊢ |={E}=> ▷^[n] ◇ P :=
+  (laterN_mono n <| mono Plain.plain).trans (fupd_plainly_laterN E n P)
+
 @[rocq_alias fupd_keep_plain_sep]
 theorem fupd_keep_plain_sep [BIAffine PROP] {E E' : CoPset} {P R : PROP} [Plain P] :
     (R ={E,E'}=∗ P) -∗ R -∗ |={E}=> P ∗ R :=
@@ -795,10 +949,10 @@ theorem sForall_eq_forall {Φ : α → PROP} :
   follows from `BIFUpdateSbi.fupd_siPure_sForall_2`.
 -/
 theorem fupd_siPure_forall_2 {E : CoPset} {A : Sort _} {Φi : A → SiProp} :
-    (∀ x, |={E}=> <si_pure> Φi x) ⊢@{PROP} |={E}=> ∀ x, <si_pure> Φi x := calc
+    (∀ x, |={E}=> <si_pure> Φi x) ⊢ |={E}=> ∀ x, <si_pure> Φi x := calc
   _ ⊢ ∀ q, ⌜∃ x, q = Φi x⌝ → |={E}=> <si_pure> q :=
       forall_intro fun _ => imp_intro_swap <| pure_elim_left fun ⟨x, hx⟩ => hx ▸ forall_elim x
-  _ ⊢@{PROP} |={E}=> <si_pure> (sForall fun q => ∃ x, q = Φi x) :=
+  _ ⊢ |={E}=> <si_pure> (sForall fun q => ∃ x, q = Φi x) :=
       BIFUpdateSbi.fupd_siPure_sForall_2 E _
   _ ⊢ |={E}=> ∀ x, <si_pure> Φi x :=
       mono <| forall_intro fun x => siPure_mono (sForall_elim ⟨x, rfl⟩)
@@ -829,6 +983,11 @@ theorem fupd_plain_forall [BIAffine PROP] {E1 E2 : CoPset} {Φ : α → PROP}
       _ ⊢ |={E1,E2}=> |={E2}=> _   := mono <| fupd_intro.trans <| fupd_plainly_mask E2 E2
       _ ⊢ |={E1,E2}=> ∀ a, Φ a     := trans
 
+@[rocq_alias fupd_plain_forall']
+theorem fupd_plain_forall' [BIAffine PROP] {E : CoPset} {Φ : α → PROP} [∀ a, Plain (Φ a)] :
+    (|={E}=> ∀ a, Φ a) ⊣⊢ ∀ a, |={E}=> Φ a :=
+  fupd_plain_forall LawfulSet.subset_refl
+
 @[rocq_alias step_fupd_plain_forall]
 theorem step_fupd_plain_forall [BIAffine PROP] {Eo Ei : CoPset} {Φ : α → PROP}
     [∀ a, Plain (Φ a)] (h : Ei ⊆ Eo) :
@@ -846,3 +1005,5 @@ theorem step_fupd_plain_forall [BIAffine PROP] {Eo Ei : CoPset} {Φ : α → PRO
       _ ⊢ |={Eo}[Ei]▷=> ∀ a, Φ a     := mono <| later_mono fupd_except0
 
 end StepFUpdPlainlyLaws
+
+end Iris

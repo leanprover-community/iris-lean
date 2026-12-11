@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Alvin Tang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alvin Tang
 -/
@@ -11,8 +11,10 @@ public import Iris.Instances.UPred
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace IrisTest
-open Iris BI ProofMode CMRA UPred
+open Iris BI ProofMode ORA UPred
 
 section
 
@@ -34,7 +36,7 @@ variable [UCMRA M] (a b : M) (c : M) [CoreId c]
 #guard_msgs (whitespace := lax) in
 #ipm_synth IntoSep (ownM (a • b)) _ _
 
-/- Tests `intoAnd_ownM`. -/
+/- Tests `intoAnd_ownM` (which requires an affine algebra). -/
 /-- info:
   solution: IntoAnd p (ownM (a • b)) (ownM a) (ownM b),
   new goals: []
@@ -91,3 +93,5 @@ variable (p : Bool) in
 #ipm_synth IntoSep (ownM ((a • b, a • b) : M × M)) _ _
 
 end
+
+end IrisTest

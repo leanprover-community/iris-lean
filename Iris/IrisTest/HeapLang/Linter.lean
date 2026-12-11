@@ -1,12 +1,14 @@
 /-
-Copyright (c) 2026 Markus de Medeiros. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Markus de Medeiros
 -/
 module
 
 public import Iris.HeapLang
 
 @[expose] public section
+
 namespace IrisTest.HeapLang.Linter
 
 open Iris.HeapLang

@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -14,27 +14,25 @@ meta import Iris.Std.RocqPorting
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris
 
-open OFE CMRA
+open OFE ORA UORA
 
 variable {α : Type _} [OFE α]
 
-@[rocq_alias mono_listR, rocq_alias mono_listUR]
+@[rocq_alias mono_listR, rocq_alias mono_listUR, implicit_reducible]
 def MonoList (α : Type _) [OFE α] := Auth (MaxPrefixList α)
 
-instance : OFE (MonoList α) :=
-  Auth.instOFE
+instance : OFE (MonoList α) := Auth.instOFENat
+instance : ORA (MonoList α) := Auth.instORA
+instance : UORA (MonoList α) := Auth.instUORA
 
-instance : CMRA (MonoList α) :=
-  Auth.instCMRA
+instance instIsIncMonoList : IsInc (MonoList α) := inferInstanceAs (IsInc (Auth (MaxPrefixList α)))
 
-instance : UCMRA (MonoList α) :=
-  Auth.instUCMRA
-
-instance instDiscrete [OFE.Discrete α] : CMRA.Discrete (MonoList α) := by
-  unfold MonoList
-  infer_instance
+instance instDiscrete [OFE.Discrete α] : ORA.Discrete (MonoList α) :=
+  inferInstanceAs (ORA.Discrete (Auth (MaxPrefixList α)))
 
 namespace MonoList
 
@@ -90,7 +88,7 @@ instance {l : List α} : CoreId (●ML□ l) := by
   unfold auth MonoList
   infer_instance
 
-theorem lb_nil : ◯ML ([] : List α) = UCMRA.unit := by
+theorem lb_nil : ◯ML ([] : List α) = unit := by
   unfold lb MonoList
   rw [toMaxPrefixList_nil]
   rfl
@@ -171,7 +169,7 @@ theorem auth_op_validN {n} (l1 l2 : List α) : ✓{n} (●ML l1 • ●ML l2) �
 @[rocq_alias mono_list_auth_dfrac_op_valid]
 theorem auth_dfrac_op_valid (dq1 dq2 : DFrac) (l1 l2 : List α) :
     ✓ (●ML{dq1} l1 • ●ML{dq2} l2) ↔ ✓ (dq1 • dq2) ∧ l1 = l2 := by
-  simp only [valid_iff_validN, eq_dist, auth_dfrac_op_validN]
+  simp only [valid_iff_validN, (eq_dist), auth_dfrac_op_validN]
   exact ⟨fun h => ⟨(h 0).1, fun n => (h n).2⟩, fun ⟨hdq, hl⟩ n => ⟨hdq, hl n⟩⟩
 
 @[rocq_alias mono_list_auth_op_valid]
@@ -234,12 +232,17 @@ theorem lb_op_valid (l1 l2 : List α) :
 #rocq_ignore mono_list_lb_op_valid_1_L "Use lb_op_valid.mp"
 #rocq_ignore mono_list_lb_op_valid_2_L "Use lb_op_valid.mpr"
 
+theorem lb_mono_ord {l1 l2 : List α} (h : l1 <+: l2) : ◯ML l1 ≼ₒ ◯ML l2 :=
+  lb_op_left h ▸ ord_op_left _ _
+
 @[rocq_alias mono_list_lb_mono]
 theorem lb_mono {l1 l2 : List α} (h : l1 <+: l2) : ◯ML l1 ≼ ◯ML l2 :=
-  ⟨◯ML l2, (lb_op_left h).symm⟩
+  inc_iff_ord.mpr (lb_mono_ord h)
+
+theorem ord (dq : DFrac) (l : List α) : ◯ML l ≼ₒ ●ML{dq} l := ord_op_right ..
 
 @[rocq_alias mono_list_included]
-theorem included (dq : DFrac) (l : List α) : ◯ML l ≼ ●ML{dq} l := inc_op_right ..
+theorem included (dq : DFrac) (l : List α) : ◯ML l ≼ ●ML{dq} l := inc_iff_ord.mpr (ord dq l)
 
 /-! ## Updates -/
 

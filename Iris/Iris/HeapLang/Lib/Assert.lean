@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -35,4 +35,9 @@ theorem wp_assert (E : CoPset) (Φ : Val → IProp GF) (e : Exp) :
 end Spec
 
 end Assert
+
 end
+
+end HeapLang
+
+end Iris
