@@ -232,15 +232,8 @@ theorem twp_fork {e : Exp} :
     exact ⟨hl(#BaseLit.unit), σ₁, [e], by constructor⟩
   iintro %κ %e₂ %σ₂ %eₜ %Hstep
   rcases Hstep
-  imodintro
-  isplit; itrivial
-  iframe Hσ
-  isplitr [Hwp]
-  · iexists hl_val(#())
-    iframe HΦ
-    itrivial
-  · iapply BI.BigSepL.bigSepL_singleton
-    iframe Hwp
+  iframe
+  itrivial
 
 /-! ## Multi-cell allocation -/
 
