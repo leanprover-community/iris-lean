@@ -1,6 +1,7 @@
 /-
 Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Markus de Medeiros
 -/
 module
 
@@ -44,10 +45,7 @@ attribute [reducible, instance] ALockG.ghostVarG
 
 section Tada
 
-/- Rocq names the lock instance and the lock value both `lk`. The instance is `L` here, so that
-`lk` can stay the value, as in the Rocq statements.
-
-Rocq assumes `heapGS`; like the lock interface itself, nothing here touches the heap, so the
+/- Lean assumes `heapGS`; like the lock interface itself, nothing here touches the heap, so the
 weakest precondition only needs `IrisGS_gen`. -/
 variable {hlc : HasLC} {GF : BundledGFunctors} [IrisGS_gen hlc Exp GF] [ALockG GF]
 variable [L : Lock GF] (N : L.lockG GF)
