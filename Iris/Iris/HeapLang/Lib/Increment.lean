@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors:
 -/
 module
 
@@ -13,7 +12,7 @@ public import Iris.Instances.Lib.Invariants
 
 namespace Iris.HeapLang
 
-open BI Spawn Std Std.LawfulSet
+open BI Spawn Iris.Std Std.LawfulSet
 
 /-! # Fetch-and-add on top of compare-and-swap preserves logical atomicity -/
 
@@ -38,19 +37,19 @@ theorem incrPhy_spec (l : Loc) :
   iloeb as IH
   wp_rec
   wp_bind !_
-  imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, ⟨Hclose, -⟩⟩
-  isimp only [Tele.app] at Hl Hclose
+  imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, Hclose, -⟩
+  isimp [Tele.app] at Hl Hclose
   wp_load
   imod Hclose $$ Hl with AU
   imodintro
   wp_pures
   wp_bind cmpXchg(_, _, _)
   imod AU with ⟨%⟨w, ⟨⟩⟩, Hl, Hclose⟩
-  isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM] at Hl Hclose
+  isimp [Tele.lam, Tele.app, Tele.bind] at Hl Hclose
   obtain rfl | hw := Decidable.em (v = w)
   · wp_cmpxchg_suc
     icases Hclose with ⟨-, Hclose⟩
-    imod Hclose $$ [$Hl]
+    imod Hclose $$ Hl
     imodintro
     wp_pures
     iexact Hclose
@@ -60,7 +59,7 @@ theorem incrPhy_spec (l : Loc) :
     imod Hclose $$ Hl with AU
     imodintro
     wp_pures
-    isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM] at IH
+    isimp [Tele.lam, Tele.app, Tele.bind] at IH
     iapply IH $$ AU
 
 end IncrementPhysical
@@ -99,15 +98,15 @@ theorem incr_spec_direct (l : Loc) :
   wp_rec
   awp_apply A.load_spec H l $$ Hheap
   iunfold atomic_acc
-  imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, ⟨Hclose, -⟩⟩
-  isimp only [Tele.app] at Hl Hclose
+  imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, Hclose, -⟩
+  isimp [Tele.app] at Hl Hclose
   imodintro
-  iexists ⟨hl_val(#v), DFrac.own 1, .nil⟩
-  isimp only [Tele.app]
+  iexists ⟦tele_arg hl_val(#v), DFrac.own 1⟧
+  isimp [Tele.app]
   iframe Hl
   isplit
   · iexact Hclose
-  isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM]
+  isimp [Tele.lam, Tele.app, Tele.bind]
   iintro Hl
   imod Hclose $$ Hl with AU
   imodintro
@@ -115,33 +114,32 @@ theorem incr_spec_direct (l : Loc) :
   awp_apply cas_spec H l hl_val(#v) hl_val(#(v + 1 : Int)) rfl $$ Hheap
   iunfold atomic_acc
   imod AU with ⟨%⟨w, ⟨⟩⟩, Hl, Hclose⟩
-  isimp only [Tele.app] at Hl Hclose
+  isimp [Tele.app] at Hl Hclose
   imodintro
-  iexists ⟨hl_val(#w), .nil⟩
-  isimp only [Tele.app]
+  iexists ⟦tele_arg hl_val(#w)⟧
+  isimp [Tele.app]
   iframe Hl
   isplit
   · icases Hclose with ⟨Hclose, -⟩
     iexact Hclose
-  isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM]
-  iintro Hl
-  obtain rfl | hw := Decidable.em (w = v)
-  · icases Hclose with ⟨-, Hclose⟩
-    isimp only [↓reduceIte] at Hl
-    imod Hclose $$ %Tele.Arg.nil [$Hl]
+  isimp [Tele.lam, Tele.app, Tele.bind] at Hclose
+  isimp [Tele.lam, Tele.app, Tele.bind]
+  by_cases hw : w = v
+  · subst hw
+    isimp
+    iintro Hl
+    icases Hclose with ⟨-, Hclose⟩
+    imod Hclose $$ Hl
     imodintro
-    isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM] at Hclose
-    isimp only [↓reduceIte, decide_true]
     wp_pures
     iexact Hclose
-  · have hwv : (hl_val(#w) : Val) ≠ hl_val(#v) := by simp [hw]
+  · isimp [hw]
+    iintro Hl
     icases Hclose with ⟨Hclose, -⟩
-    isimp only [hwv, ↓reduceIte] at Hl
     imod Hclose $$ Hl with AU
     imodintro
-    isimp only [hwv, ↓reduceIte, decide_false]
     wp_pures
-    isimp only [Tele.app] at IH
+    isimp [Tele.lam, Tele.app, Tele.bind] at IH
     iapply IH $$ AU
 
 /-- A proof of the `incr` specification that uses the `aacc_aupd_*` lemmas to avoid reasoning
@@ -160,42 +158,35 @@ theorem incr_spec (l : Loc) :
   awp_apply A.load_spec H l $$ Hheap
   iapply aacc_aupd_abort subset_refl $$ AU
   iintro %⟨x, ⟨⟩⟩ Hα
-  isimp only [Tele.app] at Hα
-  iaaccintro %⟨hl_val(#x), DFrac.own 1, .nil⟩ [Hα]
-  · isimp only [Tele.app]
-    iexact Hα
-  · isimp only [Tele.app]
-    iintro $ !> AU !> //
-  · isimp only [Tele.app_bind, Tele.app, tforall_nil, BIBase.wandM]
-    iintro $ !> AU !>
+  isimp [Tele.app] at Hα
+  iaaccintro %⟦tele_arg hl_val(#x), DFrac.own 1⟧ [Hα] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+  · iexact Hα
+  · iintro $ !> AU !> //
+  · iintro $ !> AU !>
     wp_pures
     awp_apply cas_spec H l hl_val(#x) hl_val(#(x + 1 : Int)) rfl $$ Hheap
     iapply aacc_aupd subset_refl $$ AU
     iintro %⟨x', ⟨⟩⟩ Hα
-    isimp only [Tele.app] at Hα
-    iaaccintro %⟨hl_val(#x'), .nil⟩ [Hα]
-    · isimp only [Tele.app]
-      iexact Hα
-    · isimp only [Tele.app]
-      iintro $ !> AU !> //
-    · isimp only [Tele.app_bind, Tele.app, texist_nil, tforall_nil, BIBase.wandM]
-      iintro Hβ !>
-      obtain rfl | hx := Decidable.em (x' = x)
-      · isimp only [↓reduceIte] at Hβ
-        isimp only [↓reduceIte, decide_true]
+    isimp [Tele.app] at Hα
+    iaaccintro %⟦tele_arg hl_val(#x')⟧ [Hα] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+    · iexact Hα
+    · iintro $ !> AU !> //
+    · by_cases hx : x' = x
+      · subst hx
+        isimp
+        iintro Hβ !>
         iright
-        iframe Hβ
+        iframe
         iintro Hpost !>
         wp_pures
         iexact Hpost
-      · have hxv : (hl_val(#x') : Val) ≠ hl_val(#x) := by simp [hx]
-        isimp only [hxv, ↓reduceIte] at Hβ
-        isimp only [hxv, ↓reduceIte, decide_false]
+      · isimp [hx]
+        iintro Hβ !>
         ileft
-        iframe Hβ
+        iframe
         iintro AU !>
         wp_pures
-        isimp only [Tele.app, tforall_nil, BIBase.wandM] at IH
+        isimp [Tele.lam, Tele.app, Tele.bind] at IH
         iapply IH $$ AU
 
 /-- Logically atomic spec for the weak increment. Also an example for what TaDA calls a "private
@@ -210,26 +201,23 @@ theorem weakIncr_spec (l : Loc) (v : Int) :
   iintro #Hheap Hl %Φ AU
   wp_rec
   ihave Hload := A.load_spec H l $$ Hheap
-  wp_apply atomic_wp_seq $$ Hload %_ %⟨hl_val(#v), DFrac.own (Qp.half 1), .nil⟩ [Hl]
-  · isimp only [Tele.app]
+  wp_apply atomic_wp_seq $$ Hload %_ %⟦tele_arg hl_val(#v), DFrac.own (Qp.half 1)⟧ [Hl]
+  · isimp [Tele.lam, Tele.app, Tele.bind]
     iexact Hl
-  isimp only [Tele.app, tforall_nil, BIBase.wandM]
+  isimp [Tele.lam, Tele.app, Tele.bind]
   iintro Hl
   wp_pures
   awp_apply A.store_spec H l hl_val(#(v + 1 : Int)) $$ Hheap
   iapply aacc_aupd_commit subset_refl $$ AU
   iintro %⟨x, ⟨⟩⟩ Hα
-  isimp only [Tele.app] at Hα
+  isimp [Tele.app] at Hα
   ihave %hvx := pointsTo_agree H l _ _ _ _ $$ Hl Hα
   obtain rfl : x = v := by grind
   icombine Hl Hα as Hl
-  iaaccintro %⟨hl_val(#x), .nil⟩ [Hl]
-  · isimp only [Tele.app]
-    iexact Hl
-  · isimp only [Tele.app]
-    iintro ⟨$, $⟩ !> AU !> //
-  · isimp only [Tele.app_bind, Tele.app, texist_nil, tforall_nil, BIBase.wandM]
-    iintro $ !> HΦ !>
+  iaaccintro %⟦tele_arg hl_val(#x)⟧ [Hl] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+  · iexact Hl
+  · iintro ⟨$, $⟩ !> AU !> //
+  · iintro $ !> HΦ !>
     wp_pures
     iexact HΦ
 
@@ -268,13 +256,10 @@ theorem incrClient_safe (x : Int) :
     iinv Hinv with ⟨%x', >Hl⟩
     · refine ⟨fun p hp => mem_diff.mpr ⟨CoPset.mem_full, fun h => ?_⟩, trivial⟩
       exact ndot_ne_disjoint nroot (x := "incr_client") (y := "atomic_heap") (by decide) p ⟨hp, h⟩
-    iaaccintro %⟨x', .nil⟩ [Hl]
-    · isimp only [Tele.app]
-      iexact Hl
-    · isimp only [Tele.app]
-      iintro $ !> //
-    · isimp only [Tele.app_bind, Tele.app, tforall_nil, BIBase.wandM]
-      iintro $
+    iaaccintro %⟦tele_arg x'⟧ [Hl] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+    · iexact Hl
+    · iintro $ !> //
+    · iintro $
   iapply Par.wp_par (fun _ => iprop(True)) (fun _ => iprop(True)) $$ Aupd Aupd
   · iintro ** !> //
 

@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors:
 -/
 module
 
@@ -14,7 +13,7 @@ public import Iris.Std.Namespaces
 
 namespace Iris.HeapLang
 
-open BI ProofMode Std Std.LawfulSet
+open BI ProofMode Iris.Std Std.LawfulSet
 
 /-! # A general logically atomic interface for a heap
 
@@ -163,10 +162,9 @@ theorem cas_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxed) :
   awp_apply A.cmpXchg_spec H l w₁ w₂ hw₁ $$ Hheap
   iapply aacc_aupd_commit subset_refl $$ AU
   iintro %⟨v, ⟨⟩⟩ Hα
-  iaaccintro %⟨v, .nil⟩ Hα
+  iaaccintro %⟦tele_arg v⟧ Hα <;> isimp [Tele.lam, Tele.app, Tele.bind]
   · iintro $ !> AU !> //
-  · isimp only [Tele.app_bind, Tele.app, texist_nil, tforall_nil, BIBase.wandM]
-    iintro $ !> HΦ !>
+  · iintro $ !> HΦ !>
     wp_pures
     iexact HΦ
 
@@ -175,51 +173,42 @@ theorem faa_spec (l : Loc) (i₂ : Int) :
     A.heapInv H ⊢ iprop(<<{ ∀∀ (i₁ : Int), A.pointsTo H l (.own 1) hl_val(#i₁) }>>
       hl(&(faaAtomic (A := A)) #l #i₂) @ (↑atomicHeapN)
       <<{ A.pointsTo H l (.own 1) hl_val(#(i₁ + i₂)) | RET hl_val(#i₁) }>>) := by
-  iunfold atomic_wp
+  iunfold atomic_wp, faaAtomic
   iintro #Hheap %Φ AU
-  iunfold faaAtomic
   iloeb as IH
-  wp_rec
-  wp_pures
+  wp_rec; wp_pures
   awp_apply A.load_spec H l $$ Hheap
   iapply aacc_aupd_abort subset_refl $$ AU
   iintro %⟨i₁, ⟨⟩⟩ Hα
-  isimp only [Tele.app] at Hα
-  iaaccintro %⟨hl_val(#i₁), DFrac.own 1, .nil⟩ [Hα]
-  · isimp only [Tele.app]
-    iexact Hα
-  · isimp only [Tele.app]
-    iintro $ !> AU !> //
-  · isimp only [Tele.app_bind, Tele.app, tforall_nil, BIBase.wandM]
-    iintro $ !> AU !>
+  isimp [Tele.app] at Hα
+  iaaccintro %⟦tele_arg hl_val(#i₁), DFrac.own 1⟧ [Hα] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+  · iexact Hα
+  · iintro $ !> AU !> //
+  · iintro $ !> AU !>
     wp_pures
     awp_apply cas_spec H l hl_val(#i₁) hl_val(#(i₁ + i₂)) rfl $$ Hheap
     iapply aacc_aupd subset_refl $$ AU
     iintro %⟨m, ⟨⟩⟩ Hα
-    isimp only [Tele.app] at Hα
-    iaaccintro %⟨hl_val(#m), .nil⟩ [Hα]
-    · isimp only [Tele.app]
-      iexact Hα
-    · isimp only [Tele.app]
-      iintro $ !> AU !> //
-    · isimp only [Tele.app_bind, Tele.app, texist_nil, tforall_nil, BIBase.wandM]
-      iintro Hβ !>
-      obtain rfl | hm := Decidable.em (m = i₁)
-      · isimp only [↓reduceIte] at Hβ
-        isimp only [↓reduceIte, decide_true]
+    isimp [Tele.app] at Hα
+    iaaccintro %⟦tele_arg hl_val(#m)⟧ [Hα] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+    · iexact Hα
+    · iintro $ !> AU !> //
+    · by_cases hm : m = i₁
+      · subst hm
+        isimp
+        iintro Hβ !>
         iright
-        iframe Hβ
+        iframe
         iintro Hpost !>
         wp_pures
         iexact Hpost
-      · have hmv : (hl_val(#m) : Val) ≠ hl_val(#i₁) := by simp [hm]
-        isimp only [hmv, ↓reduceIte] at Hβ
-        isimp only [hmv, ↓reduceIte, decide_false]
+      · isimp [hm]
+        iintro Hβ !>
         ileft
-        iframe Hβ
+        iframe
         iintro AU !>
         wp_pure
-        isimp only [Tele.app, tforall_nil, BIBase.wandM] at IH
+        isimp [Tele.lam, Tele.app, Tele.bind] at IH
         iapply IH $$ AU
 
 end Derived
@@ -268,10 +257,10 @@ theorem primitiveLoad_spec (l : Loc) :
   iunfold atomic_wp
   iintro _ %Φ AU
   wp_lam
-  imod AU with ⟨%⟨v, q, _⟩, Hl, ⟨-, Hclose⟩⟩
-  isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM] at Hl Hclose
+  imod AU with ⟨%⟨v, q, ⟨⟩⟩, Hl, -, Hclose⟩
+  isimp [Tele.lam, Tele.app, Tele.bind] at Hl Hclose
   wp_load
-  imod Hclose $$ [$Hl] with $
+  iapply Hclose $$ Hl
 
 @[rocq_alias heap_lang.primitive_store_spec]
 theorem primitiveStore_spec (l : Loc) (w : Val) :
@@ -281,10 +270,10 @@ theorem primitiveStore_spec (l : Loc) (w : Val) :
   iintro _ %Φ AU
   wp_lam
   wp_let
-  imod AU with ⟨%⟨v, _⟩, Hl, ⟨-, Hclose⟩⟩
-  isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM] at Hl Hclose
+  imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, -, Hclose⟩
+  isimp [Tele.lam, Tele.app, Tele.bind] at Hl Hclose
   wp_store
-  imod Hclose $$ [$Hl] with $
+  iapply Hclose $$ Hl
 
 @[rocq_alias heap_lang.primitive_cmpxchg_spec]
 theorem primitiveCmpXchg_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxed) :
@@ -296,17 +285,17 @@ theorem primitiveCmpXchg_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxe
   iintro _ %Φ AU
   wp_lam
   wp_pures
-  imod AU with ⟨%⟨v, _⟩, Hl, ⟨-, Hclose⟩⟩
-  isimp only [Tele.bind, Tele.app, tforall_nil, BIBase.wandM] at Hl Hclose
+  imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, -, Hclose⟩
+  isimp [Tele.lam, Tele.app, Tele.bind] at Hl Hclose
   obtain rfl | hv := Decidable.em (v = w₁)
   · wp_cmpxchg_suc
     · simp [Val.compareSafe, hw₁]
-    isimp only [↓reduceIte, decide_true] at Hclose
-    imod Hclose $$ [$Hl] with $
+    isimp at Hclose
+    iapply Hclose $$ Hl
   · wp_cmpxchg_fail
     · simp [Val.compareSafe, hw₁]
-    isimp only [hv, ↓reduceIte, decide_false] at Hclose
-    imod Hclose $$ [$Hl] with $
+    isimp [hv] at Hclose
+    iapply Hclose $$ Hl
 
 end Primitive
 

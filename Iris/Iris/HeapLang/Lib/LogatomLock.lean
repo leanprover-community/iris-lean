@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors:
 -/
 module
 
@@ -14,7 +13,7 @@ public import Iris.ProgramLogic.Atomic
 
 namespace Iris.HeapLang
 
-open BI DFrac ProofMode ProgramLogic Std
+open BI DFrac ProofMode ProgramLogic Iris.Std
 
 /-! # A TaDA-style logically atomic specification for a lock
 
@@ -85,9 +84,7 @@ theorem tadaLockState_exclusive (γ : TadaLockName L) (s1 s2 : LockState) :
   iunfold tadaLockState
   iintro ⟨Hvar1, -⟩ ⟨Hvar2, -⟩
   icombine Hvar1 Hvar2 gives %⟨Hval, -⟩
-  refine absurd Hval ?_
-  simp only [op_own, valid_own]
-  grind
+  grind [op_own, valid_own]
 
 @[rocq_alias heap_lang.newlock_tada_spec]
 theorem newlock_tada_spec :
@@ -102,60 +99,47 @@ theorem newlock_tada_spec :
   iintro %lk %γlock Hlock
   iapply HΦ $$ %lk %(TadaLockName.mk γvar γlock)
   iunfold tadaIsLock, tadaLockState
-  iframe Hlock Hvar1
+  iframe
 
 @[rocq_alias heap_lang.acquire_tada_spec]
 theorem acquire_tada_spec (γ : TadaLockName L) (lk : Val) :
     tadaIsLock N γ lk ⊢
     <<{ ∀∀ s, tadaLockState N γ s }>> hl(&(L.acquire) &lk) @ ∅
     <<{ ⌜s = LockState.free⌝ ∗ tadaLockState N γ LockState.locked | RET hl_val(#()) }>> := by
-  iunfold atomic_wp
+  iunfold atomic_wp, tadaIsLock
   iintro #Hislock %Φ AU
-  iunfold tadaIsLock at Hislock
   iapply wp_fupd
   iapply L.acquire_spec $$ Hislock
   inext
   iintro ⟨Hlocked, Hvar1⟩
-  imod AU with ⟨%⟨s, _⟩, Hα, ⟨-, Hclose⟩⟩
-  isimp only [Tele.app] at Hα
-  iunfold tadaLockState at Hα
+  imod AU with ⟨%⟨s, ⟨⟩⟩, Hα, -, Hclose⟩
+  isimp [tadaLockState, Tele.lam, Tele.app, Tele.bind] at Hα Hclose
   icases Hα with ⟨Hvar2, -⟩
   icombine Hvar1 Hvar2 gives %⟨-, rfl⟩
   imod ghost_var_update_2 LockState.locked _ _ _ _ _ (by grind)
     $$ Hvar1 Hvar2 with ⟨Hvar1, Hvar2⟩
-  iunfold tadaLockState at Hclose
-  isimp only [Tele.app] at Hclose
-  imod Hclose $$ %Tele.Arg.nil [$Hvar2 $Hlocked $Hvar1 //]
-  isimp only [Tele.bind, Tele.app] at Hclose
-  iunfold BIBase.wandM at Hclose
-  iapply Hclose $$ %Tele.Arg.nil
+  iapply Hclose $$ [$Hvar2 $Hlocked $Hvar1 //]
 
 @[rocq_alias heap_lang.release_tada_spec]
 theorem release_tada_spec (γ : TadaLockName L) (lk : Val) :
     tadaIsLock N γ lk ⊢
     <<{ tadaLockState N γ LockState.locked }>> hl(&(L.release) &lk) @ ∅
     <<{ tadaLockState N γ LockState.free | RET hl_val(#()) }>> := by
-  iunfold atomic_wp
+  iunfold atomic_wp, tadaIsLock
   iintro #Hislock %Φ AU
-  iunfold tadaIsLock at Hislock
   iapply fupd_wp
-  imod AU with ⟨%_, Hα, ⟨-, Hclose⟩⟩
-  isimp only [Tele.app] at Hα
-  iunfold tadaLockState at Hα
+  imod AU with ⟨%⟨⟩, Hα, -, Hclose⟩
+  isimp [tadaLockState, Tele.lam, Tele.app, Tele.bind] at Hα Hclose
   icases Hα with ⟨Hvar1, Hlocked, Hvar2⟩
   imod ghost_var_update_2 LockState.free _ _ _ _ _ (by grind)
     $$ Hvar1 Hvar2 with ⟨Hvar1, Hvar2⟩
-  iunfold tadaLockState at Hclose
-  isimp only [Tele.app] at Hclose
-  imod Hclose $$ %Tele.Arg.nil [$Hvar1]
+  imod Hclose $$ [$Hvar1]
   imodintro
   iapply L.release_spec γ.lock lk
     iprop(γ.state ↪VAR{.own Qp.quarter} LockState.free) $$ [$Hislock $Hlocked $Hvar2]
   inext
   iintro _
-  isimp only [Tele.bind, Tele.app] at Hclose
-  iunfold BIBase.wandM at Hclose
-  iapply Hclose $$ %Tele.Arg.nil
+  iapply Hclose
 
 end Tada
 
