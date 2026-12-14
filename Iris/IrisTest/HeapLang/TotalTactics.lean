@@ -1,7 +1,7 @@
 /-
 Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors:
+Authors: Markus de Medeiros
 -/
 module
 
@@ -12,9 +12,7 @@ public import Iris.HeapLang.ProofMode
 public import Iris.HeapLang.Instances
 public import Iris.ProgramLogic.TotalWeakestPre
 
-/-! Tests for the WP tactics on total weakest preconditions `WP e [{ Φ }]`. As in Rocq, the
-tactics are the ones used for `WP e {{ Φ }}`; on a total WP they use the `tac_twp_*` lemmas, and
-the heap tactics strip no `▷`, since a total step has none. -/
+/-! Tests for the WP tactics on total weakest preconditions `WP e [{ Φ }]`.  -/
 
 namespace Iris.HeapLang
 

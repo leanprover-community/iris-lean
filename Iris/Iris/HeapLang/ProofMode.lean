@@ -887,32 +887,18 @@ public theorem tac_wp_allocN [ι : HeapLangGS hlc GF] {Δ Δ' : IProp GF}
 
 /-! ## Tactic lemmas for the heap tactics on total weakest preconditions -/
 
-/-- Recover the exact-result form used by the shared heap-tactic machinery from a total Texan
-triple. -/
-theorem twp_exact_of_triple [HeapLangGS hlc GF]
-    {s : Stuckness} {E : CoPset} {e : Exp} {r : Val} {P P' : IProp GF}
-    (hwp : [{ P }] e @ s ; E [{ RET r; P' }]) :
-    P ⊢ WP e @ s ; E [{ v', ⌜v' = r⌝ ∗ P' }] := by
-  iintro HP
-  iapply hwp $$ HP
-  iintro HP'
-  iframe HP'
-  ipureintro
-  rfl
-
 /-- Helper lemma for the heap `tac_twp_*` lemmas. -/
 theorem tac_twp_heap_op [ι : HeapLangGS hlc GF] {Δ Δ'' P P' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {e : Exp} {r : Val} {Φ}
-    (hwp : P ⊢ WP e @ s ; E [{ v', ⌜v' = r⌝ ∗ P' }])
+    (hwp : [{ P }] e @ s ; E [{ RET r; P' }])
     (hsplit : Δ ⊣⊢ Δ'' ∗ P)
     (hcont : Δ'' ∗ P' ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) r)) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K e) @ s ; E [{ Φ }] := by
-  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
-  refine hsplit.1.trans ?_
-  refine (sep_mono .rfl hwp).trans ?_
-  refine twp.frame_l.trans (twp.mono fun v' => ?_)
-  iintro ⟨HΔ, %hv, HP⟩
-  subst hv
+  iintro HΔ
+  iapply twp.bind (ProgramLogic.fill K)
+  icases hsplit.1 $$ HΔ with ⟨HΔ, HP⟩
+  iapply hwp $$ HP
+  iintro HP
   iapply hcont
   iframe
 
@@ -922,11 +908,12 @@ public theorem tac_twp_alloc [ι : HeapLangGS hlc GF] {Δ : IProp GF}
     (hcont : ∀ l : Loc, Δ ∗ (l ↦ some v) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#l))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(ref(&v))) @ s ; E [{ Φ }] := by
-  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
-  refine .trans ?_ (wand_entails (true_intro.trans
-    (wand_entails ((twp_alloc v).trans (forall_elim _)))))
-  exact forall_intro fun l =>
-    wand_intro <| (sep_mono_right sep_elim_left).trans (hcont l)
+  iintro HΔ
+  iapply twp.bind (ProgramLogic.fill K)
+  iapply twp_alloc v $$ [//]
+  iintro %l ⟨Hl, -⟩
+  iapply hcont l
+  iframe
 
 @[rocq_alias heap_lang.tac_twp_free]
 public theorem tac_twp_free [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
@@ -934,7 +921,7 @@ public theorem tac_twp_free [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
     (hcont : Δ'' ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(free(#l))) @ s ; E [{ Φ }] :=
-  tac_twp_heap_op (twp_exact_of_triple twp_free) hsplit (sep_elim_left.trans hcont)
+  tac_twp_heap_op twp_free hsplit (sep_elim_left.trans hcont)
 
 @[rocq_alias heap_lang.tac_twp_load]
 public theorem tac_twp_load [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : Bool}
@@ -942,10 +929,13 @@ public theorem tac_twp_load [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : B
     (hsplit : Δ ⊣⊢ Δ'' ∗ □?p (l ↦{q} some v))
     (hcont : Δ ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(!v(#l))) @ s ; E [{ Φ }] := by
-  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
-  iapply wand_apply (wand_entails ((twp_load (s := s) (E := E) (l := l)
-    (q := q) (v := v)).trans (forall_elim _)))
-  exact (lookup_split hsplit).trans (sep_mono .rfl (wand_mono .rfl hcont))
+  iintro HΔ
+  iapply twp.bind (ProgramLogic.fill K)
+  icases lookup_split hsplit $$ HΔ with ⟨Hl, HΔ⟩
+  iapply twp_load $$ Hl
+  iintro Hl
+  iapply hcont
+  iapply HΔ $$ Hl
 
 @[rocq_alias heap_lang.tac_twp_store]
 public theorem tac_twp_store [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
@@ -954,7 +944,7 @@ public theorem tac_twp_store [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     (hcont : Δ'' ∗ (l ↦ some v') ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(v(#l) ← &v')) @ s ; E [{ Φ }] :=
-  tac_twp_heap_op (twp_exact_of_triple twp_store) hsplit hcont
+  tac_twp_heap_op twp_store hsplit hcont
 
 @[rocq_alias heap_lang.tac_twp_xchg]
 public theorem tac_twp_xchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
@@ -963,7 +953,7 @@ public theorem tac_twp_xchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     (hcont : Δ'' ∗ (l ↦ some v') ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(xchg(#l, &v'))) @ s ; E [{ Φ }] :=
-  tac_twp_heap_op (twp_exact_of_triple twp_xchg) hsplit hcont
+  tac_twp_heap_op twp_xchg hsplit hcont
 
 @[rocq_alias heap_lang.tac_twp_cmpxchg_fail]
 public theorem tac_twp_cmpXchg_fail [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : Bool}
@@ -973,15 +963,13 @@ public theorem tac_twp_cmpXchg_fail [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF
     (hcont : Δ ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #false)))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(cmpXchg(v(#l), v(&v1), v(&v2)))) @ s ; E [{ Φ }] := by
-  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
-  refine ((lookup_split hsplit).trans sep_comm.1).trans ?_
-  refine (sep_mono .rfl (twp_exact_of_triple (twp_cmpXchg_fail (s := s) (E := E)
-    (v2 := v2) hne hsafe))).trans ?_
-  refine twp.frame_l.trans (twp.mono fun _ => ?_)
-  iintro ⟨Hrestore, %hv, HP⟩
-  subst hv
+  iintro HΔ
+  iapply twp.bind (ProgramLogic.fill K)
+  icases lookup_split hsplit $$ HΔ with ⟨Hl, HΔ⟩
+  iapply twp_cmpXchg_fail (v2 := v2) hne hsafe $$ Hl
+  iintro Hl
   iapply hcont
-  iapply Hrestore $$ HP
+  iapply HΔ $$ Hl
 
 @[rocq_alias heap_lang.tac_twp_cmpxchg_suc]
 public theorem tac_twp_cmpXchg_suc [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
@@ -991,7 +979,7 @@ public theorem tac_twp_cmpXchg_suc [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     (hcont : Δ'' ∗ (l ↦ some v2) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #true)))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(cmpXchg(v(#l), v(&v1), v(&v2)))) @ s ; E [{ Φ }] :=
-  tac_twp_heap_op (twp_exact_of_triple (twp_cmpXchg_true heq hsafe)) hsplit hcont
+  tac_twp_heap_op (twp_cmpXchg_true heq hsafe) hsplit hcont
 
 @[rocq_alias heap_lang.tac_twp_cmpxchg]
 public theorem tac_twp_cmpXchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
@@ -1013,7 +1001,7 @@ public theorem tac_twp_faa [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     (hcont : Δ'' ∗ (l ↦ some hl_val(#(z1 + z2))) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#z1))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(faa(#l, #z2))) @ s ; E [{ Φ }] :=
-  tac_twp_heap_op (twp_exact_of_triple twp_faa) hsplit hcont
+  tac_twp_heap_op twp_faa hsplit hcont
 
 @[rocq_alias heap_lang.tac_twp_allocN]
 public theorem tac_twp_allocN [ι : HeapLangGS hlc GF] {Δ : IProp GF}
@@ -1022,11 +1010,12 @@ public theorem tac_twp_allocN [ι : HeapLangGS hlc GF] {Δ : IProp GF}
     (hcont : ∀ l : Loc, Δ ∗ (l ↦∗ List.replicate n.toNat v) ⊢
       WP (ProgramLogic.fill K hl(#l)) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(allocn(#n, &v))) @ s ; E [{ Φ }] := by
-  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
-  refine .trans ?_ (wand_entails (true_intro.trans
-    (wand_entails ((twp_allocN v hn).trans (forall_elim _)))))
-  exact forall_intro fun l =>
-    wand_intro <| (sep_mono_right sep_elim_left).trans (hcont l)
+  iintro HΔ
+  iapply twp.bind (ProgramLogic.fill K)
+  iapply twp_allocN v hn $$ [//]
+  iintro %l ⟨Hl, -⟩
+  iapply hcont l
+  iframe
 
 /-! ## Shared machinery for the heap tactics -/
 

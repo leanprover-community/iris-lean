@@ -237,9 +237,8 @@ theorem twp_fork {e : Exp} :
   iframe Hσ
   isplitr [Hwp]
   · iexists hl_val(#())
-    isplit
-    · ipureintro; rfl
-    · iframe HΦ
+    iframe HΦ
+    itrivial
   · iapply BI.BigSepL.bigSepL_singleton
     iframe Hwp
 
@@ -336,8 +335,7 @@ theorem wp_alloc (v : Val) :
     {{ True }} hl(ref(&v)) @ s; E {{ l, RET hl_val(#l); l ↦ some v ∗ metaToken l ⊤}} := by
   iintro %Φ _ HΦ
   iapply twp.wp_step _ rfl $$ HΦ
-  iapply twp_alloc
-  · itrivial
+  iapply twp_alloc $$ [//]
   iintro %l H HΦ
   iapply HΦ $$ H
 
@@ -557,8 +555,7 @@ theorem wp_free {l : Loc} {v : Val} :
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_free $$ Hpt
   iintro Hpt HΦ
-  iapply HΦ
-  itrivial
+  iapply HΦ $$ Hpt
 
 @[rocq_alias heap_lang.twp_xchg]
 theorem twp_xchg {l : Loc} {v w : Val} :
