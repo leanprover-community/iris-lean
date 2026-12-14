@@ -378,10 +378,6 @@ theorem twp_store {l : Loc} {v v' : Val} :
     grind
   iintro %κ %e₂ %σ₂ %efs %Hstep
   rcases Hstep
-  rename_i v'' H
-  rw [Hpt] at H
-  simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq] at H
-  subst H
   simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int,
     List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
@@ -416,15 +412,10 @@ theorem twp_cmpXchg_fail {l : Loc} {q} {v' v1 v2 : Val} (hne : v' ≠ v1) (hsafe
     refine ⟨hl(v((&v', #false))), σ₁, [], .cmpXchgS l v1 v2 v' σ₁ false Hpt hsafe ?_⟩
     simp [hne]
   iintro %κ %e₂ %σ₂ %efs %Hstep
-  rcases Hstep
-  rename_i vl b _ Hdec Hget
-  rw [Hpt] at Hget
-  simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq] at Hget
-  subst Hget
-  have hb : b = false := by simpa [hne] using Hdec.symm
-  subst b
+  cases Hstep with | cmpXchgS _ _ _ vl _ b Hget _ Hdec => ?_
+  obtain ⟨rfl, rfl⟩ : vl = v' ∧ b = false := by grind
   imodintro
-  simp only [hb, Bool.false_eq_true, ↓reduceIte]
+  simp only [Bool.false_eq_true, ↓reduceIte]
   ihave HΦ := HΦ $$ Hpt
   iframe
   itrivial
@@ -461,14 +452,9 @@ theorem twp_cmpXchg_true {l : Loc} {v' v1 v2 : Val}
       .cmpXchgS l v1 v2 v' σ₁ true Hpt hsafe ?_⟩
     simp [heq]
   iintro %κ %e₂ %σ₂ %efs %Hstep
-  rcases Hstep
-  rename_i vl b _ Hdec Hget
-  rw [Hpt] at Hget
-  simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq] at Hget
-  subst Hget
-  have hb : b = true := by simpa [heq] using Hdec.symm
-  subst b
-  simp only [hb, ↓reduceIte, Int.toNat_one, List.range_one, List.foldl_cons,
+  cases Hstep with | cmpXchgS _ _ _ vl _ b Hget _ Hdec => ?_
+  obtain ⟨rfl, rfl⟩ : vl = v' ∧ b = true := by grind
+  simp only [↓reduceIte, Int.toNat_one, List.range_one, List.foldl_cons,
     Int.cast_ofNat_Int, List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   imod genHeap_update (v₂ := .some v2) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
@@ -537,11 +523,8 @@ theorem twp_xchg {l : Loc} {v w : Val} :
     refine ⟨.val v, σ₁.initHeap l 1 w, [], .xchgS l v w σ₁ ?_⟩
     grind
   iintro %κ %e₂ %σ₂ %efs %Hstep
-  rcases Hstep
-  rename_i v' H
-  obtain rfl : v = v' := by
-    simp only [Hpt, Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq] at H
-    exact H
+  cases Hstep with | xchgS _ v' _ _ H => ?_
+  obtain rfl : v = v' := by grind
   simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int,
     List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
@@ -577,11 +560,8 @@ theorem twp_faa {l : Loc} {i1 i2 : Int} :
       .faaS l i1 i2 σ₁ ?_⟩
     grind
   iintro %κ %e₂ %σ₂ %efs %Hstep
-  rcases Hstep
-  rename_i i1' H
-  obtain rfl : i1 = i1' := by
-    simp only [Hpt, Option.some.injEq, Val.lit.injEq, BaseLit.int.injEq] at H
-    exact H
+  cases Hstep with | faaS _ i1' _ _ H => ?_
+  obtain rfl : i1 = i1' := by grind
   simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int,
     List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
