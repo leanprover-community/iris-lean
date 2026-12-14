@@ -346,19 +346,11 @@ theorem twp_load {l : Loc} {q} {v : Val} :
   · ipureintro
     exact ⟨.val v, σ₁, [], by constructor; simp [Hpt]⟩
   iintro %κ %e₂ %σ₂ %efs %Hstep
-  rcases Hstep
-  rename_i v' H
-  rw [Hpt] at H
-  simp only [Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq] at H
-  subst H
-  imodintro
-  isplit; itrivial
-  isplit; itrivial
-  iframe Hσ Hobs
-  iexists v
-  isplit
-  · ipureintro; simp [toVal]; rfl
-  · iapply HΦ $$ Hpt
+  cases Hstep with | loadS _ v' _ H => ?_
+  obtain rfl : v = v' := by grind
+  ihave HΦ := HΦ $$ Hpt
+  iframe
+  itrivial
 
 @[rocq_alias heap_lang.wp_load]
 theorem wp_load {l : Loc} {q} {v : Val} :
@@ -394,14 +386,9 @@ theorem twp_store {l : Loc} {v v' : Val} :
     List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   imod genHeap_update (v₂ := .some v) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
-  imodintro
-  isplit; itrivial
-  isplit; itrivial
-  iframe Hσ Hobs
-  iexists hl_val(#())
-  isplit
-  · ipureintro; rfl
-  · iapply HΦ $$ Hpt
+  ihave HΦ := HΦ $$ Hpt
+  iframe
+  itrivial
 
 @[rocq_alias heap_lang.wp_store]
 theorem wp_store {l : Loc} {v v' : Val} :
@@ -438,13 +425,9 @@ theorem twp_cmpXchg_fail {l : Loc} {q} {v' v1 v2 : Val} (hne : v' ≠ v1) (hsafe
   subst b
   imodintro
   simp only [hb, Bool.false_eq_true, ↓reduceIte]
-  isplit; itrivial
-  isplit; itrivial
-  iframe Hσ Hobs
-  iexists hl_val((&v', #false))
-  isplit
-  · ipureintro; simp [toVal]; rfl
-  · iapply HΦ $$ Hpt
+  ihave HΦ := HΦ $$ Hpt
+  iframe
+  itrivial
 
 @[rocq_alias heap_lang.wp_cmpxchg_fail]
 theorem wp_cmpXchg_fail {l : Loc} {q} {v' : Val} {e1 : Exp} {v1 : Val} {e2 : Exp} {v2 : Val}
@@ -489,14 +472,9 @@ theorem twp_cmpXchg_true {l : Loc} {v' v1 v2 : Val}
     Int.cast_ofNat_Int, List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   imod genHeap_update (v₂ := .some v2) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
-  imodintro
-  isplit; itrivial
-  isplit; itrivial
-  iframe Hσ Hobs
-  iexists hl_val((&v', #true))
-  isplit
-  · ipureintro; simp [toVal]; rfl
-  · iapply HΦ $$ Hpt
+  ihave HΦ := HΦ $$ Hpt
+  iframe
+  itrivial
 
 @[rocq_alias heap_lang.wp_cmpxchg_suc]
 theorem wp_cmpXchg_true {l : Loc} {v' : Val} {e1 : Exp} {v1 : Val} {e2 : Exp} {v2 : Val}
@@ -532,14 +510,9 @@ theorem twp_free {l : Loc} {v : Val} :
     List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   imod genHeap_update (v₂ := none) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
-  imodintro
-  isplit; itrivial
-  isplit; itrivial
-  iframe Hσ Hobs
-  iexists hl_val(#())
-  isplit
-  · ipureintro; rfl
-  · iapply HΦ $$ Hpt
+  ihave HΦ := HΦ $$ Hpt
+  iframe
+  itrivial
 
 @[rocq_alias heap_lang.wp_free]
 theorem wp_free {l : Loc} {v : Val} :
@@ -574,14 +547,9 @@ theorem twp_xchg {l : Loc} {v w : Val} :
     List.foldl_nil]
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   imod genHeap_update (v₂ := some w) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
-  imodintro
-  isplit; itrivial
-  isplit; itrivial
-  iframe Hσ Hobs
-  iexists v
-  isplit
-  · ipureintro; simp [toVal]; rfl
-  · iapply HΦ $$ Hpt
+  ihave HΦ := HΦ $$ Hpt
+  iframe
+  itrivial
 
 @[rocq_alias heap_lang.wp_xchg]
 theorem wp_xchg {l : Loc} {v w : Val} :
@@ -620,14 +588,9 @@ theorem twp_faa {l : Loc} {i1 i2 : Int} :
   rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   imod genHeap_update (v₂ := some hl_val(#(i1 + i2))) $$ [$Hσ $Hpt]
     with ⟨Hσ, Hpt⟩
-  imodintro
-  isplit; itrivial
-  isplit; itrivial
-  iframe Hσ Hobs
-  iexists Val.lit (.int i1)
-  isplit
-  · ipureintro; simp [toVal]; rfl
-  · iapply HΦ $$ Hpt
+  ihave HΦ := HΦ $$ Hpt
+  iframe
+  itrivial
 
 @[rocq_alias heap_lang.wp_faa]
 theorem wp_faa {l : Loc} {i1 i2 : Int} :
