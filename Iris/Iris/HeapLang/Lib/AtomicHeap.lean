@@ -1,6 +1,7 @@
 /-
 Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Markus de Medeiros
 -/
 module
 
@@ -39,7 +40,7 @@ def atomicHeapN : Namespace := nroot .@ "atomic_heap"
 /-- A logically atomic interface for a heap: the five operations, an invariant `heapInv` assumed
 by all of them, and a points-to predicate.
 
-Rocq quantifies every field over `heapGS_gen hlc Σ`; as for `Lock`, nothing here needs the heap
+Lean quantifies every field over `heapGS_gen hlc Σ`; as for `Lock`, nothing here needs the heap
 itself, so the weakest precondition only requires `IrisGS_gen`. -/
 @[rocq_alias heap_lang.atomic_heap]
 class AtomicHeap (GF : BundledGFunctors) [IrisGS_gen hlc Exp GF] where
@@ -80,8 +81,6 @@ class AtomicHeap (GF : BundledGFunctors) [IrisGS_gen hlc Exp GF] where
 
   alloc_spec (H) (v : Val) :
     heapInv H ⊢ {{ True }} hl(&alloc &v) {{ l, RET hl_val(#l); pointsTo H l (.own 1) v }}
-  /-- Rocq binds a fresh `l : unit` in the postcondition and returns `#l`, which is the same
-  statement as returning `#()`. -/
   free_spec (H) (l : Loc) (v : Val) :
     heapInv H ⊢ {{ pointsTo H l (.own 1) v }} hl(&free #l) {{ RET hl_val(#()); True }}
   load_spec (H) (l : Loc) :
