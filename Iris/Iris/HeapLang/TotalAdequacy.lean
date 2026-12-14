@@ -13,16 +13,13 @@ public import Iris.ProgramLogic.TotalAdequacy
 @[expose] public section
 namespace Iris.HeapLang
 
-open ProgramLogic Language Std FromMathlib
+open ProgramLogic Language Iris.Std FromMathlib
 
-/-- A total weakest precondition for `e` makes the thread pool `[e]` strongly normalizing.
-
-Rocq additionally hands the caller `inv_heap_inv`; that premise is dropped here because
-`inv_pointsto` is not yet ported. -/
+/-- A total weakest precondition for `e` makes the thread pool `[e]` strongly normalizing. -/
 @[rocq_alias heap_lang.heap_total]
 theorem heap_total [HeapLangGpreS hlc GF] (s : Stuckness) (e : Exp) (σ : State)
     (φ : Val → Prop) (m : Nat)
-    (Hwp : ∀ [HeapLangGS hlc GF], ⊢@{IProp GF} £ m -∗ WP e @ s; ⊤ [{ v, ⌜φ v⌝ }]) :
+    (Hwp : ∀ [HeapLangGS hlc GF], ⊢@{IProp GF} invHeapInv -∗ £ m -∗ WP e @ s ; ⊤ [{ v, ⌜φ v⌝ }]) :
     Relation.StronglyNormalizing ErasedStep ([e], σ) := by
   refine twp_total (hlc := hlc) (GF := GF) s e σ (fun v => iprop(⌜φ v⌝)) 0 m ?_
   iintro %Hinv
@@ -35,13 +32,13 @@ theorem heap_total [HeapLangGpreS hlc GF] (s : Stuckness) (e : Exp) (σ : State)
   imod (ProphMap.init (H := ProphMapF) ([] : List Observation) σ.usedProphId)
     with ⟨%Gproph, Hproph⟩
   letI instGenHeapGS : genHeapGS Loc (Option Val) GF HeapF := ⟨γh, γm⟩
-  imod invHeap_init Loc _ (GF := GF) (H := HeapF) (E:= ⊤) with ⟨%γi, -⟩
+  imod invHeap_init Loc _ (GF := GF) (H := HeapF) (E:= ⊤) with ⟨%γi, >Hi⟩
   letI instHeapLangGS : HeapLangGS hlc GF := ⟨instGenHeapGS, Gproph, γi⟩
   imodintro
   iexists (fun σ _ κs _ => iprop(genHeapInterp σ.heap ∗ prophMapInterp κs σ.usedProphId))
   iexists (fun _ => 0), (fun _ => iprop(True)), (fun _ _ _ _ => fupd_intro)
   simp only []
-  ihave #Hwp := @Hwp _
+  ihave Hwp := (@Hwp _) $$ Hi
   iframe Hwp Hproph
   simp only [genHeapInterp]
   iexists (∅ : HeapF GName)

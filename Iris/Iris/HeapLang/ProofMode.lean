@@ -157,7 +157,26 @@ attribute [wp_expr_simp] ne_eq not_false_eq_true Binder.named.injEq _root_.or_tr
 end wp_expr_simp
 
 
+/-- Whether a goal is a partial `WP e {{ Φ }}` or a total `WP e [{ Φ }]`. -/
+public inductive WpKind where
+  | wp
+  | twp
+
+/-- The type of a WP head `W`: `W s E e Φ` is the weakest precondition. -/
+public abbrev WpHeadType (GF : BundledGFunctors.{0, 0, 0}) :=
+  Stuckness → CoPset → Exp → (Val → IProp GF) → IProp GF
+
+/-- The head of a weakest precondition of kind `kind`: `Wp.wp` or `TotalWp.totalWp` applied
+to its instance. The tactics carry it as a variable `W`, and the code that picks a `tac_wp_*` or
+`tac_twp_*` lemma states `W =Q` the matching head. -/
+public meta def WpKind.head {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)} (kind : WpKind)
+    (ι : Q(IrisGS_gen $hlc Exp $GF)) : Q(WpHeadType $GF) :=
+  match kind with
+  | .wp => q(@Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := $ι)))
+  | .twp => q(@TotalWp.totalWp (IProp $GF) Exp Val Stuckness (twp.instTotalWp (ι := $ι)))
+
 public structure WpGoal where
+  kind : WpKind
   {u : Level}
   {prop : Q(Type u)}
   {bi : Q(BI $prop)}
@@ -166,6 +185,8 @@ public structure WpGoal where
   {GF : Q(BundledGFunctors.{0, 0, 0})}
   {hlc : Q(HasLC)}
   ι : Q(IrisGS_gen $hlc Exp $GF)
+  /-- The WP head, `kind.head ι`. -/
+  W : Q(WpHeadType $GF)
   s : Q(Stuckness)
   E : Q(CoPset)
   e : Q(Exp)
@@ -185,9 +206,14 @@ public meta def ProofModeM.runTacticWp {α} (tacName : Name) (k : MVarId → WpG
     let ~q(UPred.instBIUPred) := bi
       | throwIPMError "Expected the BI implementation of `IProp` to be `UPred.instBIUPred`"
 
-    let ~q(Wp.wp (A := Stuckness) (Expr := Exp) (self := wp.def (ι := $ι)) $s $E $e $Φ) := goal
-      | throwIPMError "The goal {goal} must be a WP"
-    k mvar {hyps, ι, s, E, e, Φ, hu:=⟨⟩, hprop:=⟨⟩, hbi:=⟨⟩ }
+    match goal with
+    | ~q(Wp.wp (A := Stuckness) (Expr := Exp) (self := wp.def (ι := $ι)) $s $E $e $Φ) =>
+      k mvar {kind := .wp, hyps, ι, W := WpKind.wp.head ι, s, E, e, Φ, hu:=⟨⟩, hprop:=⟨⟩, hbi:=⟨⟩ }
+    | ~q(TotalWp.totalWp (A := Stuckness) (Expr := Exp)
+        (self := twp.instTotalWp (ι := $ι)) $s $E $e $Φ) =>
+      k mvar { kind := .twp, hyps, ι, W := WpKind.twp.head ι, s, E, e, Φ,
+               hu:=⟨⟩, hprop:=⟨⟩, hbi:=⟨⟩ }
+    | _ => throwIPMError "The goal {goal} must be a WP"
 
 @[rocq_alias heap_lang.tac_wp_value]
 public theorem tac_wp_value [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E : CoPset} {v : Val} {Φ : Val → IProp GF}
@@ -201,6 +227,46 @@ public theorem tac_wp_value_nofupd [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckn
   (Δ ⊢ WP (v : Exp) @ s ; E {{ Φ }}) :=
   H.trans <| fupd_intro.trans (wp_value_fupd ⟨rfl⟩).2
 
+@[rocq_alias heap_lang.tac_twp_value]
+public theorem tac_twp_value [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E : CoPset} {v : Val} {Φ : Val → IProp GF}
+  (H : Δ ⊢ |={E}=> Φ v) :
+  (Δ ⊢ WP (v : Exp) @ s ; E [{ Φ }]) :=
+  H.trans (twp.value_fupd ⟨rfl⟩).2
+
+@[rocq_alias heap_lang.tac_twp_value_nofupd]
+public theorem tac_twp_value_nofupd [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E : CoPset} {v : Val} {Φ : Val → IProp GF}
+  (H : Δ ⊢ Φ v) :
+  (Δ ⊢ WP (v : Exp) @ s ; E [{ Φ }]) :=
+  H.trans <| fupd_intro.trans (twp.value_fupd ⟨rfl⟩).2
+
+/-- `tac_wp_value` or `tac_twp_value`, by `kind`. -/
+public meta def tacValue {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
+    (ehyps : Q(IProp $GF)) (kind : WpKind) (ι : Q(IrisGS_gen $hlc Exp $GF)) (W : Q(WpHeadType $GF))
+    (s : Q(Stuckness)) (E : Q(CoPset)) (v : Q(Val)) (Φ : Q(Val → IProp $GF))
+    (pf : Q($ehyps ⊢ |={$E}=> $Φ $v)) :
+    Q($ehyps ⊢ $W $s $E (Exp.ofVal $v) $Φ) :=
+  match kind with
+  | .wp =>
+    have : $W =Q @Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := $ι)) := ⟨⟩
+    q(tac_wp_value (s:=$s) $pf)
+  | .twp =>
+    have : $W =Q @TotalWp.totalWp (IProp $GF) Exp Val Stuckness (twp.instTotalWp (ι := $ι)) := ⟨⟩
+    q(tac_twp_value (s:=$s) $pf)
+
+/-- `tac_wp_value_nofupd` or `tac_twp_value_nofupd`, by `kind`. -/
+public meta def tacValueNofupd {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
+    (ehyps : Q(IProp $GF)) (kind : WpKind) (ι : Q(IrisGS_gen $hlc Exp $GF)) (W : Q(WpHeadType $GF))
+    (s : Q(Stuckness)) (E : Q(CoPset)) (v : Q(Val)) (Φ : Q(Val → IProp $GF))
+    (pf : Q($ehyps ⊢ $Φ $v)) :
+    Q($ehyps ⊢ $W $s $E (Exp.ofVal $v) $Φ) :=
+  match kind with
+  | .wp =>
+    have : $W =Q @Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := $ι)) := ⟨⟩
+    q(tac_wp_value_nofupd (s:=$s) (E:=$E) $pf)
+  | .twp =>
+    have : $W =Q @TotalWp.totalWp (IProp $GF) Exp Val Stuckness (twp.instTotalWp (ι := $ι)) := ⟨⟩
+    q(tac_twp_value_nofupd (s:=$s) (E:=$E) $pf)
+
 public meta def iWpValueHead {u}
   {GF : Q(BundledGFunctors.{0, 0, 0})}
   {hlc : Q(HasLC)}
@@ -208,7 +274,9 @@ public meta def iWpValueHead {u}
   {bi : Q(BI $prop)}
   {ehyps : Q($prop)}
   (hyps : Hyps bi ehyps)
+  (kind : WpKind)
   (ι : Q(IrisGS_gen $hlc Exp $GF))
+  (W : Q(Stuckness → CoPset → Exp → (Val → $prop) → $prop))
   (s : Q(Stuckness))
   (E : Q(CoPset))
   (e : Q(Exp))
@@ -216,10 +284,8 @@ public meta def iWpValueHead {u}
 
   (_hu : QuotedLevelDefEq u 0 := ⟨⟩)
   (_hprop : $prop =Q IProp $GF := ⟨⟩)
-  (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩)
-  (κ : Q(Wp $prop Exp Val Stuckness) := q(wp.def))
-  (_hwp : $κ =Q wp.def := ⟨⟩) :
-    ProofModeM (Option Q($ehyps ⊢ Wp.wp $s $E $e $Φ)) := do
+  (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩) :
+    ProofModeM (Option Q($ehyps ⊢ $W $s $E $e $Φ)) := do
   let ~q(ProgramLogic.ToVal.ofVal $v) := e
     | return none
   have goal : Q(IProp $GF) := Expr.headBeta q($Φ $v)
@@ -234,15 +300,15 @@ public meta def iWpValueHead {u}
   if let .some _ ← ProofModeM.trySynthInstanceQ q(ElimModal $c false .out $p' iprop(|={$E}=> $goal) $A' $goal $Q') then
     if let some _ ← try? <| iSolveSidecondition c then
       let pf ← addBIGoal hyps q($goal)
-      return some q(tac_wp_value_nofupd (s:=$s) (E:=$E) $pf)
+      return some <| tacValueNofupd ehyps kind ι W s E v Φ pf
 
   let pf ← addBIGoal hyps q(iprop(|={$E}=> $goal))
-  return some q(tac_wp_value (s:=$s) $pf)
+  return some <| tacValue ehyps kind ι W s E v Φ pf
 
 elab "wp_value_head" : tactic =>
-  ProofModeM.runTacticWp `wp_value_head fun mvar {bi, hyps, ι, s, E, e, Φ, hbi, ..} => do
+  ProofModeM.runTacticWp `wp_value_head fun mvar {kind, bi, hyps, ι, W, s, E, e, Φ, hbi, ..} => do
     have : $bi =Q UPred.instBIUPred := hbi
-    let some pf ← iWpValueHead hyps ι s E e Φ
+    let some pf ← iWpValueHead hyps kind ι W s E e Φ
       | throwIPMError s!"{e} is not a value"
     mvar.assign pf
 
@@ -264,11 +330,30 @@ public theorem tac_wp_expr_simp [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness
   (h : Δ ⊢ WP e' @ s ; E {{ Φ }})
   (heq : e = e') : Δ ⊢ WP e @ s ; E {{ Φ }} := by simp [*]
 
+@[rocq_alias heap_lang.tac_twp_expr_eval]
+public theorem tac_twp_expr_simp [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E : CoPset} {e e' : Exp} {Φ : Val → IProp GF}
+  (h : Δ ⊢ WP e' @ s ; E [{ Φ }])
+  (heq : e = e') : Δ ⊢ WP e @ s ; E [{ Φ }] := by simp [*]
+
+/-- `tac_wp_expr_simp` or `tac_twp_expr_simp`, by `kind`. -/
+public meta def tacExprSimp {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
+    (ehyps : Q(IProp $GF)) (kind : WpKind) (ι : Q(IrisGS_gen $hlc Exp $GF)) (W : Q(WpHeadType $GF))
+    (s : Q(Stuckness)) (E : Q(CoPset)) (e e' : Q(Exp)) (Φ : Q(Val → IProp $GF))
+    (pf : Q($ehyps ⊢ $W $s $E $e' $Φ)) (pfeq : Q($e = $e')) :
+    Q($ehyps ⊢ $W $s $E $e $Φ) :=
+  match kind with
+  | .wp =>
+    have : $W =Q @Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := $ι)) := ⟨⟩
+    q(tac_wp_expr_simp $pf $pfeq)
+  | .twp =>
+    have : $W =Q @TotalWp.totalWp (IProp $GF) Exp Val Stuckness (twp.instTotalWp (ι := $ι)) := ⟨⟩
+    q(tac_twp_expr_simp $pf $pfeq)
+
 elab "wp_expr_simp" : tactic =>
-  ProofModeM.runTacticWp `wp_expr_simp fun mvar {hyps, s, E, e, Φ, ..} => do
+  ProofModeM.runTacticWp `wp_expr_simp fun mvar {kind, ehyps, hyps, ι, W, s, E, e, Φ, ..} => do
     let ⟨e', pfeq⟩ ← iWpExprSimp e
-    let pf ← addBIGoal hyps q(Wp.wp $s $E $e' $Φ)
-    mvar.assign q(tac_wp_expr_simp $pf $pfeq)
+    let pf ← addBIGoal hyps q($W $s $E $e' $Φ)
+    mvar.assign <| tacExprSimp ehyps kind ι W s E e e' Φ pf pfeq
 
 public meta def iWpFinish {u}
   {GF : Q(BundledGFunctors.{0, 0, 0})}
@@ -277,7 +362,9 @@ public meta def iWpFinish {u}
   {bi : Q(BI $prop)}
   {ehyps : Q($prop)}
   (hyps : Hyps bi ehyps)
+  (kind : WpKind)
   (ι : Q(IrisGS_gen $hlc Exp $GF))
+  (W : Q(Stuckness → CoPset → Exp → (Val → $prop) → $prop))
   (s : Q(Stuckness))
   (E : Q(CoPset))
   (e : Q(Exp))
@@ -285,18 +372,16 @@ public meta def iWpFinish {u}
 
   (_hu : QuotedLevelDefEq u 0 := ⟨⟩)
   (_hprop : $prop =Q IProp $GF := ⟨⟩)
-  (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩)
-  (κ : Q(Wp $prop Exp Val Stuckness) := q(wp.def))
-  (_hwp : $κ =Q wp.def := ⟨⟩) :
-    ProofModeM (Q($ehyps ⊢ Wp.wp $s $E $e $Φ)) := do
+  (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩) :
+    ProofModeM (Q($ehyps ⊢ $W $s $E $e $Φ)) := do
   let ⟨e', pfeq⟩ ← iWpExprSimp e
-  let nextPf ← (← iWpValueHead hyps ι s E e' Φ).getDM
-      (addBIGoal hyps q(Wp.wp $s $E $e' $Φ))
-  return q(tac_wp_expr_simp $nextPf $pfeq)
+  let nextPf ← (← iWpValueHead hyps kind ι W s E e' Φ).getDM
+      (addBIGoal hyps q($W $s $E $e' $Φ))
+  return tacExprSimp ehyps kind ι W s E e e' Φ nextPf pfeq
 
 elab "wp_finish" : tactic =>
-  ProofModeM.runTacticWp `wp_finish fun mvar {hyps, ι, s, E, e, Φ, ..} => do
-    let pf ← iWpFinish hyps ι s E e Φ
+  ProofModeM.runTacticWp `wp_finish fun mvar {kind, hyps, ι, W, s, E, e, Φ, ..} => do
+    let pf ← iWpFinish hyps kind ι W s E e Φ
     mvar.assign pf
 
 @[rocq_alias heap_lang.tac_wp_bind]
@@ -305,13 +390,37 @@ public theorem tac_wp_bind [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E 
     (Δ ⊢ WP (ProgramLogic.fill K e') @ s ; E {{ Φ }}) :=
   H.trans (wp_bind (ProgramLogic.fill K))
 
+@[rocq_alias heap_lang.tac_twp_bind]
+public theorem tac_twp_bind [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E : CoPset} {K : List ECtxItem} {e' : Exp} {Φ : Val → IProp GF}
+  (H : Δ ⊢ WP e' @ s ; E [{ v, WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E [{ Φ }] }]) :
+    (Δ ⊢ WP (ProgramLogic.fill K e') @ s ; E [{ Φ }]) :=
+  H.trans (twp.bind (ProgramLogic.fill K))
+
+/-- `tac_wp_bind` or `tac_twp_bind`, by `kind`. -/
+public meta def tacBind {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
+    (ehyps : Q(IProp $GF)) (kind : WpKind) (ι : Q(IrisGS_gen $hlc Exp $GF)) (W : Q(WpHeadType $GF))
+    (s : Q(Stuckness)) (E : Q(CoPset)) (K : Q(List ECtxItem)) (e' : Q(Exp))
+    (Φ : Q(Val → IProp $GF))
+    (pf : Q($ehyps ⊢ $W $s $E $e'
+      (fun v : Val => $W $s $E (ProgramLogic.fill $K (Exp.ofVal (Expr := Exp) v)) $Φ))) :
+    Q($ehyps ⊢ $W $s $E (ProgramLogic.fill $K $e') $Φ) :=
+  match kind with
+  | .wp =>
+    have : $W =Q @Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := $ι)) := ⟨⟩
+    q(tac_wp_bind $pf)
+  | .twp =>
+    have : $W =Q @TotalWp.totalWp (IProp $GF) Exp Val Stuckness (twp.instTotalWp (ι := $ι)) := ⟨⟩
+    q(tac_twp_bind $pf)
+
 public meta def iWpBindCore {u}
   {GF : Q(BundledGFunctors.{0, 0, 0})}
   {hlc : Q(HasLC)}
   {prop : Q(Type u)}
   {bi : Q(BI $prop)}
   (ehyps : Q($prop))
+  (kind : WpKind)
   (ι : Q(IrisGS_gen $hlc Exp $GF))
+  (W : Q(Stuckness → CoPset → Exp → (Val → $prop) → $prop))
   (s : Q(Stuckness))
   (E : Q(CoPset))
   (e : Q(Exp))
@@ -322,29 +431,27 @@ public meta def iWpBindCore {u}
 
   (_hu : QuotedLevelDefEq u 0 := ⟨⟩)
   (_hprop : $prop =Q IProp $GF := ⟨⟩)
-  (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩)
-  (κ : Q(Wp $prop Exp Val Stuckness) := q(wp.def))
-  (_hwp : $κ =Q wp.def := ⟨⟩) :
-    ProofModeM (Q($ehyps ⊢ Wp.wp $s $E (ProgramLogic.fill $K $e') $Φ)) := do
+  (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩) :
+    ProofModeM (Q($ehyps ⊢ $W $s $E (ProgramLogic.fill $K $e') $Φ)) := do
   match K with
   | ~q([]) =>
     -- don't do anything for empty evaluation context
-    k q(Wp.wp $s $E $e $Φ)
+    k q($W $s $E $e $Φ)
   | _ =>
     -- construct the new postcondition
-    let Φ' : Q(Val → IProp $GF) ←
+    let Φ' : Q(Val → $prop) ←
       Qq.withLocalDeclDQ `v q(Val) fun v => do
         mkLambdaFVars #[v] <|
-          q(Wp.wp $s $E $(← HeapLang.fill K q(.ofVal $v)) $Φ)
-    have _ : $Φ' =Q (fun v : Val => Wp.wp $s $E (ProgramLogic.fill $K (v : Exp)) $Φ) := ⟨⟩
+          q($W $s $E $(← HeapLang.fill K q(.ofVal $v)) $Φ)
+    have _ : $Φ' =Q (fun v : Val => $W $s $E (ProgramLogic.fill $K (v : Exp)) $Φ) := ⟨⟩
 
-    let pf ← k q(Wp.wp $s $E $e' $Φ')
-    return q(tac_wp_bind $pf)
+    let pf ← k q($W $s $E $e' $Φ')
+    return tacBind ehyps kind ι W s E K e' Φ pf
 
 
 -- `hl_exp` must bind tighter than `;` in the heaplang notation so `wp_bind _ _; tac` parses
 elab "wp_bind" colGt ppSpace focus:hl_exp:10 : tactic =>
-  ProofModeM.runTacticWp `wp_bind fun mvar {ehyps, hyps, s, ι, E, e, Φ, ..} => do
+  ProofModeM.runTacticWp `wp_bind fun mvar {kind, ehyps, hyps, s, ι, W, E, e, Φ, ..} => do
     let focus ← elabTermEnsuringTypeQ (←`(hl($focus))) q(HeapLang.Exp)
     trace[wp_bind] s!"Context to bind over: {←ppExpr focus}"
 
@@ -354,7 +461,7 @@ elab "wp_bind" colGt ppSpace focus:hl_exp:10 : tactic =>
     | throwIPMError s!"Cannot unify {←ppExpr focus} with any possible evaluation context"
     trace[wp_bind] s!"Found context {←ppExpr K} with expression {←ppExpr e'} matching our focus"
 
-    mvar.assign <| ← iWpBindCore ehyps ι s E e Φ K e' (addBIGoal hyps)
+    mvar.assign <| ← iWpBindCore ehyps kind ι W s E e Φ K e' (addBIGoal hyps)
 
 @[rocq_alias heap_lang.tac_wp_pure]
 public theorem tac_wp_pure [ι : IrisGS_gen hlc Exp GF] {Δ Δ'} {s : Stuckness} {E : CoPset} {K : List ECtxItem} {e₁ e₂ : Exp} {φ : Prop} {n : Nat} {Φ : Val → IProp GF} :
@@ -371,6 +478,15 @@ public theorem tac_wp_pure [ι : IrisGS_gen hlc Exp GF] {Δ Δ'} {s : Stuckness}
   refine .trans (BI.laterN_mono _ H) ?_
   iintro $ !> -; itrivial
 
+@[rocq_alias heap_lang.tac_twp_pure]
+public theorem tac_twp_pure [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E : CoPset} {K : List ECtxItem} {e₁ e₂ : Exp} {φ : Prop} {n : Nat} {Φ : Val → IProp GF} :
+    ProgramLogic.Language.PureExec φ n e₁ e₂ →
+    φ →
+    (Δ ⊢ WP (ProgramLogic.fill K e₂) @ s ; E [{ Φ }]) →
+    (Δ ⊢ WP (ProgramLogic.fill K e₁) @ s ; E [{ Φ }]) :=
+  fun Hpstep Hφ H =>
+    H.trans <| ProgramLogic.twp.pure_step (ProgramLogic.EctxLanguage.pureExec_fill (K := K) φ n Hpstep) Hφ
+
 public meta def iWpPure {u}
     {GF : Q(BundledGFunctors.{0, 0, 0})}
     {hlc : Q(HasLC)}
@@ -378,7 +494,9 @@ public meta def iWpPure {u}
     {bi : Q(BI $prop)}
     {ehyps : Q($prop)}
     (hyps : Hyps bi ehyps)
+    (kind : WpKind)
     (ι : Q(IrisGS_gen $hlc Exp $GF))
+    (W : Q(Stuckness → CoPset → Exp → (Val → $prop) → $prop))
     (s : Q(Stuckness))
     (E : Q(CoPset))
     (e : Q(Exp))
@@ -389,20 +507,25 @@ public meta def iWpPure {u}
         Q(ProgramLogic.Language.PureExec $φ $n $e₁ $e₂)))
     (_hu : QuotedLevelDefEq u 0 := ⟨⟩)
     (_hprop : $prop =Q IProp $GF := ⟨⟩)
-    (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩)
-    (κ : Q(Wp $prop Exp Val Stuckness) := q(wp.def))
-    (_hwp : $κ =Q wp.def := ⟨⟩) :
+    (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩) :
       ProofModeM ((ehyps' : Q($prop)) × Hyps bi ehyps' × (e' : Q(Exp)) ×
-      (Q(($ehyps' ⊢ Wp.wp $s $E $e' $Φ) → $ehyps ⊢ Wp.wp $s $E $e $Φ))) := do
+      (Q(($ehyps' ⊢ $W $s $E $e' $Φ) → $ehyps ⊢ $W $s $E $e $Φ))) := do
   let some {result := ⟨φ, n, e₂, inst⟩, K, e' := e₁, ..} ←
     findECtx (α:=((_ : Q(Prop)) × (_ : Q(Nat)) × (_ : Q(Exp)) × Lean.Expr)) e fun _ => findPureExec
   | throwIPMError "Cannot find expression to evaluate"
   have inst : Q(ProgramLogic.Language.PureExec $φ $n $e₁ $e₂) := inst
 
-  let ⟨_, hyps', pf⟩ ← iModAction hyps q(modality_laterN $n)
   let ⟨inner, .up _⟩ ← HeapLang.fillQ K e₂
   let HΦ ← iSolveSidecondition φ (failOnUnsolved := failOnUnsolved)
-  return ⟨_, hyps', inner, q(fun nextPf => tac_wp_pure $inst $HΦ $pf nextPf)⟩
+  match kind with
+  | .wp =>
+    have : $W =Q @Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := $ι)) := ⟨⟩
+    let ⟨_, hyps', pf⟩ ← iModAction hyps q(modality_laterN $n)
+    return ⟨_, hyps', inner, q(fun nextPf => tac_wp_pure $inst $HΦ $pf nextPf)⟩
+  | .twp =>
+    -- a total WP takes the step without a later, so the context is kept as is
+    have : $W =Q @TotalWp.totalWp (IProp $GF) Exp Val Stuckness (twp.instTotalWp (ι := $ι)) := ⟨⟩
+    return ⟨_, hyps, inner, q(fun nextPf => tac_twp_pure $inst $HΦ nextPf)⟩
 
 /-- Find any pure step for `e₁`, as `wp_pure _` does. -/
 public meta def findAnyPureExec (e₁ : Q(Exp)) :
@@ -416,12 +539,12 @@ public meta def findAnyPureExec (e₁ : Q(Exp)) :
   return ⟨φ, n, e₂, inst⟩
 
 elab "wp_pure" failOnUnsolved:("+!failOnUnsolved")? colGt ppSpace focus:hl_exp:10 : tactic =>
-  ProofModeM.runTacticWp `wp_pure fun mvar {hyps, ι, s, E, e, Φ, ..} => do
+  ProofModeM.runTacticWp `wp_pure fun mvar {kind, hyps, ι, W, s, E, e, Φ, ..} => do
     let focus ← elabTermEnsuringTypeQ (← `(hl($focus))) q(HeapLang.Exp)
-    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps ι s E e Φ failOnUnsolved.isSome fun e₁ => do
+    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps kind ι W s E e Φ failOnUnsolved.isSome fun e₁ => do
       guard <| ← isDefEq e₁ focus
       findAnyPureExec e₁
-    let pf' ← iWpFinish hyps' ι s E e' Φ
+    let pf' ← iWpFinish hyps' kind ι W s E e' Φ
     mvar.assign <| q($pf $pf')
 
 macro "wp_pure" : tactic => `(tactic| wp_pure _)
@@ -439,8 +562,8 @@ macro "wp_pures" : tactic =>
 
 /-- Beta-reduce the innermost application, unfolding a head hidden behind a definition. -/
 elab "wp_rec" : tactic =>
-  ProofModeM.runTacticWp `wp_rec fun mvar {hyps, ι, s, E, e, Φ, ..} => do
-    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps ι s E e Φ (failOnUnsolved := false) fun e₁ => do
+  ProofModeM.runTacticWp `wp_rec fun mvar {kind, hyps, ι, W, s, E, e, Φ, ..} => do
+    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps kind ι W s E e Φ (failOnUnsolved := false) fun e₁ => do
       let ~q(Exp.app (Exp.ofVal $f) (Exp.ofVal $a)) := e₁ | failure
       -- reduce `f` to find a recursive function
       let f' : Q(Val) ← whnf f
@@ -449,7 +572,7 @@ elab "wp_rec" : tactic =>
       -- substitute the folded head `f`, not the unfolded `Val.rec_`
       let e₂ := q(Exp.subst $xb $a (Exp.subst $fb $f $body))
       return ⟨_, _, e₂, q(instPureExecBeta)⟩
-    let pf' ← iWpFinish hyps' ι s E e' Φ
+    let pf' ← iWpFinish hyps' kind ι W s E e' Φ
     mvar.assign <| q($pf $pf')
 
 
@@ -477,28 +600,26 @@ inductive WpApplyKind where
   | apply
   | smartApply
 
-structure WpApplyState {u} {GF : Q(BundledGFunctors.{0, 0, 0})}
-    {hlc : Q(HasLC)} {prop : Q(Type u)} {bi : Q(BI $prop)} {ehyps : Q($prop)}
+structure WpApplyState {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {ehyps : Q($prop)}
     {s : Q(Stuckness)} {E : Q(CoPset)} {e : Q(Exp)} {Φ : Q(Val → $prop)}
-    (κ : Q(Wp $prop Exp Val Stuckness)) where
+    (W : Q(Stuckness → CoPset → Exp → (Val → $prop) → $prop)) where
   {ehypsC : Q($prop)}
   hypsC : Hyps bi ehypsC
   eC : Q(Exp)
-  prefixPf : Q(($ehypsC ⊢ @Wp.wp $prop Exp Val Stuckness $κ $s $E $eC $Φ) →
-    $ehyps ⊢ @Wp.wp $prop Exp Val Stuckness $κ $s $E $e $Φ)
+  prefixPf : Q(($ehypsC ⊢ $W $s $E $eC $Φ) → $ehyps ⊢ $W $s $E $e $Φ)
 
 meta partial def iWpApplyCore {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
     {prop : Q(Type u)} {bi : Q(BI $prop)} {ehyps : Q($prop)}
-    (hyps : Hyps bi ehyps) (ι : Q(IrisGS_gen $hlc Exp $GF)) (s : Q(Stuckness)) (E : Q(CoPset))
+    (hyps : Hyps bi ehyps) (kind : WpKind) (ι : Q(IrisGS_gen $hlc Exp $GF))
+    (W : Q(Stuckness → CoPset → Exp → (Val → $prop) → $prop)) (s : Q(Stuckness)) (E : Q(CoPset))
     (e : Q(Exp)) (Φ : Q(Val → $prop)) (pmt : PMTerm) (wpApplyKind : WpApplyKind)
     (_hu : QuotedLevelDefEq u 0 := ⟨⟩) (_hprop : $prop =Q IProp $GF := ⟨⟩)
-    (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩)
-    (κ : Q(Wp $prop Exp Val Stuckness) := q(wp.def)) (_hwp : $κ =Q wp.def := ⟨⟩) :
-    ProofModeM Q($ehyps ⊢ Wp.wp $s $E $e $Φ) := do
-  let ⟨_, hypsP, p, A, posePf⟩ ← iHave hyps q(Wp.wp $s $E $e $Φ) pmt true
+    (_hbi : $bi =Q UPred.instBIUPred := ⟨⟩) :
+    ProofModeM Q($ehyps ⊢ $W $s $E $e $Φ) := do
+  let ⟨_, hypsP, p, A, posePf⟩ ← iHave hyps q($W $s $E $e $Φ) pmt true
   let lemIVar ← mkFreshIVarId (isTrue p)
   let ⟨_, hyps0, addPf⟩ := Hyps.add bi .anonymous lemIVar p A hypsP
-  let mut st : @WpApplyState u GF hlc prop bi ehyps s E e Φ κ :=
+  let mut st : @WpApplyState u prop bi ehyps s E e Φ W :=
     { hypsC := hyps0, eC := e,
       prefixPf := q(fun pf => $posePf ($(addPf).mp.trans pf)) }
   let failed ← addMessageContext m!"cannot apply {A}"
@@ -506,19 +627,22 @@ meta partial def iWpApplyCore {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(
     let ⟨hypsC, eC, prefixPf⟩ := st
     let ⟨ehypsR, hypsR, _, A', p', _, remPf⟩ := Hyps.remove (rp := true) hypsC lemIVar
     let applied ←
-      findECtx (α := Q($ehypsR ∗ □?$p' $A' ⊢ Wp.wp $s $E $eC $Φ)) eC fun K e' => do
+      findECtx (α := Q($ehypsR ∗ □?$p' $A' ⊢ $W $s $E $eC $Φ)) eC fun K e' => do
         trace[wp_apply] m!"trying to apply {A'} to {e'}"
-        iWpBindCore _ ι s E eC Φ K e' (iApply hypsR p' A' ·)
+        iWpBindCore _ kind ι W s E eC Φ K e' (iApply hypsR p' A' ·)
     if let some {result := pf, ..} := applied then
       return q($prefixPf <| $(remPf).mp.trans $pf)
     match wpApplyKind with
     | .apply => throwIPMError failed
     | .smartApply =>
       try
-        let ⟨_, hypsN, eN, purePf⟩ ←
-          iWpPure hypsC ι s E eC Φ (failOnUnsolved := true) findAnyPureExec
+        let ⟨ehypsN, hypsN, eN, purePf⟩ ←
+          iWpPure hypsC kind ι W s E eC Φ (failOnUnsolved := true) findAnyPureExec
         let ⟨eN', pfeq⟩ ← iWpExprSimp eN
-        st := ⟨hypsN, eN', q(fun pf => $prefixPf ($purePf (tac_wp_expr_simp pf $pfeq)))⟩
+        let simpPf : Q(($ehypsN ⊢ $W $s $E $eN' $Φ) → $ehypsN ⊢ $W $s $E $eN $Φ) ←
+          Qq.withLocalDeclDQ `pf q($ehypsN ⊢ $W $s $E $eN' $Φ) fun pf => do
+            mkLambdaFVars #[pf] (tacExprSimp ehypsN kind ι W s E eN eN' Φ pf pfeq)
+        st := ⟨hypsN, eN', q(fun pf => $prefixPf ($purePf ($simpPf pf)))⟩
       catch err =>
         trace[wp_apply] "Error: {err.toMessageData}"
         if err.isInterrupt || err.isMaxHeartbeat then throw err
@@ -527,8 +651,8 @@ meta partial def iWpApplyCore {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(
 meta def wpApplyRaw (tacName : Name) (wpApplyKind : WpApplyKind) (pmt : TSyntax `pmTerm) :
     TacticM Unit := do
   let pmt ← liftMacroM <| PMTerm.parse pmt
-  ProofModeM.runTacticWp tacName fun mvar {hyps, ι, s, E, e, Φ, ..} => do
-    mvar.assign (← iWpApplyCore hyps ι s E e Φ pmt wpApplyKind)
+  ProofModeM.runTacticWp tacName fun mvar {kind, hyps, ι, W, s, E, e, Φ, ..} => do
+    mvar.assign (← iWpApplyCore hyps kind ι W s E e Φ pmt wpApplyKind)
 
 elab "wp_apply_raw" colGt pmt:pmTerm : tactic =>
   wpApplyRaw `wp_apply .apply pmt
@@ -761,6 +885,149 @@ public theorem tac_wp_allocN [ι : HeapLangGS hlc GF] {Δ Δ' : IProp GF}
   exact later_mono <| forall_intro fun l =>
     wand_intro <| (sep_mono_right sep_elim_left).trans (hcont l)
 
+/-! ## Tactic lemmas for the heap tactics on total weakest preconditions -/
+
+/-- Recover the exact-result form used by the shared heap-tactic machinery from a total Texan
+triple. -/
+theorem twp_exact_of_triple [HeapLangGS hlc GF]
+    {s : Stuckness} {E : CoPset} {e : Exp} {r : Val} {P P' : IProp GF}
+    (hwp : [{ P }] e @ s ; E [{ RET r; P' }]) :
+    P ⊢ WP e @ s ; E [{ v', ⌜v' = r⌝ ∗ P' }] := by
+  iintro HP
+  iapply hwp $$ HP
+  iintro HP'
+  iframe HP'
+  ipureintro
+  rfl
+
+/-- Helper lemma for the heap `tac_twp_*` lemmas. -/
+theorem tac_twp_heap_op [ι : HeapLangGS hlc GF] {Δ Δ'' P P' : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {e : Exp} {r : Val} {Φ}
+    (hwp : P ⊢ WP e @ s ; E [{ v', ⌜v' = r⌝ ∗ P' }])
+    (hsplit : Δ ⊣⊢ Δ'' ∗ P)
+    (hcont : Δ'' ∗ P' ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) r)) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K e) @ s ; E [{ Φ }] := by
+  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
+  refine hsplit.1.trans ?_
+  refine (sep_mono .rfl hwp).trans ?_
+  refine twp.frame_l.trans (twp.mono fun v' => ?_)
+  iintro ⟨HΔ, %hv, HP⟩
+  subst hv
+  iapply hcont
+  iframe
+
+@[rocq_alias heap_lang.tac_twp_alloc]
+public theorem tac_twp_alloc [ι : HeapLangGS hlc GF] {Δ : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {v : Val} {Φ}
+    (hcont : ∀ l : Loc, Δ ∗ (l ↦ some v) ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#l))) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(ref(&v))) @ s ; E [{ Φ }] := by
+  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
+  refine .trans ?_ (wand_entails (true_intro.trans
+    (wand_entails ((twp_alloc v).trans (forall_elim _)))))
+  exact forall_intro fun l =>
+    wand_intro <| (sep_mono_right sep_elim_left).trans (hcont l)
+
+@[rocq_alias heap_lang.tac_twp_free]
+public theorem tac_twp_free [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v : Val} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hcont : Δ'' ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(free(#l))) @ s ; E [{ Φ }] :=
+  tac_twp_heap_op (twp_exact_of_triple twp_free) hsplit (sep_elim_left.trans hcont)
+
+@[rocq_alias heap_lang.tac_twp_load]
+public theorem tac_twp_load [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : Bool}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {q} {v : Val} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ □?p (l ↦{q} some v))
+    (hcont : Δ ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(!v(#l))) @ s ; E [{ Φ }] := by
+  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
+  iapply wand_apply (wand_entails ((twp_load (s := s) (E := E) (l := l)
+    (q := q) (v := v)).trans (forall_elim _)))
+  exact (lookup_split hsplit).trans (sep_mono .rfl (wand_mono .rfl hcont))
+
+@[rocq_alias heap_lang.tac_twp_store]
+public theorem tac_twp_store [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v' : Val} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hcont : Δ'' ∗ (l ↦ some v') ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(v(#l) ← &v')) @ s ; E [{ Φ }] :=
+  tac_twp_heap_op (twp_exact_of_triple twp_store) hsplit hcont
+
+@[rocq_alias heap_lang.tac_twp_xchg]
+public theorem tac_twp_xchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v' : Val} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hcont : Δ'' ∗ (l ↦ some v') ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(xchg(#l, &v'))) @ s ; E [{ Φ }] :=
+  tac_twp_heap_op (twp_exact_of_triple twp_xchg) hsplit hcont
+
+@[rocq_alias heap_lang.tac_twp_cmpxchg_fail]
+public theorem tac_twp_cmpXchg_fail [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : Bool}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {q} {v v1 v2 : Val} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ □?p (l ↦{q} some v))
+    (hne : v ≠ v1) (hsafe : v.compareSafe v1)
+    (hcont : Δ ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #false)))) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(cmpXchg(v(#l), v(&v1), v(&v2)))) @ s ; E [{ Φ }] := by
+  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
+  refine ((lookup_split hsplit).trans sep_comm.1).trans ?_
+  refine (sep_mono .rfl (twp_exact_of_triple (twp_cmpXchg_fail (s := s) (E := E)
+    (v2 := v2) hne hsafe))).trans ?_
+  refine twp.frame_l.trans (twp.mono fun _ => ?_)
+  iintro ⟨Hrestore, %hv, HP⟩
+  subst hv
+  iapply hcont
+  iapply Hrestore $$ HP
+
+@[rocq_alias heap_lang.tac_twp_cmpxchg_suc]
+public theorem tac_twp_cmpXchg_suc [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v1 v2 : Val} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (heq : v = v1) (hsafe : v.compareSafe v1)
+    (hcont : Δ'' ∗ (l ↦ some v2) ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #true)))) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(cmpXchg(v(#l), v(&v1), v(&v2)))) @ s ; E [{ Φ }] :=
+  tac_twp_heap_op (twp_exact_of_triple (twp_cmpXchg_true heq hsafe)) hsplit hcont
+
+@[rocq_alias heap_lang.tac_twp_cmpxchg]
+public theorem tac_twp_cmpXchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v1 v2 : Val} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hsafe : v.compareSafe v1)
+    (hsuc : v = v1 → Δ'' ∗ (l ↦ some v2) ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #true)))) @ s ; E [{ Φ }])
+    (hfail : v ≠ v1 → Δ ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #false)))) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(cmpXchg(v(#l), v(&v1), v(&v2)))) @ s ; E [{ Φ }] :=
+  if heq : v = v1 then tac_twp_cmpXchg_suc hsplit heq hsafe (hsuc heq)
+  else tac_twp_cmpXchg_fail (p := false) hsplit heq hsafe (hfail heq)
+
+@[rocq_alias heap_lang.tac_twp_faa]
+public theorem tac_twp_faa [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {z1 z2 : Int} {Φ}
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some hl_val(#z1)))
+    (hcont : Δ'' ∗ (l ↦ some hl_val(#(z1 + z2))) ⊢
+      WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#z1))) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(faa(#l, #z2))) @ s ; E [{ Φ }] :=
+  tac_twp_heap_op (twp_exact_of_triple twp_faa) hsplit hcont
+
+@[rocq_alias heap_lang.tac_twp_allocN]
+public theorem tac_twp_allocN [ι : HeapLangGS hlc GF] {Δ : IProp GF}
+    {s : Stuckness} {E : CoPset} {K : List ECtxItem} {v : Val} {n : Int} {Φ}
+    (hn : 0 < n)
+    (hcont : ∀ l : Loc, Δ ∗ (l ↦∗ List.replicate n.toNat v) ⊢
+      WP (ProgramLogic.fill K hl(#l)) @ s ; E [{ Φ }]) :
+    Δ ⊢ WP (ProgramLogic.fill K hl(allocn(#n, &v))) @ s ; E [{ Φ }] := by
+  refine .trans ?_ (twp.bind (ProgramLogic.fill K))
+  refine .trans ?_ (wand_entails (true_intro.trans
+    (wand_entails ((twp_allocN v hn).trans (forall_elim _)))))
+  exact forall_intro fun l =>
+    wand_intro <| (sep_mono_right sep_elim_left).trans (hcont l)
+
 /-! ## Shared machinery for the heap tactics -/
 
 /-- Epilogue shared by the heap tactics: fill the result value `r` back into the evaluation
@@ -769,13 +1036,13 @@ proof typed against `fill K (Exp.ofVal r)`, so the caller's `assign` matches the
 `hcont`. -/
 meta def finishHeapOp {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
     {prop : Q(Type u)} {bi : Q(BI $prop)} {ehyps : Q($prop)}
-    (hyps : Hyps bi ehyps) (hgs : Q(HeapLangGS $hlc $GF))
+    (hyps : Hyps bi ehyps) (hgs : Q(HeapLangGS $hlc $GF)) (kind : WpKind)
+    (W : Q(Stuckness → CoPset → Exp → (Val → $prop) → $prop))
     (s : Q(Stuckness)) (E : Q(CoPset)) (K : Q(List ECtxItem)) (r : Q(Val)) (Φ : Q(Val → $prop))
-    (_hu : QuotedLevelDefEq u 0 := ⟨⟩) (_hprop : $prop =Q IProp $GF := ⟨⟩)
-    (κ : Q(Wp $prop Exp Val Stuckness) := q(wp.def)) (_hwp : $κ =Q wp.def := ⟨⟩) :
-    ProofModeM Q($ehyps ⊢ Wp.wp (self := $κ) $s $E (ProgramLogic.fill $K (Exp.ofVal $r)) $Φ) := do
+    (_hu : QuotedLevelDefEq u 0 := ⟨⟩) (_hprop : $prop =Q IProp $GF := ⟨⟩) :
+    ProofModeM Q($ehyps ⊢ $W $s $E (ProgramLogic.fill $K (Exp.ofVal $r)) $Φ) := do
   let ⟨inner, .up _⟩ ← HeapLang.fillQ K q(Exp.ofVal $r)
-  iWpFinish hyps q(@heapLangInst $hlc $GF $hgs) s E inner Φ (κ := κ)
+  iWpFinish hyps kind q(@heapLangInst $hlc $GF $hgs) W s E inner Φ
 
 /-- The points-to hypothesis located by `lookupPointsTo` for location `l`
 in the (later-stripped) context `eΔ'`, together with the pruned context `eΔ''`/`hyps''` and
@@ -825,12 +1092,25 @@ meta def lookupPointsTo {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)
 /-- The goal handed to a heap tactic by `ProofModeM.runTacticHeapWp`: `WpGoal` fields,
 plus the `HeapLangGS` instance `hgs` extracted from the goal's `IrisGS_gen`, and the
 context `hyps'`/`eΔ'` after stripping the WP's step modality, with `pfLater` witnessing
-the strip. -/
+the strip. A total WP's step has no later: there `hyps'` is the context itself and `pfLater` is
+`none`. -/
 structure HeapWpGoal extends WpGoal where
   hgs : Q(HeapLangGS $hlc $GF)
   {eΔ' : Q($prop)}
   hyps' : @Hyps u prop bi eΔ'
-  pfLater : Q($ehyps ⊢ (modality_laterN 1).M $eΔ')
+  pfLater : Option Q($ehyps ⊢ (modality_laterN 1).M $eΔ')
+
+/-- Build a heap tactic's proof with the `tac_wp_*` lemma (`wp`, given the later-stripping
+proof) or the `tac_twp_*` lemma (`twp`), by the kind of the goal. -/
+meta def heapTacLemma {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
+    (ehyps eΔ' : Q(IProp $GF)) (hgs : Q(HeapLangGS $hlc $GF)) (W : Q(WpHeadType $GF))
+    (pfLater : Option Q($ehyps ⊢ (modality_laterN 1).M $eΔ'))
+    (wp : Q($ehyps ⊢ (modality_laterN 1).M $eΔ') → $W =Q @Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := @heapLangInst $hlc $GF $hgs)) → Expr)
+    (twp : $W =Q @TotalWp.totalWp (IProp $GF) Exp Val Stuckness
+      (twp.instTotalWp (ι := @heapLangInst $hlc $GF $hgs)) → Expr) : Expr :=
+  match pfLater with
+  | some pfLater => wp pfLater ⟨⟩
+  | none => twp ⟨⟩
 
 /-- Shared prologue for the heap tactics: run the tactic on a WP goal, check that it is a
 HeapLang WP (from the `HeapLangGS` instance), and strip the WP's step modality
@@ -845,21 +1125,25 @@ meta def runTacticHeapWp {α} (tacName : Name)
   -- reduced the expression to a value
   let goalType ← instantiateMVars (← (← getMainGoal).getType)
   if let some {goal, ..} := parseIrisGoal? goalType then
-    unless goal.consumeMData.isAppOf ``Wp.wp do
+    unless goal.consumeMData.isAppOf ``Wp.wp || goal.consumeMData.isAppOf ``TotalWp.totalWp do
       throwError "{tacName}: the expression has been reduced to a value, there is no redex left"
-  ProofModeM.runTacticWp tacName fun mvar {hyps, GF, hlc, ι, s, E, e, Φ, hu, hprop, hbi, ..} => do
+  ProofModeM.runTacticWp tacName fun mvar {kind, hyps, GF, hlc, ι, W, s, E, e, Φ, hu, hprop, hbi,
+      ..} => do
     have ιQ : Q(IrisGS_gen $hlc Exp $GF) := ι
     let ~q(@heapLangInst _ _ $hgs) := ιQ
       | throwIPMError "the goal is not a HeapLang WP"
     trace[wp_heap] "{tacName}: e = {e}"
-    -- currently specialized to later (no twp exists yet)
-    let ⟨_, hyps', pfLater⟩ ← iModAction hyps q(modality_laterN 1)
-    k mvar { hyps, ι, s, E, e, Φ, hu, hprop, hbi, hgs, hyps', pfLater }
+    match kind with
+    | .wp =>
+      let ⟨_, hyps', pfLater⟩ ← iModAction hyps q(modality_laterN 1)
+      k mvar { kind, hyps, ι, W, s, E, e, Φ, hu, hprop, hbi, hgs, hyps', pfLater := some pfLater }
+    | .twp =>
+      k mvar { kind, hyps, ι, W, s, E, e, Φ, hu, hprop, hbi, hgs, hyps' := hyps, pfLater := none }
 
 /-! ## The heap tactics -/
 
 elab "wp_load" : tactic =>
-  runTacticHeapWp `wp_load fun mvar {s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_load fun mvar {kind, ehyps, W, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := l, K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.load (Exp.ofVal (Val.lit (BaseLit.loc $l)))) := e' | failure
       return l
@@ -873,12 +1157,14 @@ elab "wp_load" : tactic =>
 
     -- fill the loaded value back into `K` and finish the continuation
     -- (over `hyps'`: the points-to hypothesis is kept)
-    let pfCont ← finishHeapOp hyps' hgs s E K v Φ
+    let pfCont ← finishHeapOp hyps' hgs kind W s E K v Φ
 
-    mvar.assign q(tac_wp_load (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit $pfCont)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_load (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit $pfCont))
+      (fun _ => q(tac_twp_load (ι := $hgs) $pfSplit $pfCont))
 
 elab "wp_store" : tactic => do
-  runTacticHeapWp `wp_store fun mvar {bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_store fun mvar {kind, ehyps, W, bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := (l, v'), K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.store (Exp.ofVal (Val.lit (BaseLit.loc $l))) (Exp.ofVal $v')) := e' | failure
       return (l, v')
@@ -891,15 +1177,17 @@ elab "wp_store" : tactic => do
 
     let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false) q(pointsTo $l (DFrac.own 1) (some $v'))
 
-    let pfCont ← finishHeapOp hyps''' hgs s E K q(hl_val(#())) Φ
+    let pfCont ← finishHeapOp hyps''' hgs kind W s E K q(hl_val(#())) Φ
 
-    mvar.assign q(tac_wp_store (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit <| $(pf''').mp.trans $pfCont)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_store (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit <| $(pf''').mp.trans $pfCont))
+      (fun _ => q(tac_twp_store (ι := $hgs) $pfSplit <| $(pf''').mp.trans $pfCont))
   -- a store's result is often discarded by a `;`, so try stepping through the
   -- sequencing redex using `wp_seq`
   evalTactic (← `(tactic| try wp_seq))
 
 elab "wp_xchg" : tactic => do
-  runTacticHeapWp `wp_xchg fun mvar {bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_xchg fun mvar {kind, ehyps, W, bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := (l, v'), K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.xchg (Exp.ofVal (Val.lit (BaseLit.loc $l))) (Exp.ofVal $v')) := e' | failure
       return (l, v')
@@ -912,14 +1200,16 @@ elab "wp_xchg" : tactic => do
 
     let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false) q(pointsTo $l (DFrac.own 1) (some $v'))
 
-    let pfCont ← finishHeapOp hyps''' hgs s E K v Φ
+    let pfCont ← finishHeapOp hyps''' hgs kind W s E K v Φ
 
-    mvar.assign q(tac_wp_xchg (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit <| $(pf''').mp.trans $pfCont)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_xchg (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit <| $(pf''').mp.trans $pfCont))
+      (fun _ => q(tac_twp_xchg (ι := $hgs) $pfSplit <| $(pf''').mp.trans $pfCont))
   -- like in `wp_store`, an `xchg` often discards its result, so try `wp_seq`
   evalTactic (← `(tactic| try wp_seq))
 
 elab "wp_faa" : tactic =>
-  runTacticHeapWp `wp_faa fun mvar {bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_faa fun mvar {kind, ehyps, W, bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := (l, z2), K, ..} ← findECtx e fun _ e' => do
       -- faa is only defined on integers
       let ~q(Exp.faa (Exp.ofVal (Val.lit (BaseLit.loc $l)))
@@ -942,12 +1232,14 @@ elab "wp_faa" : tactic =>
     let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false)
       q(pointsTo $l (DFrac.own 1) (some (Val.lit (BaseLit.int ($z1 + $z2)))))
 
-    let pfCont ← finishHeapOp hyps''' hgs s E K q(Val.lit (BaseLit.int $z1)) Φ
+    let pfCont ← finishHeapOp hyps''' hgs kind W s E K q(Val.lit (BaseLit.int $z1)) Φ
 
-    mvar.assign q(tac_wp_faa (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit <| $(pf''').mp.trans $pfCont)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_faa (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit <| $(pf''').mp.trans $pfCont))
+      (fun _ => q(tac_twp_faa (ι := $hgs) $pfSplit <| $(pf''').mp.trans $pfCont))
 
 elab "wp_cmpxchg_suc" : tactic =>
-  runTacticHeapWp `wp_cmpxchg_suc fun mvar {bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_cmpxchg_suc fun mvar {kind, ehyps, W, bi, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := (l, v1, v2), K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.cmpXchg (Exp.ofVal (Val.lit (BaseLit.loc $l)))
           (Exp.ofVal $v1) (Exp.ofVal $v2)) := e' | failure
@@ -968,14 +1260,15 @@ elab "wp_cmpxchg_suc" : tactic =>
     let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false)
       q(pointsTo $l (DFrac.own 1) (some $v2))
 
-    let pfCont ← finishHeapOp hyps''' hgs s E K
+    let pfCont ← finishHeapOp hyps''' hgs kind W s E K
       q(Val.pair $v (Val.lit (BaseLit.bool true))) Φ
 
-    mvar.assign
-      q(tac_wp_cmpXchg_suc (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit $pfEq $pfSafe <| $(pf''').mp.trans $pfCont)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_cmpXchg_suc (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit $pfEq $pfSafe <| $(pf''').mp.trans $pfCont))
+      (fun _ => q(tac_twp_cmpXchg_suc (ι := $hgs) $pfSplit $pfEq $pfSafe <| $(pf''').mp.trans $pfCont))
 
 elab "wp_cmpxchg_fail" : tactic =>
-  runTacticHeapWp `wp_cmpxchg_fail fun mvar {s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_cmpxchg_fail fun mvar {kind, ehyps, W, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := (l, v1, v2), K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.cmpXchg (Exp.ofVal (Val.lit (BaseLit.loc $l)))
           (Exp.ofVal $v1) (Exp.ofVal $v2)) := e' | failure
@@ -994,16 +1287,16 @@ elab "wp_cmpxchg_fail" : tactic =>
     -- check equality, don't throw hard error to match Rocq behavior
     let pfNeq ← iSolveSidecondition q($v ≠ $v1) (failOnUnsolved := false)
 
-    let pfCont ← finishHeapOp hyps' hgs s E K
+    let pfCont ← finishHeapOp hyps' hgs kind W s E K
       q(Val.pair $v (Val.lit (BaseLit.bool false))) Φ
 
-    mvar.assign
-      q(tac_wp_cmpXchg_fail (ι := $hgs) (Δ' := $eΔ') (v2 := $v2)
-        $pfLater $pfSplit $pfNeq $pfSafe $pfCont)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_cmpXchg_fail (ι := $hgs) (Δ' := $eΔ') $pfLater (v2 := $v2) $pfSplit $pfNeq $pfSafe $pfCont))
+      (fun _ => q(tac_twp_cmpXchg_fail (ι := $hgs) (v2 := $v2) $pfSplit $pfNeq $pfSafe $pfCont))
 
 -- `colGt` on the names keeps an omitted one from swallowing the next line's tactic
 elab "wp_cmpxchg" " with" colGt ppSpace h1:binderIdent colGt ppSpace h2:binderIdent : tactic =>
-  runTacticHeapWp `wp_cmpxchg fun mvar {bi, GF, hlc, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_cmpxchg fun mvar {kind, ehyps, bi, W, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := (l, v1, v2), K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.cmpXchg (Exp.ofVal (Val.lit (BaseLit.loc $l)))
           (Exp.ofVal $v1) (Exp.ofVal $v2)) := e' | failure
@@ -1023,30 +1316,30 @@ elab "wp_cmpxchg" " with" colGt ppSpace h1:binderIdent colGt ppSpace h2:binderId
 
     let (sucName, _) ← getFreshName h1
     let pfSuc : Q($v = $v1 → ($eΔ'' ∗ pointsTo $l (DFrac.own 1) (some $v2) ⊢
-      Wp.wp (self := wp.def (ι := @heapLangInst $hlc $GF $hgs)) $s $E
+      $W $s $E
         (ProgramLogic.fill $K (Exp.ofVal (Expr := Exp)
           (Val.pair $v (Val.lit (BaseLit.bool true))))) $Φ)) ←
         Qq.withLocalDeclDQ sucName q($v = $v1) fun _h => do
-          let pf ← finishHeapOp hypsSuc hgs s E K
+          let pf ← finishHeapOp hypsSuc hgs kind W s E K
             q(Val.pair $v (Val.lit (BaseLit.bool true))) Φ
           mkLambdaFVars #[_h] q($(pfEq).mp.trans $pf)
 
     let (failName, _) ← getFreshName h2
     let pfFail : Q($v ≠ $v1 → $eΔ' ⊢
-      Wp.wp (self := wp.def (ι := @heapLangInst $hlc $GF $hgs)) $s $E
+      $W $s $E
         (ProgramLogic.fill $K (Exp.ofVal (Expr := Exp)
           (Val.pair $v (Val.lit (BaseLit.bool false))))) $Φ) ←
         Qq.withLocalDeclDQ failName q($v ≠ $v1) fun _h => do
-          let pf ← finishHeapOp hyps' hgs s E K
+          let pf ← finishHeapOp hyps' hgs kind W s E K
             q(Val.pair $v (Val.lit (BaseLit.bool false))) Φ
           mkLambdaFVars #[_h] pf
 
-    mvar.assign
-      q(tac_wp_cmpXchg (ι := $hgs) (Δ' := $eΔ') (v2 := $v2)
-        $pfLater $pfSplit $pfSafe $pfSuc $pfFail)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_cmpXchg (ι := $hgs) (Δ' := $eΔ') $pfLater (v2 := $v2) $pfSplit $pfSafe $pfSuc $pfFail))
+      (fun _ => q(tac_twp_cmpXchg (ι := $hgs) (v2 := $v2) $pfSplit $pfSafe $pfSuc $pfFail))
 
 elab "wp_free" : tactic =>
-  runTacticHeapWp `wp_free fun mvar {s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+  runTacticHeapWp `wp_free fun mvar {kind, ehyps, W, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := l, K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.free (Exp.ofVal (Val.lit (BaseLit.loc $l)))) := e' | failure
       return l
@@ -1058,14 +1351,16 @@ elab "wp_free" : tactic =>
     let ⟨_, _, _, _, hyps'', pfSplit⟩ ←
       lookupPointsTo hgs hyps' l q(DFrac.own 1) q(false)
 
-    let pfCont ← finishHeapOp hyps'' hgs s E K q(hl_val(#())) Φ
+    let pfCont ← finishHeapOp hyps'' hgs kind W s E K q(hl_val(#())) Φ
 
-    mvar.assign q(tac_wp_free (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit $pfCont)
+    mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+      (fun pfLater _ => q(tac_wp_free (ι := $hgs) (Δ' := $eΔ') $pfLater $pfSplit $pfCont))
+      (fun _ => q(tac_twp_free (ι := $hgs) $pfSplit $pfCont))
 
 
 elab "wp_alloc" colGt ppSpace loc:binderIdent " with" colGt ppSpace hyp:binderIdent : tactic =>
   runTacticHeapWp `wp_alloc fun mvar
-      {bi, GF, hlc, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
+      {kind, ehyps, bi, GF, W, s, E, e, Φ, hgs, eΔ', hyps', pfLater, ..} => do
     let some {result := (n, v), K, ..} ← findECtx e fun _ e' => do
       let ~q(Exp.allocN (Exp.ofVal (Val.lit (BaseLit.int $n)))
           (Exp.ofVal $v)) := e' | failure
@@ -1077,25 +1372,29 @@ elab "wp_alloc" colGt ppSpace loc:binderIdent " with" colGt ppSpace hyp:binderId
 
     let (locName, _) ← getFreshName loc
     let finish (P : Q(Loc → IProp $GF)) : ProofModeM Q(∀ l : Loc, $eΔ' ∗ $P l ⊢
-          Wp.wp (self := wp.def (ι := @heapLangInst $hlc $GF $hgs)) $s $E
+          $W $s $E
             (ProgramLogic.fill $K (Exp.ofVal (Expr := Exp) (Val.lit (BaseLit.loc l)))) $Φ) :=
       Qq.withLocalDeclDQ locName q(Loc) fun l => do
         let Pl : Q(IProp $GF) := q($P $l)
         let ⟨_, _, hyps'', pfEq⟩ ← hyps'.addWithInfo bi hyp q(false) Pl
-        let pf ← finishHeapOp hyps'' hgs s E K q(Val.lit (BaseLit.loc $l)) Φ
+        let pf ← finishHeapOp hyps'' hgs kind W s E K q(Val.lit (BaseLit.loc $l)) Φ
         mkLambdaFVars #[l] q($(pfEq).mp.trans $pf)
 
     if single then
       let P : Q(Loc → IProp $GF) := q(fun l => pointsTo l (DFrac.own 1) (some $v))
       let pfCont ← finish P
-      mvar.assign q(tac_wp_alloc (ι := $hgs) (Δ' := $eΔ') $pfLater $pfCont)
+      mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+        (fun pfLater _ => q(tac_wp_alloc (ι := $hgs) (Δ' := $eΔ') $pfLater $pfCont))
+        (fun _ => q(tac_twp_alloc (ι := $hgs) $pfCont))
     else
       -- a non-positive allocation is stuck, so the bound is the caller's to discharge
       let pfPos ← iSolveSidecondition q(0 < $n) (failOnUnsolved := false)
       let P : Q(Loc → IProp $GF) :=
         q(fun l => array l (DFrac.own 1) (List.replicate ($n).toNat $v))
       let pfCont ← finish P
-      mvar.assign q(tac_wp_allocN (ι := $hgs) (Δ' := $eΔ') $pfPos $pfLater $pfCont)
+      mvar.assign <| heapTacLemma ehyps eΔ' hgs W pfLater
+        (fun pfLater _ => q(tac_wp_allocN (ι := $hgs) (Δ' := $eΔ') $pfPos $pfLater $pfCont))
+        (fun _ => q(tac_twp_allocN (ι := $hgs) $pfPos $pfCont))
 
 macro "wp_alloc" colGt ppSpace loc:binderIdent : tactic => `(tactic| wp_alloc $loc with _)
 
