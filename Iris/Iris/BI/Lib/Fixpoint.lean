@@ -1,7 +1,7 @@
 /-
-Copyright (c) 2026 Lars König. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Markus de Medeiros
+Authors: Lars König, Markus de Medeiros
 -/
 module
 
@@ -9,6 +9,8 @@ public import Iris.BI
 public import Iris.ProofMode
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Iris
 open Iris.Std BI OFE
@@ -41,6 +43,9 @@ instance [BI PROP] [OFE A] {F : (A → PROP) → (A → PROP)} :
     refine wand_ne.ne (.of_eq rfl) ?_
     exact NonExpansive.ne Hx
 
+#rocq_ignore least_fixpoint_ne "No `Proper` typeclass in Lean"
+#rocq_ignore least_fixpoint_proper "OFE is Leibniz; use equality"
+
 @[rocq_alias greatest_fixpoint_ne']
 instance [BI PROP] [OFE A] {F : (A → PROP) → (A → PROP)} :
     NonExpansive (bi_greatest_fixpoint F) where
@@ -48,6 +53,9 @@ instance [BI PROP] [OFE A] {F : (A → PROP) → (A → PROP)} :
     refine exists_ne fun _ => ?_
     refine sep_ne.ne (.of_eq rfl) ?_
     exact NonExpansive.ne Hx
+
+#rocq_ignore greatest_fixpoint_ne "No `Proper` typeclass in Lean; use `greatest_fixpoint_ne_outer`"
+#rocq_ignore greatest_fixpoint_proper "OFE is Leibniz; use equality"
 
 section LeastFixpoint
 
@@ -105,7 +113,7 @@ instance least_fixpoint_absorbing [BIMonoPred F]
     iapply wand_elim_swap
     revert x
     letI _ : NonExpansive fun x => iprop(True -∗ bi_least_fixpoint F x) :=
-      ⟨fun _ _ _ H => wand_ne.ne .rfl (NonExpansive.ne H)⟩
+      (NonExpansive₂.ne_right BIBase.wand iprop(True)).comp inferInstance
     iapply least_fixpoint_iter
     iintro !> %y HF HT
     iapply (least_fixpoint_unfold ..).to_bi
@@ -125,7 +133,7 @@ instance least_fixpoint_persistent_affine [BIMonoPred F]
     refine .trans ?_ persistently_of_intuitionistically
     revert x
     letI _ : NonExpansive fun x => iprop(□ bi_least_fixpoint F x) :=
-      ⟨fun _ _ _ H => intuitionistically_ne.ne (NonExpansive.ne H)⟩
+      intuitionistically_ne.comp inferInstance
     iapply least_fixpoint_iter
     iintro !> %y #HY !>
     iapply (least_fixpoint_unfold ..).to_bi
@@ -142,7 +150,7 @@ instance least_fixpoint_persistent_absorbing [BIMonoPred F]
   persistent := by
     revert x
     letI _ : NonExpansive fun x => iprop(<pers> bi_least_fixpoint F x) :=
-      ⟨fun _ _ _ H => persistently_ne.ne <| NonExpansive.ne H⟩
+      persistently_ne.comp inferInstance
     iapply least_fixpoint_iter
     iintro !> %y #HF !>
     iapply (least_fixpoint_unfold ..).to_bi
@@ -164,6 +172,7 @@ section Strong
 
 variable [IF : BIMonoPred F] (Φ : A → PROP) [IN : NonExpansive Φ]
 
+@[rocq_alias Private_wf_pred_mono]
 local instance wf_pred_mono :
     BIMonoPred (fun (Ψ : A → PROP) (a : A) => iprop(Φ a ∧ F Ψ a)) where
   mono_pred := by
@@ -282,7 +291,7 @@ instance greatest_fixpoint_absorbing [BIMonoPred F]
   absorbing := by
     revert x
     letI _ : NonExpansive fun x => iprop(<absorb> bi_greatest_fixpoint F x) :=
-      ⟨fun _ _ _ H => absorbingly_ne.ne (NonExpansive.ne H)⟩
+      absorbingly_ne.comp inferInstance
     iapply greatest_fixpoint_coiter
     iintro !> %y >HF
     ihave HF : F (bi_greatest_fixpoint F) y $$ [HF]
@@ -305,6 +314,7 @@ section Coind
 
 variable [IF : BIMonoPred F] (Φ : A → PROP) [IN : NonExpansive Φ]
 
+@[rocq_alias Private_paco_mono]
 local instance paco_mono : BIMonoPred (fun (Ψ : A → PROP) (a : A) => iprop(Φ a ∨ F Ψ a)) where
   mono_pred {Ψ Ψ' HΨ HΨ'} := by
     iintro #Hmon %x ⟨H|H⟩
@@ -332,14 +342,12 @@ theorem greatest_fixpoint_paco :
   · iapply Hmon $$ HΦ
 
 @[rocq_alias greatest_fixpoint_coind]
-theorem greatest_fixpoint_coind [_HF : NonExpansive F] :
+theorem greatest_fixpoint_coind :
     ⊢ □ (∀ y, Φ y -∗ F (fun x => iprop(Φ x ∨ bi_greatest_fixpoint F x)) y) -∗
       ∀ x, Φ x -∗ bi_greatest_fixpoint F x := by
   iintro #Ha
   iapply greatest_fixpoint_paco
   iintro !> %y Hy
-  letI _ : NonExpansive fun Ψ a => iprop(Φ a ∨ F Ψ a) :=
-    ⟨fun _ _ _ H x => or_ne.ne (.of_eq rfl) (_HF.ne H x)⟩
   letI _ : NonExpansive fun x => iprop(Φ x ∨ bi_greatest_fixpoint F x) :=
     ⟨fun _ _ _ H => or_ne.ne (NonExpansive.ne H) (NonExpansive.ne H)⟩
   iapply mono_pred (Φ := (fun x => iprop(Φ x ∨ bi_greatest_fixpoint F x))) $$ [] [Ha Hy]
@@ -354,4 +362,7 @@ theorem greatest_fixpoint_coind [_HF : NonExpansive F] :
   · iapply Ha $$ Hy
 
 end Coind
+
 end GreatestFixpoint
+
+end Iris

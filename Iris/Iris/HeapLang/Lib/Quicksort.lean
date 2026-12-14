@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros, Michael Sammler, Klaus Kraßnitzer
 -/
@@ -84,6 +84,7 @@ def checkSorted : Val := hl_val%
 section Predicates
 
 variable [HeapLangGS hlc GF]
+local bi (IProp GF)
 
 def isList (v : Val) : List Int → IProp GF
   | [] => iprop% ⌜v = hl_val(none())⌝
@@ -102,9 +103,10 @@ end Predicates
 section Specs
 
 variable {GF : BundledGFunctors} [HeapLangGS hlc GF]
+local bi (IProp GF)
 
 theorem nil_spec :
-    {{ (emp : IProp GF) }}
+    {{ emp }}
       hl(v(&nil) #())
     {{ v, RET v; isList v [] }} := by
   iintro %Φ - Hl
@@ -165,7 +167,7 @@ theorem partition_spec x l ls :
   | nil =>
     icases Hl with %rfl
     wp_pures; imodintro
-    iapply HΦ <;> simp [isList] <;> itrivial
+    iapply HΦ; simp [isList]; itrivial
   | cons hd ls =>
     icases Hl with ⟨%_, %tl, %rfl, Hpt, Hl⟩
     wp_load
@@ -196,22 +198,22 @@ theorem quicksort_spec l ls :
   | nil =>
     icases Hl with %rfl
     wp_pures; imodintro
-    iapply HΦ $$ %_ %([]) <;> simp [isList] <;> itrivial
+    iapply HΦ $$ %_ %([]); simp [isList]; itrivial
   | cons head tail =>
     icases Hl with ⟨%l, %tl, %rfl, Hpt, Hl⟩
     wp_load
     wp_smart_apply partition_spec $$ [$] with %l1 %l2 ⟨Hl1, Hl2⟩
-    wp_smart_apply IH $$ [$] with %l1' %ls1' ⟨Hl1, %_, %_⟩
-    wp_smart_apply IH $$ [$] with %l2' %ls2' ⟨Hl2, %_, %_⟩
-    wp_smart_apply cons_spec $$ Hl2 with %_ _
-    wp_smart_apply append_spec $$ [$] with %_ _
+    wp_smart_apply IH $$ [$Hl1] with %l1' %ls1' ⟨Hl1, %_, %_⟩
+    wp_smart_apply IH $$ [$Hl2] with %l2' %ls2' ⟨Hl2, %_, %_⟩
+    wp_smart_apply cons_spec $$ Hl2 with %_ Hcons
+    wp_smart_apply append_spec $$ [$Hl1 $Hcons] with %_ _
     iapply HΦ; iframe; isplit <;> ipureintro
     · have : ls2'.all (head < ·) := by grind
       grind [pairwise_cons]
     · grind [filter_append_perm]
 
 theorem wp_makeList (l : List Int) :
-    {{ (emp : IProp GF) }}
+    {{ emp }}
       hl(&(makeList l))
     {{ v, RET v;  isList v l }} := by
   iintro %Φ - HΦ
@@ -298,7 +300,16 @@ theorem sortAndCheck_spec [HeapLangGS hlc GF] (l : List Int) :
 /-- Full application of adequacy: sortAndCheck is safe in any state and only ever return true. -/
 theorem sortAndCheckAdequate (l : List Int) (σ : State) :
     adequate .NotStuck (sortAndCheck l) σ (fun v _ => v = hl_val(#true)) := by
-  apply heap_adequacy (GF := HeapLangS); intro _
+  apply heap_adequacy_gen HasLC.hasLC HeapLangS; intro _
+  iintro _
   iapply sortAndCheck_spec <;> itrivial
 
 end Closed
+
+end Quicksort
+
+end
+
+end HeapLang
+
+end Iris

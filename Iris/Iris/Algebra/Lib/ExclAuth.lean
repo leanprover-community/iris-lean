@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2025. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -10,17 +10,19 @@ public import Iris.Algebra.Excl
 
 public section
 
-/-!
-# Exclusive Authoritative CMRA
+local stepindex Nat
 
-Authoritative CMRA where the fragment is exclusively owned.
+/-!
+# Exclusive Authoritative ORA
+
+Authoritative ORA where the fragment is exclusively owned.
 This is effectively a single "ghost variable" with two views, the fragment `◯E a`
 and the authority `●E a`.
 -/
 
 namespace Iris
 
-open OFE CMRA Auth Excl Option
+open OFE ORA Auth Excl Iris.Option Iris.OFE.Option
 
 namespace ExclAuth
 
@@ -77,7 +79,7 @@ theorem agreeN {a b : A} (h : ✓{n} (●E a) • ◯E b) : a ≡{n}≡ b :=
 
 @[rocq_alias excl_auth_agree]
 theorem agree {a b : A} (h : ✓ (●E a) • ◯E b) : a = b :=
-  OFE.eq_dist_2 fun _ => agreeN (Valid.validN h)
+  OFE.eq_dist.mpr fun _ => agreeN (Valid.validN h)
 
 #rocq_ignore excl_auth_agree_L "Use agree"
 

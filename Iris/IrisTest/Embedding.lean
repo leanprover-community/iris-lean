@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Alvin Tang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alvin Tang
 -/
@@ -9,6 +9,8 @@ public import Iris.BI
 public import Iris.ProofMode
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace IrisTest
 open Iris BI ProofMode
@@ -311,3 +313,5 @@ example {A : Type _} [OFE A] (x y : A) (P Q : PROP1) (φ ψ : Prop) (hψ : ψ) :
   itrivial
 
 end
+
+end IrisTest

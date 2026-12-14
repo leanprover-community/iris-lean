@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Zongyuan Liu. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zongyuan Liu, Markus de Medeiros
 -/
@@ -9,7 +9,6 @@ public import Iris.Std.FromMathlib
 public import Iris.Std.Classes
 public import Iris.Std.Option
 import Batteries.Data.List.Basic
-import Batteries.Data.List.Perm
 
 /-! # List Lemmas -/
 

@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -20,14 +20,16 @@ the List type itself. However, there is an embedding of Lists in to this data st
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris
 
-open OFE CMRA Std
+open OFE ORA Iris.Std
 
 abbrev MaxPrefixListMap : Type _ → Type _ :=
   (Std.ExtTreeMap Nat · compare)
 
-@[rocq_alias max_prefix_list, rocq_alias max_prefix_listR, rocq_alias max_prefix_listUR]
+@[rocq_alias max_prefix_list, rocq_alias max_prefix_listR, rocq_alias max_prefix_listUR, implicit_reducible]
 def MaxPrefixList : Type _ → Type _ :=
   (MaxPrefixListMap <| Agree ·)
 
@@ -43,21 +45,24 @@ variable [OFE α]
 instance instOFE : OFE (MaxPrefixList α) :=
   PartialMap.instOFE (M:= MaxPrefixListMap) (V := Agree α)
 
-/-- CMRA instance on [MaxPrefixList], inherited from the CMRA on the underlying map. -/
-instance instCMRA : CMRA (MaxPrefixList α) :=
-  Heap.instStoreCMRA (M:= MaxPrefixListMap) (V := Agree α)
+/-- ORA instance on [MaxPrefixList], inherited from the ORA on the underlying map. -/
+instance instORA : ORA (MaxPrefixList α) :=
+  Heap.instStoreORA (M:= MaxPrefixListMap) (V := Agree α)
 
-/-- UCMRA instance on [MaxPrefixList], inherited from the UCMRA on the underlying map. -/
-instance instUCMRA : UCMRA (MaxPrefixList α) :=
-  Heap.instStoreUCMRA  (M:= MaxPrefixListMap) (V := Agree α)
+/-- UORA instance on `MaxPrefixList`, inherited from the UORA on the underlying map. -/
+instance instUORA : UORA (MaxPrefixList α) :=
+  Heap.instStoreUORA  (M:= MaxPrefixListMap) (V := Agree α)
 
+instance instIsInc : IsInc (MaxPrefixList α) := inferInstanceAs (IsInc (MaxPrefixListMap (Agree α)))
+
+@[rocq_alias max_prefix_list.mono_list_lb_core_id]
 instance instCoreId (x : MaxPrefixList α) : CoreId x :=
   Heap.instCoreId (M:= MaxPrefixListMap) (V := Agree α)
 
-instance instDiscrete [OFE.Discrete α] : CMRA.Discrete (MaxPrefixList α) where
+instance instDiscrete [OFE.Discrete α] : ORA.Discrete (MaxPrefixList α) where
   discrete_0 := OFE.discrete_0 (α := MaxPrefixListMap (Agree α))
-  discrete_valid := CMRA.discrete_valid (α := MaxPrefixListMap (Agree α))
-
+  discrete_valid := discrete_valid (α := MaxPrefixListMap (Agree α))
+  discrete_ord := discrete_ord (α := MaxPrefixListMap (Agree α))
 end Instances
 
 /-! ## Embedding of lists into MaxPrefixList -/
@@ -80,7 +85,7 @@ theorem get?_toMaxPrefixList {i : Nat} {l : List α} :
 
 variable [OFE α]
 
-theorem toMaxPrefixList_nil : toMaxPrefixList ([] : List α) = UCMRA.unit := by
+theorem toMaxPrefixList_nil : toMaxPrefixList ([] : List α) = unit := by
   refine LawfulPartialMap.equiv_iff_eq (M := MaxPrefixListMap).mp fun i => ?_
   rw [get?_toMaxPrefixList, List.getElem?_nil]
   exact (LawfulPartialMap.get?_empty i).symm
@@ -108,9 +113,9 @@ theorem toMaxPrefixList_dist_inj {n} {l1 l2 : List α}
 @[rocq_alias to_max_prefix_list_inj]
 theorem toMaxPrefixList_inj {l1 l2 : List α}
     (h : toMaxPrefixList l1 = toMaxPrefixList l2) : l1 = l2 :=
-  eq_dist_2 fun _ => toMaxPrefixList_dist_inj (Dist.of_eq h)
+  eq_dist.mpr fun _ => toMaxPrefixList_dist_inj (Dist.of_eq h)
 
-/-! ## CMRA Properties -/
+/-! ## ORA Properties -/
 
 @[local grind ., rocq_alias to_max_prefix_list_valid]
 theorem toMaxPrefixList_valid (l : List α) : ✓ toMaxPrefixList l := fun i => by
@@ -147,12 +152,16 @@ theorem toMaxPrefixList_op_right {l1 l2 : List α} (h : l1 <+: l2) :
 @[rocq_alias max_prefix_list_included_includedN]
 theorem inc_iff_forall_incN {ml1 ml2 : MaxPrefixList α} :
     ml1 ≼ ml2 ↔ ∀ n, ml1 ≼{n} ml2 := by
-  refine ⟨fun h n => incN_of_inc n h, fun h => ⟨ml2, eq_dist_2 fun n => ?_⟩⟩
+  refine ⟨fun h n => incN_of_inc n h, fun h => ⟨ml2, eq_dist.mpr fun n => ?_⟩⟩
   obtain ⟨l, hl⟩ := h n
   calc ml2 ≡{n}≡ ml1 • l := hl
     _ ≡{n}≡ (ml1 • ml1) • l := (congrArg (· • l) (op_self ml1)).symm.dist
     _ ≡{n}≡ ml1 • (ml1 • l) := assoc'.symm.dist
     _ ≡{n}≡ ml1 • ml2 := hl.symm.op_r
+
+theorem ord_iff_forall_ordN {ml1 ml2 : MaxPrefixList α} :
+    ml1 ≼ₒ ml2 ↔ ∀ n, ml1 ≼ₒ{n} ml2 :=
+  inc_iff_ord.symm.trans <| inc_iff_forall_incN.trans <| forall_congr' fun _ => incN_iff_ordN
 
 @[rocq_alias to_max_prefix_list_includedN_aux]
 theorem toMaxPrefixList_incN_aux {n} {l1 l2 : List α}
@@ -164,8 +173,12 @@ theorem toMaxPrefixList_incN_aux {n} {l1 l2 : List α}
   · refine .of_eq (by grind)
   · obtain ⟨x1, hx1, rfl⟩ := Option.map_eq_some_iff.mp ha1
     obtain ⟨x2, hx2, rfl⟩ := Option.map_eq_some_iff.mp ha2
-    rw [List.getElem?_append, hx2, if_pos (List.getElem?_eq_some_iff.mp hx1).1, hx1]
+    rw [List.getElem?_append, hx2, ite_eq_left (List.getElem?_eq_some_iff.mp hx1).1, hx1]
     exact some_dist_some.mpr (Agree.toAgree_includedN.mp ha).symm
+
+theorem toMaxPrefixList_ordN_aux {n} {l1 l2 : List α}
+    (h : toMaxPrefixList l1 ≼ₒ{n} toMaxPrefixList l2) : l2 ≡{n}≡ l1 ++ l2.drop l1.length :=
+  toMaxPrefixList_incN_aux (incN_iff_ordN.mpr h)
 
 @[rocq_alias to_max_prefix_list_includedN]
 theorem toMaxPrefixList_incN_iff {n} {l1 l2 : List α} :
@@ -174,12 +187,20 @@ theorem toMaxPrefixList_incN_iff {n} {l1 l2 : List α} :
   refine incN_of_incN_of_dist ?_ (toMaxPrefixList_ne.ne hl).symm
   grind [incN_of_inc, inc_op_left]
 
+theorem toMaxPrefixList_ordN_iff {n} {l1 l2 : List α} :
+    toMaxPrefixList l1 ≼ₒ{n} toMaxPrefixList l2 ↔ ∃ l, l2 ≡{n}≡ l1 ++ l :=
+  incN_iff_ordN.symm.trans toMaxPrefixList_incN_iff
+
 @[rocq_alias to_max_prefix_list_included]
 theorem toMaxPrefixList_inc_iff {l1 l2 : List α} :
     toMaxPrefixList l1 ≼ toMaxPrefixList l2 ↔ l1 <+: l2 := by
-  refine ⟨fun h => ⟨_, eq_dist_2 fun n =>
+  refine ⟨fun h => ⟨_, eq_dist.mpr fun n =>
     (toMaxPrefixList_incN_aux (incN_of_inc n h)).symm⟩, ?_⟩
   grind [inc_op_left]
+
+theorem toMaxPrefixList_ord_iff {l1 l2 : List α} :
+    toMaxPrefixList l1 ≼ₒ toMaxPrefixList l2 ↔ l1 <+: l2 :=
+  inc_iff_ord.symm.trans toMaxPrefixList_inc_iff
 
 #rocq_ignore to_max_prefix_list_included_L "Use toMaxPrefixList_inc_iff"
 
@@ -199,7 +220,7 @@ theorem toMaxPrefixList_op_validN_aux {n} {l1 l2 : List α} (hlen : l1.length �
     | none => grind
     | some x2 =>
       rw [h1, h2] at hi
-      rw [if_pos (List.getElem?_eq_some_iff.mp h1).1]
+      rw [ite_eq_left (List.getElem?_eq_some_iff.mp h1).1]
       refine some_dist_some.mpr (Agree.toAgree_op_validN_iff_dist.mp ?_).symm
       simpa [op, optionOp, Option.some_validN] using hi
 
@@ -222,8 +243,8 @@ theorem toMaxPrefixList_op_valid {l1 l2 : List α} :
     ✓ (toMaxPrefixList l1 • toMaxPrefixList l2) ↔ l1 <+: l2 ∨ l2 <+: l1 := by
   refine ⟨fun h => ?_, ?_⟩
   · by_cases hlen : l1.length ≤ l2.length
-    · exact .inl ⟨_, eq_dist_2 fun n => (toMaxPrefixList_op_validN_aux hlen h.validN).symm⟩
-    · exact .inr ⟨_, eq_dist_2 fun n =>
+    · exact .inl ⟨_, eq_dist.mpr fun n => (toMaxPrefixList_op_validN_aux hlen h.validN).symm⟩
+    · exact .inr ⟨_, eq_dist.mpr fun n =>
         (toMaxPrefixList_op_validN_aux (by omega) (comm'.dist.validN.mp h.validN)).symm⟩
   · rintro (⟨l, rfl⟩ | ⟨l, rfl⟩) <;> grind [List.prefix_append]
 

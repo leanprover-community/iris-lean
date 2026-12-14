@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2025 Zongyuan Liu. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zongyuan Liu
 -/
@@ -9,6 +9,7 @@ public import Iris.BI.BigOp.BigOp
 import Iris.BI.DerivedLawsLater
 
 public section
+
 namespace Iris.BI
 
 open Iris.Algebra BigOpL BIBase
@@ -16,6 +17,7 @@ open Iris.Algebra BigOpL BIBase
 /-! # Big Disjunction over Lists -/
 
 variable {PROP : Type _} [BI PROP] {A : Type _}
+local bi PROP
 
 namespace BigOrL
 
@@ -105,7 +107,7 @@ theorem bigOrL_exist {Φ : Nat → A → PROP} {l : List A} :
 
 @[rocq_alias big_orL_pure]
 theorem bigOrL_pure {φ : Nat → A → Prop} {l : List A} :
-    ([∨list] k ↦ x ∈ l, ⌜φ k x⌝ : PROP) ⊣⊢ ⌜∃ k x, l[k]? = some x ∧ φ k x⌝ := by
+    ([∨list] k ↦ x ∈ l, ⌜φ k x⌝) ⊣⊢ ⌜∃ k x, l[k]? = some x ∧ φ k x⌝ := by
   refine bigOrL_exist.trans ?_
   refine (exists_congr fun _ => (exists_congr fun _ => pure_and).trans pure_exists).trans ?_
   exact pure_exists
@@ -138,7 +140,7 @@ theorem bigOrL_flatMap {B : Type _} (f : A → List B) {Φ : B → PROP} {l : Li
   BiEntails.of_eq <| bigOpL_flatMap_eq f Φ l
 
 @[rocq_alias big_orL_persistently]
-theorem bigOrL_persistently {Φ : Nat → A → PROP} {l : List A} :
+theorem bigOrL_persistently [BIPersistentlyExist PROP] {Φ : Nat → A → PROP} {l : List A} :
     (<pers> [∨list] k ↦ x ∈ l, Φ k x) ⊣⊢ [∨list] k ↦ x ∈ l, <pers> Φ k x :=
   letI := MonoidHomomorphism.ofEq (PROP := PROP) persistently_ne
     (BiEntails.to_eq persistently_or) (BiEntails.to_eq ⟨persistently_elim, false_elim⟩)

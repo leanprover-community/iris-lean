@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -15,9 +15,11 @@ public import Iris.Std.Namespaces
 
 namespace Iris.HeapLang
 
-open BI Iris ProgramLogic CMRA OFE Auth
+open BI Iris ProgramLogic ORA OFE Auth
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Counter
 
@@ -47,6 +49,7 @@ while the invariant is open as a premise. -/
 section CounterProof
 
 variable {GF : BundledGFunctors} [HeapLangGS hlc GF]
+local bi (IProp GF)
 
 /-- The shared counter invariant: the location holds `n`, tracked by the ghost state `A n`. -/
 abbrev counterInv (A : Nat → IProp GF) (l : Loc) : IProp GF := iprop%
@@ -111,6 +114,7 @@ attribute [reducible, instance] MCounterG.elemG
 section MonoProof
 
 variable {GF : BundledGFunctors} [HeapLangGS hlc GF] [MCounterG GF] (N : Namespace)
+local bi (IProp GF)
 
 /-- The authoritative element of the monotone counter. -/
 abbrev mcounterAuth (γ : GName) (n : Nat) : IProp GF := iOwn (F := MCounterRF) γ (● MaxNat.ofNat n)
@@ -131,7 +135,7 @@ instance mcounter_persistent (l : Loc) (n : Nat) : Persistent (mcounter (GF := G
 
 @[rocq_alias heap_lang.newcounter_mono_spec]
 theorem newcounter_mono_spec :
-    {{ (True : IProp GF) }} hl(&newcounter #()) {{ l, RET hl_val(#l); mcounter N l 0 }} := by
+    {{ True }} hl(&newcounter #()) {{ l, RET hl_val(#l); mcounter N l 0 }} := by
   iintro %Φ _ Hφ
   wp_lam
   wp_alloc l with Hl
@@ -159,8 +163,8 @@ theorem incr_mono_spec (l : Loc) (n : Nat) :
     · exact auth_update (MaxNat.local_update (by grind))
     imodintro
     iframe Hγ
-    iapply iOwn_mono $$ Hγf
-    refine frag_inc_of_inc (MaxNat.inc_iff.mpr ?_)
+    iapply iOwn_ord_mono $$ Hγf
+    refine IncOrd.inc_ord (frag_inc_of_inc (MaxNat.inc_iff.mpr ?_))
     grind [auth_both_valid_discrete.mp Hv, MaxNat.inc_iff]
   iintro !> Hγf
   iapply Hφ
@@ -206,6 +210,7 @@ attribute [reducible, instance] CCounterG.elemG
 section ContribProof
 
 variable {GF : BundledGFunctors} [HeapLangGS hlc GF] [CCounterG GF] (N : Namespace)
+local bi (IProp GF)
 
 /-- The authoritative element of the counter with contributions. -/
 abbrev ccounterAuth (γ : GName) (n : Nat) : IProp GF := iOwn (F := CCounterRF) γ (●F n)
@@ -227,12 +232,12 @@ theorem ccounter_op (γ : GName) (q1 q2 : Qp) (n1 n2 : Nat) :
 
 @[rocq_alias heap_lang.newcounter_contrib_spec]
 theorem newcounter_contrib_spec :
-    {{ (True : IProp GF) }} hl(&newcounter #())
+    {{ True }} hl(&newcounter #())
     {{ γ l, RET hl_val(#l); ccounterCtx N γ l ∗ ccounter γ 1 0 }} := by
   iintro %Φ _ Hφ
   wp_lam
   wp_alloc l with Hl
-  imod iOwn_alloc (F := CCounterRF) (CMRA.op (●F (0 : Nat)) (◯F (0 : Nat))) with ⟨%γ, Hγ, Hγ'⟩
+  imod iOwn_alloc (F := CCounterRF) (op (●F (0 : Nat)) (◯F (0 : Nat))) with ⟨%γ, Hγ, Hγ'⟩
   · exact FracAuth.valid trivial
   imod inv_alloc N ⊤ (ccounterInv γ l) $$ [Hl Hγ] with #Hinv
   · iexists 0; iframe
@@ -247,7 +252,7 @@ theorem incr_contrib_spec (γ : GName) (l : Loc) (q : Qp) (n : Nat) :
   iintro %Φ ⟨#Hctx, Hγf⟩ Hφ
   iapply incr_spec (ccounter γ q n) (ccounter γ q (n+1)) l $$ [$Hctx $Hγf] Hφ
   iintro %c ⟨Hγ, Hγf⟩
-  imod iOwn_update_op (a' := CMRA.op (●F (c + 1)) (◯F{q} (n + 1))) $$ [$Hγ $Hγf] with ⟨Hγ, Hγf⟩
+  imod iOwn_update_op (a' := op (●F (c + 1)) (◯F{q} (n + 1))) $$ [$Hγ $Hγf] with ⟨Hγ, Hγf⟩
   · exact FracAuth.update (CommMonoidLike.leftCancelAdd_local_update (by grind))
   imodintro
   iframe
@@ -262,7 +267,7 @@ theorem read_contrib_spec (γ : GName) (l : Loc) (q : Qp) (n : Nat) :
     icombine Hγ Hγf gives %Hv
     iframe Hγ Hγf
     ipureintro
-    have ⟨z, hz⟩ := CommMonoidLike.included_iff.mp (FracAuth.included_total Hv)
+    have ⟨z, hz⟩ := CommMonoidLike.ord_iff.mp (FracAuth.ord_total Hv)
     omega
   iintro !> %c ⟨%hle, Hγf⟩
   iapply Hφ
@@ -287,4 +292,9 @@ theorem read_contrib_spec_1 (γ : GName) (l : Loc) (n : Nat) :
 end ContribProof
 
 end Counter
+
 end
+
+end HeapLang
+
+end Iris

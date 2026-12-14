@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Alvin Tang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alvin Tang
 -/
@@ -17,22 +17,72 @@ open Iris BI ProofMode Std
 variable {PROP : Type} [inst : BI PROP] {TT : Tele.{0}}
   (Φ Ψ : TT.Arg → PROP) (φ : TT.Arg → Prop) (a : TT.Arg)
 
+/- Delaboration of the empty telescope. -/
+/-- info: ⟦tele⟧ : Tele -/
+#guard_msgs in
+#check ⟦tele⟧
+
+/- Delaboration of a telescope with multiple explicitly typed dependent binders. -/
+/-- info: ⟦tele (n : Nat) (b : Bool) (s : String)⟧ : Tele -/
+#guard_msgs in
+set_option linter.unusedVariables false in
+#check ⟦tele (n : Nat) (b : Bool) (s : String)⟧
+
+/- Same test but without type annotations. -/
+/-- info: ⟦tele n b s⟧ : Tele -/
+#guard_msgs in
+set_option pp.piBinderTypes false in
+set_option linter.unusedVariables false in
+#check ⟦tele (n : Nat) (b : Bool) (s : String)⟧
+
+/- No delaboration when `pp.notation` is set as `false`. -/
+/-- info: Tele.nil : Tele -/
+#guard_msgs in
+set_option pp.notation false in
+#check ⟦tele⟧
+
+/- No delaboration when `pp.notation` when the universe has to be printed. -/
+/-- info: Tele.nil.{0} : Tele.{0} -/
+#guard_msgs in
+set_option pp.universes true in
+#check ⟦tele⟧
+
+/- Delaboration of a telescope with dependent binders. -/
+set_option linter.unusedVariables false in
+/-- info: ⟦tele (n : Nat) (f : Fin n)⟧ : Tele -/
+#guard_msgs in
+#check ⟦tele (n : Nat) (f : Fin n)⟧
+
+/- Delaboration of `Tele.Arg.nil` -/
+/-- info: ⟦tele_arg⟧ : ⟦tele⟧.Arg -/
+#guard_msgs in
+#check ⟦tele_arg⟧
+
+/- Delaboration of `Tele.Arg.cons` -/
+/-- info: ⟦tele_arg 3, true⟧ : ⟦tele (x : Nat) (x : Bool)⟧.Arg -/
+#guard_msgs in
+#check (⟦tele_arg 3, true⟧ : Tele.Arg ⟦tele (_ : Nat) (_ : Bool)⟧)
+
 /- Delaboration of the telescope-aware lambda. -/
 /-- info: λ.. x, Φ x : TT.Arg → PROP -/
-#guard_msgs in #check (λ.. x, Φ x)
+#guard_msgs in
+#check (λ.. x, Φ x)
 
 variable (TU : TT.Arg → Tele) (f : (x : TT.Arg) → (TU x).Arg → PROP) in
 /-- info: λ.. x y, f x y : (xs : TT.Arg) → (TU xs).Arg → PROP -/
-#guard_msgs in #check (λ.. x y, f x y)
+#guard_msgs in
+#check (λ.. x y, f x y)
 
 /- Delaboration of `tforall`. -/
 /-- info: tforall Φ : PROP -/
-#guard_msgs in #check (tforall Φ : PROP)
+#guard_msgs in
+#check (tforall Φ : PROP)
 
 /- Delaboration of `tforall` with partial application the predicate `P`. -/
 variable (P : TT.Arg → TT.Arg → PROP) (x : TT.Arg) in
 /-- info: tforall (P x) : PROP -/
-#guard_msgs in #check (tforall (P x) : PROP)
+#guard_msgs in
+#check (tforall (P x) : PROP)
 
 /- No delaboration when `pp.notation` is set as `false`. -/
 /-- info: tforall fun x => tforall fun y => tforall fun z => P x y z : PROP -/
@@ -51,12 +101,14 @@ variable (f : TT.Arg → TT.Arg → TT.Arg → PROP) in
 
 /- Delaboration of `texist`. -/
 /-- info: texist Φ : PROP -/
-#guard_msgs in #check (texist Φ : PROP)
+#guard_msgs in
+#check (texist Φ : PROP)
 
 /- Delaboration of `texist` with partial application the predicate `P`. -/
 variable (P : TT.Arg → TT.Arg → PROP) (x : TT.Arg) in
 /-- info: texist (P x) : PROP -/
-#guard_msgs in #check (texist (P x) : PROP)
+#guard_msgs in
+#check (texist (P x) : PROP)
 
 /-
   Nested `texist` should collapse into one binder group.
@@ -173,3 +225,5 @@ example [BI PROP] {TT : Tele} (R : PROP) (Φ Ψ : TT.Arg → PROP) :
   isplitl [HΦ]
   · iexact HΦ
   · iexact HΨ
+
+end IrisTest

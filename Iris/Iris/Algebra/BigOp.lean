@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Zongyuan Liu. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zongyuan Liu, Markus de Medeiros, Sergei Stepanenko
 -/
@@ -7,7 +7,6 @@ module
 
 public import Iris.Algebra.Monoid
 public import Iris.Algebra.CMRA
-import Batteries.Data.List.Perm
 public import Iris.Std.List
 public import Iris.Std.PartialMap
 public import Iris.Std.GenSets
@@ -16,6 +15,8 @@ public import Iris.Std.Positives
 public import Iris.Std.Equivalence
 
 namespace Iris.Algebra
+
+local stepindex Nat
 
 /-! # Big Operators
 
@@ -667,7 +668,7 @@ variable {op₁ : M₁ → M₁ → M₁} {op₂ : M₂ → M₂ → M₂} {unit
 variable [MonoidOps op₁ unit₁] [MonoidOps op₂ unit₂]
 
 @[rocq_alias big_opM_commute]
-theorem bigOpM_hom  [ι : MonoidHomomorphism op₁ op₂ unit₁ unit₂ R h] (f : K → A → M₁) (m : M' A) :
+theorem bigOpM_hom [ι : MonoidHomomorphism op₁ op₂ unit₁ unit₂ R h] (f : K → A → M₁) (m : M' A) :
     R (h ([^op₁ map] k↦x ∈ m, f k x)) ([^op₂ map] k↦x ∈ m, h (f k x)) := by
   exact bigOpL_hom (H := ι) _ _
 
@@ -892,7 +893,7 @@ open BigOpL MonoidOps
 @[rocq_alias big_opMS_empty, simp]
 theorem bigOpMS_empty {Φ : A → M} :
     ([^ op mset] x ∈ (∅ : MS), Φ x) = unit := by
-  show bigOpL op (fun _ x => Φ x) (FiniteMultiSet.toList (∅ : MS)) = unit
+  change bigOpL op (fun _ x => Φ x) (FiniteMultiSet.toList (∅ : MS)) = unit
   rw [LawfulFiniteMultiSet.toList_empty]; rfl
 
 @[rocq_alias big_opMS_elements]
@@ -901,7 +902,7 @@ theorem bigOpMS_bigOpL {Φ : A → M} {X : MS} :
 
 @[rocq_alias big_opMS_singleton]
 theorem bigOpMS_singleton {Φ : A → M} {a : A} : ([^ op mset] x ∈ ({a} : MS), Φ x) = Φ a := by
-  show bigOpL op (fun _ x => Φ x) (FiniteMultiSet.toList ({a} : MS)) = Φ a
+  change bigOpL op (fun _ x => Φ x) (FiniteMultiSet.toList ({a} : MS)) = Φ a
   rw [LawfulFiniteMultiSet.toList_singleton]
   exact bigOpL_singleton_eq (fun _ x => Φ x) a
 

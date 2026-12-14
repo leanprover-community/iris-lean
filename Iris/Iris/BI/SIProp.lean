@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2025. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -13,6 +13,8 @@ public import Iris.Algebra.CMRA
 
 @[expose] public section
 
+local stepindex Nat
+
 /-!
 # Step-Indexed Propositions (siProp)
 
@@ -23,13 +25,20 @@ usual connectives of higher-order logic and prove that these satisfy the axioms 
 namespace Iris
 open OFE BI
 
+section Generic
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 /-- Step-indexed proposition, downward closed in the step index. -/
 @[rocq_alias siProp]
 structure SiProp where
-  holds : Nat → Prop
+  holds : SI → Prop
   closed : holds n₁ → n₂ ≤ n₁ → holds n₂
 
 namespace SiProp
+local bi SiProp
+open ORA
 
 /-! ## Connective definitions -/
 
@@ -61,9 +70,9 @@ def or (P Q : SiProp) : SiProp where
 #rocq_ignore siProp_or_unseal "Not needed in Lean."
 
 @[rocq_alias SiProp_downclose]
-def downClose (Pi : Nat → Prop) : SiProp where
+def downClose (Pi : SI → Prop) : SiProp where
   holds n := ∀ n', n' ≤ n → Pi n'
-  closed h _ n' _ := h n' (by omega)
+  closed h hle n' hn' := h n' (SIdx.le_trans hn' hle)
 
 @[rocq_alias siProp_impl]
 def imp (P Q : SiProp) : SiProp :=
@@ -93,15 +102,19 @@ def exist (Φ : SiProp → Prop) : SiProp where
 
 @[rocq_alias siProp_later]
 def later (P : SiProp) : SiProp where
-  holds n := match n with | 0 => True | n + 1 => P.holds n
-  closed {n₁ n₂} h hle := by
-    cases n₂ with
-    | zero => trivial
-    | succ n₂ => cases n₁ with | zero => omega | succ n₁ => exact P.closed h (by omega)
+  holds n := ∀ m, m < n → P.holds m
+  closed h hle m hm := h m (SIdx.lt_le_trans hm hle)
 
 #rocq_ignore siProp_later_def "Not needed in Lean."
 #rocq_ignore siProp_later_aux "Not needed in Lean."
 #rocq_ignore siProp_later_unseal "Not needed in Lean."
+
+theorem later_zero {P : SiProp} : (later P).holds 0 :=
+  fun m hm => absurd hm (SIdx.not_lt_zero m)
+
+theorem later_isSucc {P : SiProp} {n sn : SI} (h : IsSucc n sn) :
+    (later P).holds sn ↔ P.holds n :=
+  ⟨fun H => H n h.1, fun H _ hm => P.closed H (SIdx.isSucc_lt_r h hm)⟩
 
 /-! ## OFE / COFE / BIBase instances -/
 
@@ -110,7 +123,7 @@ def entails (P Q : SiProp) : Prop := ∀ n, P.holds n → Q.holds n
 
 @[rocq_alias siPropO]
 instance : OFE SiProp where
-  Dist n P Q := ∀ {m}, m ≤ n → (P.holds m ↔ Q.holds m)
+  dist n P Q := ∀ {m}, m ≤ n → (P.holds m ↔ Q.holds m)
   dist_eqv.refl _ _ _ := Iff.rfl
   dist_eqv.symm h _ hle := (h hle).symm
   dist_eqv.trans h₁ h₂ _ hle := (h₁ hle).trans (h₂ hle)
@@ -118,9 +131,9 @@ instance : OFE SiProp where
     refine ⟨?_, fun h => ?_⟩
     · rintro rfl _ _ _; exact Iff.rfl
     · obtain ⟨ph, hp⟩ := P; obtain ⟨qh, _⟩ := Q
-      have : ph = qh := funext fun n => propext (h n .refl)
+      have : ph = qh := funext fun n => propext (h n SIdx.le_refl)
       subst this; rfl
-  dist_lt h _ _ _ := h (by omega)
+  dist_lt h hlt _ hle := h (SIdx.le_trans hle (SIdx.lt_le_incl hlt))
 
 #rocq_ignore siProp_equiv' "OFE is Leibniz; use equality."
 #rocq_ignore siProp_equiv "OFE is Leibniz; use equality."
@@ -132,9 +145,21 @@ instance : OFE SiProp where
 instance : IsCOFE SiProp where
   compl c := {
     holds n := (c n).holds n
-    closed {n₁ _} h hle := (c.cauchy hle .refl).mp (c n₁ |>.closed h hle)
+    closed {n₁ _} h hle := (c.cauchy hle SIdx.le_refl).mp (c n₁ |>.closed h hle)
   }
-  conv_compl {_ c} _ hle := c.cauchy hle .refl |>.symm
+  conv_compl {_ c} _ hle := c.cauchy hle SIdx.le_refl |>.symm
+  lbcompl _ c := {
+    holds k := ∀ p hp, p ≤ k → (c.bchain p hp).holds p
+    closed h hle p hp hpk := h p hp (SIdx.le_trans hpk hle)
+  }
+  conv_lbcompl {_} _ c {m} hm {k} hk := by
+    have hkn := SIdx.le_lt_trans hk hm
+    exact ⟨fun h => (c.bcauchy hkn hm hk SIdx.le_refl).mpr (h k hkn SIdx.le_refl),
+      fun h p hp hpk => (c.bcauchy hp hm (SIdx.le_trans hpk hk) SIdx.le_refl).mp
+        ((c.bchain m hm).closed h hpk)⟩
+  lbcompl_ne _ _ _ _ H _ hk :=
+    forall_congr' fun p => forall_congr' fun hp => forall_congr' fun hpk =>
+      H p hp (SIdx.le_trans hpk hk)
 
 #rocq_ignore siProp_compl "Included in IsCOFE instance."
 
@@ -162,6 +187,14 @@ instance siPropPreorder : Std.IsPreorder SiProp where
   le_refl _ _ := id
   le_trans _ _ _ h₁ h₂ n h := h₂ n (h₁ n h)
 
+end SiProp
+
+end Generic
+
+namespace SiProp
+local bi SiProp
+open ORA
+
 /-! ## BI instance -/
 
 @[rocq_alias siPropI]
@@ -169,13 +202,15 @@ instance instBI : BI SiProp where
   entails_refl := siPropPreorder.le_refl _
   entails_trans := siPropPreorder.le_trans _ _ _
   equiv_iff := OFE.eq_dist.trans
-    ⟨fun heq => ⟨fun n hP => (heq n .refl).mp hP, fun n hQ => (heq n .refl).mpr hQ⟩,
+    ⟨fun heq => ⟨fun n hP => (heq n SIdx.le_refl).mp hP, fun n hQ => (heq n SIdx.le_refl).mpr hQ⟩,
      fun H _ _ _ => ⟨H.1 _, H.2 _⟩⟩
   and_ne.ne _ _ _ h₁ _ _ h₂ m h := ⟨.imp (h₁ h).mp (h₂ h).mp, .imp (h₁ h).mpr (h₂ h).mpr⟩
   or_ne.ne _ _ _ h₁ _ _ h₂ m h := ⟨.imp (h₁ h).mp (h₂ h).mp, .imp (h₁ h).mpr (h₂ h).mpr⟩
   imp_ne.ne _ _ _ h₁ _ _ h₂ m hle := {
-    mp hpq n' hn' hP := h₂ (by omega) |>.mp <| hpq n' hn' <| (h₁ (by omega)).mpr hP
-    mpr hpq n' hn' hP := h₂ (by omega) |>.mpr <| hpq n' hn' <| (h₁ (by omega)).mp hP
+    mp hpq n' hn' hP := h₂ (SIdx.le_trans hn' hle) |>.mp <| hpq n' hn' <|
+      (h₁ (SIdx.le_trans hn' hle)).mpr hP
+    mpr hpq n' hn' hP := h₂ (SIdx.le_trans hn' hle) |>.mpr <| hpq n' hn' <|
+      (h₁ (SIdx.le_trans hn' hle)).mp hP
   }
   sForall_ne {_ _ _} H _ hle := by
     refine ⟨fun h Q hQ => ?_, fun h P hP => ?_⟩
@@ -193,11 +228,14 @@ instance instBI : BI SiProp where
       exact ⟨P, hP, (hPQ hle).mpr hQm⟩
   sep_ne.ne _ _ _ h₁ _ _ h₂ m hle := ⟨.imp (h₁ hle).mp (h₂ hle).mp, .imp (h₁ hle).mpr (h₂ hle).mpr⟩
   wand_ne.ne _ _ _ h₁ _ _ h₂ m hle := {
-    mp hpq n' hn' hP := h₂ (by omega) |>.mp <| hpq n' hn' <| (h₁ (by omega)).mpr hP
-    mpr hpq n' hn' hP := h₂ (by omega) |>.mpr <| hpq n' hn' <| (h₁ (by omega)).mp hP
+    mp hpq n' hn' hP := h₂ (SIdx.le_trans hn' hle) |>.mp <| hpq n' hn' <|
+      (h₁ (SIdx.le_trans hn' hle)).mpr hP
+    mpr hpq n' hn' hP := h₂ (SIdx.le_trans hn' hle) |>.mpr <| hpq n' hn' <|
+      (h₁ (SIdx.le_trans hn' hle)).mp hP
   }
   persistently_ne.ne _ _ _ h m hle := h hle
-  later_ne.ne _ _ _ h m hle := match m with | .zero => .rfl | .succ _ => h (by omega)
+  later_ne.ne _ _ _ h _ hle := forall_congr' fun _ => forall_congr' fun hk =>
+    h (SIdx.le_trans (SIdx.lt_le_incl hk) hle)
   pure_intro h _ _ := h
   pure_elim' h _ hφ := h hφ _ trivial
   and_elim_l _ h := h.1
@@ -207,7 +245,7 @@ instance instBI : BI SiProp where
   or_intro_r _ h := .inr h
   or_elim h₁ h₂ _ h := h.elim (h₁ _) (h₂ _)
   imp_intro {P _ _} h n hP n' hle hQ := h n' ⟨P.closed hP hle, hQ⟩
-  imp_elim h n hPQ := h n hPQ.1 n .refl hPQ.2
+  imp_elim h n hPQ := h n hPQ.1 n SIdx.le_refl hPQ.2
   sForall_intro h _ hP P hΨ := h P hΨ _ hP
   sForall_elim h _ hF := hF _ h
   sExists_intro h _ hP := ⟨_, h, hP⟩
@@ -217,34 +255,31 @@ instance instBI : BI SiProp where
   sep_symm _ hPQ := ⟨hPQ.2, hPQ.1⟩
   sep_assoc_l _ hPQR := ⟨hPQR.1.1, hPQR.1.2, hPQR.2⟩
   wand_intro := fun {P _ _} h n hP n' hle hQ => h n' ⟨P.closed hP hle, hQ⟩
-  wand_elim h n hPQ := h n hPQ.1 n .refl hPQ.2
+  wand_elim h n hPQ := h n hPQ.1 n SIdx.le_refl hPQ.2
   persistently_mono h := h
   persistently_idem_2 _ h := h
   persistently_emp_2 _ h := h
   persistently_and_2 _ h := h
-  persistently_sExists_1 := fun _ ⟨P, hΨ, hPn⟩ => ⟨_, ⟨P, rfl⟩, hΨ, hPn⟩
   persistently_absorb_l _ h := h.1
   persistently_and_l _ h := h
-  later_mono h n hlP := match n with | .zero => trivial | .succ _ => h _ hlP
-  later_intro {P} n hP := match n with | .zero => trivial | .succ _ => P.closed hP (by omega)
-  later_sForall_2 n h := match n with | .zero => trivial | .succ _ => (h _ ⟨·, rfl⟩ _ .refl)
+  later_mono h _ hlP m hm := h _ (hlP m hm)
+  later_intro {P} _ hP _ hm := P.closed hP (SIdx.lt_le_incl hm)
+  later_sForall_2 n h m hm p hp := h _ ⟨p, rfl⟩ n SIdx.le_refl hp m hm
   later_sExists_false {Φ} n h := by
-    cases n with
-    | zero => exact .inl trivial
-    | succ n =>
-      obtain ⟨P, hΦP, hPn⟩ := h
-      exact .inr ⟨_, ⟨P, rfl⟩, hΦP, hPn⟩
-  later_sep.mp := fun n h => match n with | .zero => ⟨trivial, trivial⟩ | .succ _ => h
-  later_sep.mpr := fun n h => match n with | .zero => trivial | .succ _ => h
+    rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
+    · exact .inl later_zero
+    · obtain ⟨P, hΦP, hPk⟩ := (later_isSucc hk).mp h
+      exact .inr ⟨_, ⟨P, rfl⟩, hΦP, (later_isSucc hk).mpr hPk⟩
+  later_sep.mp _ h := ⟨fun m hm => (h m hm).1, fun m hm => (h m hm).2⟩
+  later_sep.mpr _ h m hm := ⟨h.1 m hm, h.2 m hm⟩
   later_persistently := ⟨fun _ => id, fun _ => id⟩
-  later_false_em {P} n hP :=
-    match n with
-    | .zero => .inl trivial
-    | .succ n =>
-      .inr fun n' hle hF =>
-      match n' with
-      | .zero => P.closed hP (Nat.zero_le _)
-      | .succ _ => absurd hF id
+  later_false_em {P} n hP := by
+    by_cases h0 : n = 0
+    · exact .inl (h0 ▸ later_zero)
+    · refine .inr fun n' _ hF => ?_
+      by_cases h0' : n' = 0
+      · exact h0' ▸ hP 0 (SIdx.neq_0_lt_0.mp h0)
+      · exact (hF 0 (SIdx.neq_0_lt_0.mp h0')).elim
 
 /-! ## Step-indexed characterisation of the connectives
 
@@ -257,25 +292,27 @@ theorem biEntails_of_iff {P Q : SiProp} (h : ∀ n, P.holds n ↔ Q.holds n) : P
 @[simp] theorem pure_holds {φ : Prop} {n} : (iprop(⌜φ⌝) : SiProp).holds n ↔ φ := .rfl
 
 @[simp] theorem and_holds {P Q : SiProp} {n} :
-    (iprop(P ∧ Q) : SiProp).holds n ↔ P.holds n ∧ Q.holds n := .rfl
+    iprop(P ∧ Q).holds n ↔ P.holds n ∧ Q.holds n := .rfl
 
 @[simp] theorem sep_holds {P Q : SiProp} {n} :
-    (iprop(P ∗ Q) : SiProp).holds n ↔ P.holds n ∧ Q.holds n := .rfl
+    iprop(P ∗ Q).holds n ↔ P.holds n ∧ Q.holds n := .rfl
 
 @[simp] theorem or_holds {P Q : SiProp} {n} :
-    (iprop(P ∨ Q) : SiProp).holds n ↔ P.holds n ∨ Q.holds n := .rfl
+    iprop(P ∨ Q).holds n ↔ P.holds n ∨ Q.holds n := .rfl
 
-@[simp] theorem later_holds_zero {P : SiProp} : (iprop(▷ P) : SiProp).holds 0 ↔ True := .rfl
+@[simp] theorem later_holds_zero {P : SiProp} : iprop(▷ P).holds 0 ↔ True :=
+  iff_true_intro later_zero
 
 @[simp] theorem later_holds_succ {P : SiProp} {n} :
-    (iprop(▷ P) : SiProp).holds (n + 1) ↔ P.holds n := .rfl
+    iprop(▷ P).holds (n + 1) ↔ P.holds n :=
+  later_isSucc (SIdxSucc.succ_isSucc n)
 
 @[simp] theorem exists_holds {α : Sort _} {Φ : α → SiProp} {n} :
-    (iprop(∃ x, Φ x) : SiProp).holds n ↔ ∃ x, (Φ x).holds n :=
+    iprop(∃ x, Φ x).holds n ↔ ∃ x, (Φ x).holds n :=
   ⟨fun ⟨_, ⟨x, rfl⟩, h⟩ => ⟨x, h⟩, fun ⟨x, h⟩ => ⟨Φ x, ⟨x, rfl⟩, h⟩⟩
 
 @[simp] theorem forall_holds {α : Sort _} {Φ : α → SiProp} {n} :
-    (iprop(∀ x, Φ x) : SiProp).holds n ↔ ∀ x, (Φ x).holds n := by
+    iprop(∀ x, Φ x).holds n ↔ ∀ x, (Φ x).holds n := by
   refine ⟨fun h x => h (Φ x) ⟨x, rfl⟩, fun h P hP => ?_⟩
   obtain ⟨x, rfl⟩ := hP
   exact h x
@@ -350,11 +387,20 @@ instance instBIAffine : BIAffine SiProp where
 
 @[rocq_alias siProp_later_contractive, rocq_alias siProp_primitive.later_contractive]
 instance instBILaterContractive : BILaterContractive SiProp where
-  distLater_dist h m hle := match m with | .zero => .rfl | .succ k => h k (by omega) .refl
+  distLater_dist h _ hle := forall_congr' fun k => forall_congr' fun hk =>
+    h k (SIdx.lt_le_trans hk hle) SIdx.le_refl
 
 @[rocq_alias siProp_persistent]
 instance instPersistent (P : SiProp) : Persistent P where
   persistent _ := id
+
+@[rocq_alias siProp_persistently_forall]
+instance instPersistentlyForall : BIPersistentlyForall SiProp where
+  persistently_sForall_2 _ n h P hΨ := h _ ⟨P, rfl⟩ n SIdx.le_refl hΨ
+
+@[rocq_alias siProp_persistently_exist]
+instance instPersistentlyExist : BIPersistentlyExist SiProp where
+  persistently_sExists_1 _ _ := fun ⟨P, hΨ, hP⟩ => ⟨_, ⟨P, rfl⟩, hΨ, hP⟩
 
 #rocq_ignore siProp_primitive.siProp_unseal "Not needed in Lean."
 
@@ -385,7 +431,7 @@ theorem internalEq_refl [OFE A] (P : SiProp) (a : A) : P ⊢ internalEq a a :=
 @[rocq_alias siProp_primitive.internal_eq_rewrite]
 theorem internalEq_rewrite [OFE A] (a b : A) (Ψ : A → SiProp) [HΨ : NonExpansive Ψ] :
     internalEq a b ⊢ Ψ a → Ψ b :=
-  fun _ hab _ hle => (HΨ.ne (.le hab hle) .refl).mp
+  fun _ hab _ hle => (HΨ.ne (.le hab hle) SIdx.le_refl).mp
 
 @[rocq_alias siProp_primitive.prop_ext_2]
 theorem prop_ext (P Q : SiProp) : (P → Q) ∧ (Q → P) ⊢ internalEq P Q :=
@@ -416,24 +462,21 @@ theorem discrete_eq_internalEq [OFE A] (a b : A) [Idisc : Std.TCOr (DiscreteE a)
 @[rocq_alias siProp_primitive.later_equivI_1]
 theorem later_equiv_internalEq_mp [OFE A] (x y : A) :
     internalEq (Later.next x) (Later.next y) ⊢ ▷ internalEq x y :=
-  fun n h => match n with | .zero => trivial | .succ n => h n n.lt_succ_self
+  fun _ h => h
 
 @[rocq_alias siProp_primitive.later_equivI_2]
 theorem later_equiv_internalEq_mpr [OFE A] (x y : A) :
-    ▷ internalEq x y ⊢ internalEq (Later.next x) (Later.next y) := by
-  intro n hP m hlt
-  cases n with
-  | zero => omega
-  | succ n => exact .le hP (Nat.le_of_lt_succ hlt)
+    ▷ internalEq x y ⊢ internalEq (Later.next x) (Later.next y) :=
+  fun _ h => h
 
-/-! ## CMRA validity -/
+/-! ## ORA validity -/
 
 @[rocq_alias siProp_cmra_valid]
-def cmraValid [CMRA A] (a : A) : SiProp where
+def cmraValid [ORA A] (a : A) : SiProp where
   holds n := ✓{n} a
-  closed h hle := CMRA.validN_of_le hle h
+  closed h hle := validN_of_le hle h
 
-@[simp] theorem cmraValid_holds [CMRA A] {a : A} {n} :
+@[simp] theorem cmraValid_holds [ORA A] {a : A} {n} :
     (cmraValid a).holds n ↔ ✓{n} a := .rfl
 
 #rocq_ignore siProp_cmra_valid_def "Not needed in Lean."
@@ -441,47 +484,45 @@ def cmraValid [CMRA A] (a : A) : SiProp where
 #rocq_ignore siProp_cmra_valid_unseal "Not needed in Lean."
 
 @[rocq_alias siProp_primitive.cmra_valid_ne]
-instance instNonExpansiveCmraValid [CMRA A] : NonExpansive (cmraValid (A := A)) where
-  ne _ _ _ h _ hle := ⟨CMRA.validN_ne (Dist.le h hle), CMRA.validN_ne (Dist.le h hle).symm⟩
+instance instNonExpansiveCmraValid [ORA A] : NonExpansive (cmraValid (A := A)) where
+  ne _ _ _ h _ hle := ⟨validN_ne (Dist.le h hle), validN_ne (Dist.le h hle).symm⟩
 
 @[rocq_alias siProp_primitive.cmra_valid_intro]
-theorem cmraValid_intro [CMRA A] {P : SiProp} {a : A} (h : CMRA.Valid a) :
+theorem cmraValid_intro [ORA A] {P : SiProp} {a : A} (h : ORA.Valid a) :
     P ⊢ cmraValid a :=
-  fun n _ => (CMRA.valid_iff_validN.mp h) n
+  fun n _ => (valid_iff_validN.mp h) n
 
 @[rocq_alias siProp_primitive.cmra_valid_elim]
-theorem cmraValid_elim [CMRA A] {a : A} : cmraValid a ⊢ ⌜✓{0} a⌝ :=
-  fun _ => CMRA.validN_of_le (Nat.zero_le _)
+theorem cmraValid_elim [ORA A] {a : A} : cmraValid a ⊢ ⌜✓{0} a⌝ :=
+  fun _ => validN_of_le (Nat.zero_le _)
 
 @[rocq_alias siProp_primitive.cmra_valid_weaken]
-theorem cmraValid_weaken [CMRA A] {a b : A} : cmraValid (a • b) ⊢ cmraValid a :=
-  fun _ => CMRA.validN_op_left
+theorem cmraValid_weaken [ORA A] {a b : A} : cmraValid (a • b) ⊢ cmraValid a :=
+  fun _ => validN_op_left
 
 @[rocq_alias siProp_primitive.valid_entails]
-theorem cmraValid_entails_iff [CMRA A] [CMRA B] {a : A} {b : B} :
+theorem cmraValid_entails_iff [ORA A] [ORA B] {a : A} {b : B} :
     (cmraValid a ⊢ cmraValid b) ↔ ∀ n, ✓{n} a → ✓{n} b :=
   .rfl
 
-instance cmraValid_timeless [CMRA A] [CMRA.Discrete A] {a : A} :
-    Timeless (cmraValid a : SiProp) where
-  timeless := fun n h => by
-    cases n with
-    | zero => left; trivial
-    | succ n =>
-      right
-      exact (CMRA.discrete_valid (CMRA.validN_of_le (Nat.zero_le n) h)).validN
+instance cmraValid_timeless [ORA A] [ORA.Discrete A] {a : A} : Timeless (cmraValid a : SiProp) where
+  timeless n h := by
+    rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
+    · exact .inl later_zero
+    · exact .inr (discrete_valid (valid0_of_validN ((later_isSucc hk).mp h))).validN
 
 /-! ## Soundness lemmas -/
 
 @[rocq_alias siProp_primitive.pure_soundness]
-theorem pure_soundness {φ : Prop} (h : True ⊢@{SiProp} ⌜φ⌝) : φ := h 0 trivial
+theorem pure_soundness {φ : Prop} (h : True ⊢ ⌜φ⌝) : φ := h 0 trivial
 
 @[rocq_alias siProp_primitive.internal_eq_soundness]
-theorem internalEq_soundness [OFE A] {x y : A} (h : True ⊢@{SiProp} internalEq x y) : x = y :=
-  OFE.eq_dist_2 fun n => h n trivial
+theorem internalEq_soundness [OFE A] {x y : A} (h : True ⊢ internalEq x y) : x = y :=
+  OFE.eq_dist.mpr fun n => h n trivial
 
 @[rocq_alias siProp_primitive.later_soundness]
-theorem later_soundness {P : SiProp} (h : True ⊢ ▷ P) : True ⊢ P := fun n _ => h (n + 1) trivial
+theorem later_soundness {P : SiProp} (h : True ⊢ ▷ P) : True ⊢ P :=
+  fun n _ => h (n + 1) trivial n (SIdx.lt_succ_self n)
 
 end SiProp
 end Iris

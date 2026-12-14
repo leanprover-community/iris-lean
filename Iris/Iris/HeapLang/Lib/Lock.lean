@@ -1,3 +1,7 @@
+/-
+Copyright (c) The Iris-Lean Contributors
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Iris.ProgramLogic.WeakestPre
@@ -7,8 +11,11 @@ public import Iris.HeapLang.Instances
 namespace Iris.HeapLang
 
 open BI
+local bi (IProp GF)
 
 @[expose] public section
+
+local stepindex Nat
 
 @[rocq_alias heap_lang.lock]
 class Lock (GF : BundledGFunctors) [IrisGS_gen hlc Exp GF] where
@@ -27,7 +34,7 @@ class Lock (GF : BundledGFunctors) [IrisGS_gen hlc Exp GF] where
   isLock_iff {N} γ lk (R₁ R₂ : IProp GF) : isLock N γ lk R₁ ⊢ (▷ □ (R₁ ∗-∗ R₂)) -∗ isLock N γ lk R₂
 
   locked_timeless {N} γ : Timeless (locked N γ)
-  locked_exclusive {N} γ : locked N γ ∗ locked N γ ⊢@{IProp GF} False
+  locked_exclusive {N} γ : locked N γ ∗ locked N γ ⊢ False
 
   newlock_spec_delay_init {N} :
     {{ True }} hl(&newlock #()) {{ v γ, RET v; ∀ R E, R ={E}=∗ isLock N γ v R }}
@@ -43,10 +50,10 @@ section lemmas
 
 variable [IrisGS_gen hlc Exp GF] [lk : Lock GF] (N : lk.lockG GF)
 
-instance instPersistentLockIsLock  γ v R : Persistent (lk.isLock N γ v R) :=
+instance instPersistentLockIsLock γ v R : Persistent (lk.isLock N γ v R) :=
   lk.isLock_persistent γ v R
 
-instance instTimelessLockLocked  γ : Timeless (lk.locked N γ) :=
+instance instTimelessLockLocked γ : Timeless (lk.locked N γ) :=
   lk.locked_timeless γ
 
 @[rocq_alias heap_lang.is_lock_contractive]
@@ -89,3 +96,7 @@ theorem newlock_spec R :
 end lemmas
 
 end
+
+end HeapLang
+
+end Iris

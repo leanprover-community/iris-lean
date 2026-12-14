@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Michael Sammler, Fernando Leal, Klaus Kraßnitzer
 -/
@@ -47,6 +47,7 @@ def spinlockN : Namespace := ndot nroot "spinlock"
 section Predicates
 
 variable [HeapLangGS hlc GF] [SpinLockG GF]
+local bi (IProp GF)
 
 @[rocq_alias heap_lang.spin_lock.locked]
 def locked (γ : GName) : IProp GF := token γ
@@ -66,7 +67,7 @@ instance instLockedTimeless (γ : GName) : Timeless (locked (GF := GF) γ) := by
   unfold locked; infer_instance
 
 @[rocq_alias heap_lang.spin_lock.locked_exclusive]
-theorem instLockedExclusive (γ : GName) : locked γ ∗ locked γ ⊢@{IProp GF} False :=
+theorem instLockedExclusive (γ : GName) : locked γ ∗ locked γ ⊢ False :=
   token_exclusive γ
 
 @[rocq_alias heap_lang.spin_lock.is_lock_iff]
@@ -95,6 +96,7 @@ end Predicates
 section Specs
 
 variable {GF : BundledGFunctors} [HeapLangGS hlc GF] [SpinLockG GF]
+local bi (IProp GF)
 
 @[rocq_alias heap_lang.spin_lock.newlock_spec_delay_init]
 theorem newlock_spec :
@@ -164,7 +166,7 @@ theorem acquire_spec (γ : GName) (lk : Val) (R : IProp GF) :
   · wp_pure
     imodintro
     iapply Hcont
-    simp only [if_pos]
+    simp only [ite_eq_left]
     iframe
 
 @[rocq_alias heap_lang.spin_lock.release_spec]
@@ -203,4 +205,9 @@ def instLock [HeapLangGS hlc GF] : Lock GF where
   release_spec γ lk R := release_spec γ lk R
 
 end SpinLock
+
 end
+
+end HeapLang
+
+end Iris

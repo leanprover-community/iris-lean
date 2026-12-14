@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Sergei Stepanenko. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Sergei Stepanenko, Michael Sammler
 -/
@@ -11,12 +11,15 @@ public import Iris.ProofMode.NatCancel
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris.ProofMode
 open Iris.BI Iris.Std
 
-section internalEq
+section InternalEq
 
 variable {PROP} [Sbi PROP]
+local bi PROP
 
 /-! ### FromPure -/
 
@@ -96,3 +99,9 @@ instance intoInternalEq_persistently [Sbi PROP] [OFE A] (x y : A) (P : PROP)
     [h : IntoInternalEq P x y] :
     IntoInternalEq iprop(<pers> P) x y where
   into_internal_eq := (persistently_mono h.into_internal_eq).trans (persistently_internalEq x y).1
+
+end InternalEq
+
+end ProofMode
+
+end Iris

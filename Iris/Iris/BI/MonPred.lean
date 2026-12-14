@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Haokun Li. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Haokun Li, Sergei Stepanenko
 -/
@@ -13,15 +13,18 @@ public import Iris.BI.Extensions
 public import Iris.BI.Classes
 public import Iris.BI.Embedding
 public import Iris.BI.Updates
+public import Iris.BI.LaterCredits
 public import Iris.BI.Plainly
 public import Iris.BI.Sbi
 public import Iris.BI.BigOp.BigOp
 public import Iris.BI.BigOp.BigSepList
 public import Iris.BI.BigOp.BigSepMap
-public import Iris.BI.BigOp.BigSepSet
 public import Iris.BI.BigOp.BigSepMSet
+public import Iris.BI.BigOp.BigSepSet
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Iris.BI
 open Iris Iris.Std OFE
@@ -85,14 +88,14 @@ variable {I : BiIndex} {PROP : Type _} [BI PROP]
 (Rocq `monPredO`). -/
 @[rocq_alias monPredO]
 instance : OFE (MonPred I PROP) where
-  Dist n P Q := ∀ i, P.monPred_at i ≡{n}≡ Q.monPred_at i
+  dist n P Q := ∀ i, P.monPred_at i ≡{n}≡ Q.monPred_at i
   dist_eqv :=
     { refl _ _ := dist_eqv.refl _
       symm h i := dist_eqv.symm (h i)
       trans h1 h2 i := dist_eqv.trans (h1 i) (h2 i) }
   eq_dist' {P Q} := by
     refine ⟨fun h _ _ => h ▸ .rfl, fun h => ?_⟩
-    exact MonPred.ext fun i => eq_dist_2 fun n => h n i
+    exact MonPred.ext fun i => eq_dist.mpr fun n => h n i
   dist_lt h1 h2 i := dist_lt (h1 i) h2
 
 #rocq_ignore monPred_ofe_mixin "Rocq mixin record; subsumed by the OFE instance."
@@ -140,6 +143,9 @@ end MonPred
 
 @[rocq_alias monPred_cofe]
 instance : IsCOFE (MonPred I PROP) where
+  lbcompl := (·.elim)
+  conv_lbcompl := (·.elim)
+  lbcompl_ne := (·.elim)
   compl c :=
     let cf := c.map ((⟨Subtype.val, inferInstance⟩ : _ -n> (I.car → PROP)).comp MonPred.toSig)
     { monPred_at := fun i => COFE.compl cf i
@@ -453,12 +459,6 @@ instance : BI (MonPred I PROP) where
   persistently_idem_2 := entails_at.mpr fun i => persistently_idem_2
   persistently_emp_2 := entails_at.mpr fun i => persistently_emp_2
   persistently_and_2 := entails_at.mpr fun i => persistently_and_2
-  persistently_sExists_1 := fun {Ψ} => entails_at.mpr fun i => by
-    refine persistently_sExists_1.trans ?_
-    refine exists_elim fun p => pure_elim_left fun ⟨q, hΨ, hq⟩ => ?_
-    subst hq
-    exact (and_intro (pure_intro hΨ) BIBase.Entails.rfl).trans
-      (MonPred.sExists_at_intro (q := iprop(⌜Ψ q⌝ ∧ <pers> q)) i ⟨q, rfl⟩)
   persistently_absorb_l := entails_at.mpr fun i => persistently_absorb_l
   persistently_and_l := entails_at.mpr fun i => persistently_and_l
   later_mono h := entails_at.mpr fun i => later_mono (entails_at.mp h i)
@@ -563,6 +563,15 @@ instance [BIPersistentlyForall PROP] : BIPersistentlyForall (MonPred I PROP) whe
             (pure_intro hΨq)) i).trans
     (BIPersistentlyForall.persistently_sForall_2
       (fun p => ∃ q : MonPred I PROP, Ψ q ∧ q.monPred_at i = p))
+
+@[rocq_alias monPred_bi_persistently_exist]
+instance [BIPersistentlyExist PROP] : BIPersistentlyExist (MonPred I PROP) where
+  persistently_sExists_1 Ψ := entails_at.mpr fun i => by
+    refine (BIPersistentlyExist.persistently_sExists_1 _).trans ?_
+    refine exists_elim fun p => pure_elim_left fun ⟨q, hΨ, hq⟩ => ?_
+    subst hq
+    exact (and_intro (pure_intro hΨ) BIBase.Entails.rfl).trans
+      (MonPred.sExists_at_intro (q := iprop(⌜Ψ q⌝ ∧ <pers> q)) i ⟨q, rfl⟩)
 
 @[rocq_alias monPred_bi_later_contractive]
 instance [BILaterContractive PROP] : BILaterContractive (MonPred I PROP) where
@@ -1044,6 +1053,51 @@ instance fupd_objective [BIFUpdate PROP] (E1 E2 : CoPset) (P : MonPred I PROP) [
     Objective iprop(|={E1,E2}=> P) where
   objective_at i j := BIFUpdate.mono (Objective.objective_at i j)
 
+/-! ### Later credits -/
+
+section LaterCredits
+
+variable [BILaterCredits PROP]
+
+@[rocq_alias monPred_defs.monPred_lc]
+def lc (n : Nat) : MonPred I PROP := MonPred.mk (fun _ => £ n) fun _ => .rfl
+
+#rocq_ignore monPred_defs.monPred_lc_def "Not needed"
+#rocq_ignore monPred_defs.monPred_lc_aux "Not needed"
+#rocq_ignore monPred_defs.monPred_lc_unseal "Not needed"
+#rocq_ignore monPred_lc_unseal "Not needed"
+
+@[rocq_alias monPred_bi_lc]
+instance monPred_bi_lc : BILaterCredits (MonPred I PROP) where
+  lc := MonPred.lc
+  lc_split := ⟨entails_at.mpr fun _ => lc_split.mp, entails_at.mpr fun _ => lc_split.mpr⟩
+  lc_timeless n := ⟨entails_at.mpr fun _ => (lc_timeless n).timeless⟩
+  lc_0_persistent := ⟨entails_at.mpr fun _ => lc_0_persistent.persistent⟩
+  lc_affine n := ⟨entails_at.mpr fun _ => (lc_affine n).affine⟩
+
+#rocq_ignore monPred_lc_mixin "Subsumed by the BILaterCredits instance."
+
+@[rocq_alias monPred_at_lc]
+theorem monPred_at_lc (i : I) (n : Nat) :
+  (lc (PROP := MonPred I PROP) n).monPred_at i ⊣⊢ £ n := .rfl
+
+@[rocq_alias lc_objective]
+instance lc_objective (n : Nat) : Objective (I := I) (PROP := PROP) (£ n) where
+  objective_at _ _ := .rfl
+
+@[rocq_alias monPred_bi_bupd_lc]
+instance monPred_bi_bupd_lc [BIUpdate PROP] [BIBUpdLaterCredits PROP] :
+    BIBUpdLaterCredits (MonPred I PROP) where
+  lc_zero := entails_at.mpr fun _ => lc_zero
+
+@[rocq_alias monPred_bi_fupd_lc]
+instance monPred_bi_fupd_lc [BIFUpdate PROP] [BIFUpdLaterCredits PROP] :
+    BIFUpdLaterCredits (MonPred I PROP) where
+  lc_fupd_elim_later := entails_wand <| wand_intro <|
+    entails_at.mpr fun _ => wand_elim (wand_entails lc_fupd_elim_later)
+
+end LaterCredits
+
 /-! ### The `objectively` modality -/
 
 @[rocq_alias objective_objectively]
@@ -1263,12 +1317,81 @@ instance monPred_subjectively_absorbing (P : MonPred I PROP) [Absorbing P] :
 instance monPred_subjectively_persistent (P : MonPred I PROP) [Persistent P] :
     Persistent iprop(<subj> P) where
   persistent := entails_at.mpr fun _ =>
-    (exists_mono fun _ => Persistent.persistent).trans persistently_exists.mpr
+    (exists_mono fun _ => Persistent.persistent).trans persistently_exists_mpr
 
 @[rocq_alias monPred_subjectively_timeless]
 instance monPred_subjectively_timeless (P : MonPred I PROP) [Timeless P] :
     Timeless iprop(<subj> P) where
   timeless := entails_at.mpr fun _ => Timeless.timeless (P := iprop(∃ j, P.monPred_at j))
+
+@[rocq_alias monPred_subjectively_persistently]
+theorem monPred_subjectively_persistently [BIPersistentlyExist PROP] (P : MonPred I PROP) :
+    <subj> (<pers> P) ⊣⊢ <pers> (<subj> P) := by
+  constructor
+  · exact entails_at.mpr fun _ => persistently_exists_mpr (Ψ := fun j => P.monPred_at j)
+  · exact entails_at.mpr fun _ => (persistently_exists (Ψ := fun j => P.monPred_at j)).mp
+
+@[rocq_alias monPred_subjectively_absorbingly]
+theorem monPred_subjectively_absorbingly (P : MonPred I PROP) :
+    <subj> (<absorb> P) ⊣⊢ <absorb> (<subj> P) := by
+  constructor
+  · exact entails_at.mpr fun _ => (absorbingly_exists (Φ := fun j => P.monPred_at j)).mpr
+  · exact entails_at.mpr fun _ => (absorbingly_exists (Φ := fun j => P.monPred_at j)).mp
+
+@[rocq_alias monPred_subjectively_affinely]
+theorem monPred_subjectively_affinely (P : MonPred I PROP) :
+    <subj> (<affine> P) ⊣⊢ <affine> (<subj> P) := by
+  constructor
+  · exact entails_at.mpr fun _ => (affinely_exists (Φ := fun j => P.monPred_at j)).mpr
+  · exact entails_at.mpr fun _ => (affinely_exists (Φ := fun j => P.monPred_at j)).mp
+
+@[rocq_alias monPred_subjectively_intuitionistically]
+theorem monPred_subjectively_intuitionistically [BIPersistentlyExist PROP] (P : MonPred I PROP) :
+    <subj> (□ P) ⊣⊢ □ (<subj> P) :=
+  (monPred_subjectively_affinely iprop(<pers> P)).trans <|
+    affinely_congr (monPred_subjectively_persistently P)
+
+@[rocq_alias monPred_subjectively_persistently_if]
+theorem monPred_subjectively_persistently_if [BIPersistentlyExist PROP]
+    (p : Bool) (P : MonPred I PROP) :
+    <subj> (<pers>?p P) ⊣⊢ <pers>?p (<subj> P) := by
+  cases p
+  · exact .rfl
+  · exact monPred_subjectively_persistently P
+
+@[rocq_alias monPred_subjectively_absorbingly_if]
+theorem monPred_subjectively_absorbingly_if (p : Bool) (P : MonPred I PROP) :
+    <subj> (<absorb>?p P) ⊣⊢ <absorb>?p (<subj> P) := by
+  cases p
+  · exact .rfl
+  · exact monPred_subjectively_absorbingly P
+
+@[rocq_alias monPred_subjectively_affinely_if]
+theorem monPred_subjectively_affinely_if (p : Bool) (P : MonPred I PROP) :
+    <subj> (<affine>?p P) ⊣⊢ <affine>?p (<subj> P) := by
+  cases p
+  · exact .rfl
+  · exact monPred_subjectively_affinely P
+
+@[rocq_alias monPred_subjectively_intuitionistically_if]
+theorem monPred_subjectively_intuitionistically_if [BIPersistentlyExist PROP]
+    (p : Bool) (P : MonPred I PROP) :
+    <subj> (□?p P) ⊣⊢ □?p (<subj> P) := by
+  cases p
+  · exact .rfl
+  · exact monPred_subjectively_intuitionistically P
+
+@[rocq_alias monPred_subjectively_wand]
+theorem monPred_subjectively_wand (P Q : MonPred I PROP) :
+    ⊢ <subj> P -∗ <obj> (P -∗ <subj> Q) -∗ <subj> Q := by
+  refine entails_wand <| wand_intro <| entails_at.mpr fun i => ?_
+  refine sep_exists_right.mp.trans <| exists_elim fun j => ?_
+  calc
+    _ ⊢ P.monPred_at j ∗ iprop(P -∗ <subj> Q).monPred_at j :=
+        sep_mono_right (forall_elim j)
+    _ ⊢ P.monPred_at j ∗ (P.monPred_at j -∗ iprop(<subj> Q).monPred_at j) :=
+        sep_mono_right (monPred_wand_force j P iprop(<subj> Q))
+    _ ⊢ iprop(<subj> Q).monPred_at i := wand_elim_right
 
 /-! ### Big separating conjunctions -/
 
@@ -1324,6 +1447,12 @@ theorem monPred_at_big_sepS {S α : Type _} [LawfulFiniteSet S α]
     ([∗set] x ∈ X, Φ x).monPred_at i ⊣⊢ [∗set] x ∈ X, (Φ x).monPred_at i :=
   (BigOpS.hom (monPred_at_monoid_sep_homomorphism i) Φ X).to_bi
 
+@[rocq_alias monPred_at_big_sepMS]
+theorem monPred_at_big_sepMS {MS α : Type _} [LawfulFiniteMultiSet MS α]
+    (i : I.car) (Φ : α → MonPred I PROP) (X : MS) :
+    ([∗mset] x ∈ X, Φ x).monPred_at i ⊣⊢ [∗mset] x ∈ X, (Φ x).monPred_at i :=
+  (BigOpMS.hom (monPred_at_monoid_sep_homomorphism i) Φ X).to_bi
+
 @[rocq_alias big_sepL_objective]
 instance big_sepL_objective {α : Type _} (Φ : Nat → α → MonPred I PROP) (l : List α)
     [∀ k x, Objective (Φ k x)] : Objective ([∗list] k ↦ x ∈ l, Φ k x) where
@@ -1348,6 +1477,13 @@ instance big_sepS_objective {S α : Type _} [LawfulFiniteSet S α] (Φ : α → 
     _ ⊢ [∗set] x ∈ X, (Φ x).monPred_at i := (monPred_at_big_sepS i Φ X).mp
     _ ⊢ [∗set] x ∈ X, (Φ x).monPred_at j := bigSepS_mono fun _ => Objective.objective_at i j
     _ ⊢ ([∗set] x ∈ X, Φ x).monPred_at j := (monPred_at_big_sepS j Φ X).mpr
+
+@[rocq_alias big_sepMS_objective]
+instance big_sepMS_objective {MS α : Type _} [LawfulFiniteMultiSet MS α]
+    (Φ : α → MonPred I PROP) (X : MS) [∀ x, Objective (Φ x)] :
+    Objective (iprop([∗mset] x ∈ X, Φ x)) where
+  objective_at i j := (monPred_at_big_sepMS i Φ X).mp.trans <|
+    (bigSepMS_mono fun _ => Objective.objective_at i j).trans (monPred_at_big_sepMS j Φ X).mpr
 
 /-! #### `objectively` over big separating conjunctions -/
 
@@ -1414,21 +1550,6 @@ theorem monPred_objectively_big_sepS {bot : I.car} [BiIndexBottom I bot] {S α :
     <obj> ([∗set] x ∈ X, Φ x) ⊣⊢ [∗set] x ∈ X, <obj> (Φ x) :=
   BIBase.BiEntails.of_eq
     (Iris.Algebra.BigOpS.hom (monPred_objectively_monoid_sep_homomorphism (bot := bot)) Φ X)
-
-@[rocq_alias monPred_at_big_sepMS]
-theorem monPred_at_big_sepMS {MS α} [LawfulFiniteMultiSet MS α]
-    (i : I.car) (Φ : α → MonPred I PROP) (X : MS) :
-    ([∗mset] y ∈ X, Φ y).monPred_at i ⊣⊢ [∗mset] y ∈ X, (Φ y).monPred_at i :=
-  (BigOpMS.hom (monPred_at_monoid_sep_homomorphism i) Φ X).to_bi
-
-@[rocq_alias big_sepMS_objective]
-instance big_sepMS_objective {MS α} [LawfulFiniteMultiSet MS α]
-    (Φ : α → MonPred I PROP) (X : MS) [∀ y, Objective (Φ y)] :
-    Objective ([∗mset] y ∈ X, Φ y) where
-  objective_at i j := calc
-    _ ⊢ [∗mset] y ∈ X, (Φ y).monPred_at i := (monPred_at_big_sepMS i Φ X).mp
-    _ ⊢ [∗mset] x ∈ X, (Φ x).monPred_at j := bigSepMS_mono fun _ => Objective.objective_at i j
-    _ ⊢ ([∗mset] y ∈ X, Φ y).monPred_at j := (monPred_at_big_sepMS j Φ X).mpr
 
 @[rocq_alias monPred_objectively_big_sepMS_entails]
 theorem monPred_objectively_big_sepMS_entails {MS α} [LawfulFiniteMultiSet MS α]
@@ -1550,9 +1671,9 @@ theorem monPred_at_internal_eq {A : Type _} [OFE A] (i : I.car) (a b : A) :
 @[rocq_alias monPred_at_plainly]
 theorem monPred_at_plainly (i : I.car) (P : MonPred I PROP) :
     iprop(■ P).monPred_at i ⊣⊢ ∀ j, ■ (P.monPred_at j) := by
-  show (SiPure.siPure (SiEmpValid.siEmpValid P) : MonPred I PROP).monPred_at i ⊣⊢
+  change (SiPure.siPure (SiEmpValid.siEmpValid P) : MonPred I PROP).monPred_at i ⊣⊢
     ∀ j, ■ (P.monPred_at j)
-  show iprop(<si_pure> (SiEmpValid.siEmpValid iprop(∀ j, P.monPred_at j))) ⊣⊢
+  change iprop(<si_pure> (SiEmpValid.siEmpValid iprop(∀ j, P.monPred_at j))) ⊣⊢
     ∀ j, ■ (P.monPred_at j)
   calc iprop(<si_pure> (SiEmpValid.siEmpValid iprop(∀ j, P.monPred_at j)))
     _ ⊣⊢ <si_pure> (∀ j, <si_emp_valid> P.monPred_at j) := siPure_mono_bi siEmpValid_forall

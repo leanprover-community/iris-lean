@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Fernando Leal. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Fernando Leal, Klaus Kraßnitzer
 -/
@@ -104,10 +104,10 @@ public meta partial def fill (K : Q(List ECtxItem)) (e : Q(Exp)) : MetaM Q(Exp) 
   | ~q($Ki :: $K) => do
     fill K (←fillItem e Ki)
 
-public meta partial def fillQ (K: Q(List ECtxItem)) (e : Q(Exp)) : MetaM ((res : Q(Exp)) × PLift ($res =Q ProgramLogic.fill $K $e)):=
+public meta partial def fillQ (K : Q(List ECtxItem)) (e : Q(Exp)) : MetaM ((res : Q(Exp)) × PLift ($res =Q ProgramLogic.fill $K $e)) :=
   return ⟨←fill K e , .up ⟨⟩⟩
 
-meta def quoteList {α : Q(Type u)}: List Q($α) → Q(List $α)
+meta def quoteList {α : Q(Type u)} : List Q($α) → Q(List $α)
   | [] => q([])
   | x :: xs => q($x :: $(quoteList xs))
 
@@ -119,7 +119,7 @@ structure ECtxResultOf (e : Q(Exp)) (α : Type) where unsafeMk ::
   heq : ProgramLogic.fill $K $e' =Q $e := ⟨⟩
 
 /-- Given an expression `ogE`, finds the *outermost* evaluation context `K` and
-    corresponding expression `e'` such that `K[e'] = e` and `pred K e'` does 
+    corresponding expression `e'` such that `K[e'] = e` and `pred K e'` does
     not fail. This corresponds to `reshape_expr` in Rocq. -/
 public meta partial def findECtx {α : Type _} (ogE : Q(Exp))
     (pred : Q(List ECtxItem) → Q(Exp) → ProofModeM α) :
@@ -134,7 +134,7 @@ where
     go e' (Ki :: acc)
 
 /-- Given an expression `ogE`, finds the *innermost* evaluation context `K` and
-    corresponding expression `e'` such that `K[e'] = e` and `pred K e'` does 
+    corresponding expression `e'` such that `K[e'] = e` and `pred K e'` does
     not fail -/
 public meta partial def findECtxRev {α : Type _} (ogE : Q(Exp))
     (pred : Q(List ECtxItem) → Q(Exp) → ProofModeM α) :
@@ -146,5 +146,9 @@ where
   go (e' : Q(Exp)) (K : Q(List ECtxItem)) : ProofModeM (Option (ECtxResultOf ogE α)) := do
     if let some a ← observing? <| pred K e' then
       return some {result := a, K, e'}
-    let_expr List.cons Ki K := K | return none
+    let_expr List.cons _ Ki K := K | return none
     go (← fillItem e' Ki) K
+
+end HeapLang
+
+end Iris

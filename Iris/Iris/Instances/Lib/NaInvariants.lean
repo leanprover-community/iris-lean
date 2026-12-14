@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Markus de Medeiros
 -/
@@ -15,9 +15,13 @@ public import Iris.Std.CoPset
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris
 
-open BI CMRA OFE Iris Std LawfulSet DisjointLeibnizSet COFE ProofMode
+open BI ORA OFE Iris Iris.Std LawfulSet DisjointLeibnizSet COFE ProofMode
+
+local bi (IProp GF)
 
 abbrev NaInvF : OFunctorPre :=
   ProdOF (constOF CoPsetDisjL) (constOF (DisjointLeibnizSet PosSet))
@@ -42,7 +46,7 @@ instance coreId_valid_empty_empty : CoreId ((valid (∅ : CoPset), valid (∅ : 
 
 instance isUnit_valid_empty_empty : IsUnit ((valid (∅ : CoPset), valid (∅ : PosSet))) where
   unit_valid := ⟨trivial, trivial⟩
-  unit_left_id := Prod.ext CMRA.ucmra_unit_left_id CMRA.ucmra_unit_left_id
+  unit_left_id := Prod.ext ucmra_unit_left_id ucmra_unit_left_id
   pcore_unit := coreId_valid_empty_empty.core_id
 
 namespace NonAtomicInvariant
@@ -111,7 +115,7 @@ nonrec theorem inv_iff {p : NaInvPoolName} {N : Namespace} {P Q : IProp GF} :
     · iright; iassumption
 
 @[rocq_alias na_alloc]
-theorem alloc : ⊢@{IProp GF} |==> ∃ p : NaInvPoolName, own p ⊤ :=
+theorem alloc : ⊢ |==> ∃ p : NaInvPoolName, own p ⊤ :=
   iOwn_alloc (E := W.inv) (.valid (⊤ : CoPset), .valid (∅ : PosSet)) ⟨trivial, trivial⟩
 
 @[rocq_alias na_own_disjoint]
@@ -131,7 +135,7 @@ theorem own_union {p : NaInvPoolName} {E1 E2 : CoPset} (Hdisj : E1 ## E2) :
     own (GF := GF) p (E1 ∪ E2) ⊣⊢ own p E1 ∗ own p E2 := by
   refine .trans ?_ iOwn_op
   refine (congrArg (iOwn (E := W.inv) p) ?_).to_bi
-  refine .symm (OFE.equiv_prod_ext (disj_op_union Hdisj) ?_)
+  refine .symm (Prod.ext (disj_op_union Hdisj) ?_)
   exact (disj_op_union disjoint_empty_left).trans (by simp)
 
 @[rocq_alias na_own_acc]
@@ -146,7 +150,7 @@ theorem own_acc {E2 E1 : CoPset} {tid : NaInvPoolName} (Hsub : E2 ⊆ E1) :
   isplitl [H1] <;> iassumption
 
 @[rocq_alias na_own_empty]
-theorem own_empty (p : NaInvPoolName) : ⊢@{IProp GF} |==> own p ∅ := iOwn_unit (E := W.inv)
+theorem own_empty (p : NaInvPoolName) : ⊢ |==> own p ∅ := iOwn_unit (E := W.inv)
 
 @[rocq_alias na_inv_alloc]
 nonrec theorem inv_alloc {p : NaInvPoolName} {E : CoPset} {N : Namespace} {P : IProp GF} :
@@ -231,7 +235,7 @@ set_option synthInstance.checkSynthOrder false in
 instance intoAcc_na (p : NaInvPoolName) (E F : CoPset) (N : Namespace) (P : IProp GF) :
     IntoAcc (X := Unit) (inv p N P) (↑N ⊆ E ∧ ↑N ⊆ F) (own p F) (fupd E E) (fupd E E)
     (fun _ => iprop(▷ P ∗ own p (F \ ↑N))) (fun _ => iprop(▷ P ∗ own p (F \ ↑N)))
-              (λ _ => some (own p F)) where
+              (fun _ => some (own p F)) where
   into_acc := by
     dsimp only [accessor, Option.getD]
     intro ⟨hE, hF⟩

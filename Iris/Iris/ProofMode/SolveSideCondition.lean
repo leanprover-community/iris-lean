@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Alvin Tang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alvin Tang
 -/
@@ -83,3 +83,7 @@ def solveTCSideCondition : SynthTactic := fun e => do
   | none => s.restore; return .continue
 
 end
+
+end ProofMode
+
+end Iris

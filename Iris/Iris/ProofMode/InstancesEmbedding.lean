@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Alvin Tang. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Alvin Tang
 -/
@@ -10,6 +10,8 @@ public import Iris.ProofMode.Classes
 public import Iris.ProofMode.ModalityInstances
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Iris.ProofMode
 open BI
@@ -69,8 +71,7 @@ instance intoEmbed_embed (P : PROP1) : IntoEmbed (PROP1 := PROP1) (PROP2 := PROP
   into_embed := .rfl
 
 @[rocq_alias into_embed_affinely]
-instance intoEmbed_affinely [BIUpdate PROP1] [BIUpdate PROP2]
-    [BiEmbedBUpd PROP1 PROP2] (P : PROP2) (Q : PROP1) [inst : IntoEmbed P Q] :
+instance intoEmbed_affinely (P : PROP2) (Q : PROP1) [inst : IntoEmbed P Q] :
     IntoEmbed iprop(<affine> P) iprop(<affine> Q) where
   into_embed := (affinely_mono inst.into_embed).trans <| embed_affinely_2 Q
 
@@ -377,3 +378,7 @@ instance addModal_embed_fupd_goal (E1 E2 : CoPset) (P P' : PROP2) (Q : PROP1)
     _ ⊢ ⎡|={E1, E2}=> Q⎤        := (embed_fupd E1 E2 Q).mpr
 
 end BiEmbedFUpd
+
+end ProofMode
+
+end Iris

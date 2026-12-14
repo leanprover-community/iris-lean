@@ -1,11 +1,10 @@
 /-
-Copyright (c) 2026 Zongyuan Liu, Markus de Medeiros. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Zongyuan Liu, Markus de Medeiros
 -/
 module
 
-import Batteries.Data.List.Perm
 import Iris.Std.FromMathlib
 public import Iris.Std.GenSets
 
@@ -160,7 +159,7 @@ instance : SDiff (M V) := ⟨difference⟩
 /-- Two PartialMaps are pointwise equivalent. -/
 @[simp] def equiv (m1 m2 : M V) : Prop := ∀ k, get? m1 k = get? m2 k
 
-@[simp,refl]
+@[simp, refl]
 theorem equiv.refl : ∀ a : M V, equiv a a := by simp only [equiv, implies_true]
 
 instance instEquivRefl : Std.Refl (@equiv K V M _) where
@@ -858,10 +857,14 @@ theorem zipWith_delete {f : V → V' → V''} {m₁ : M V} {m₂ : M V'} {k : K}
     simp [get?_zipWith, get?_delete_eq rfl]
   · simp [get?_zipWith, get?_delete_ne h]
 
-theorem zipWith_comm {f : V → V' → V''} {m₁ : M V} {m₂ : M V'} :
-    (∀ v v', f v v' = f v v') →
-    zipWith f m₁ m₂ = zipWith f m₁ m₂ :=
-  fun _ => rfl
+theorem zipWith_comm {f : V → V → V'} {m₁ m₂ : M V} :
+    (∀ v₁ v₂, f v₁ v₂ = f v₂ v₁) →
+    zipWith f m₁ m₂ = zipWith f m₂ m₁ := by
+  intro hcomm
+  apply equiv_iff_eq.mp
+  intro k
+  simp only [get?_zipWith]
+  cases get? m₁ k <;> cases get? m₂ k <;> simp [hcomm]
 
 -- -- FIXME: universe issue
 -- theorem zip_comm {m₁ : M V} {m₂ : M V'} :
@@ -1224,7 +1227,7 @@ theorem toList_insert_delete {m : M V} {k : K} {v : V} :
   · simp [LawfulPartialMap.get?_insert_eq h]
   · simp [LawfulPartialMap.get?_insert_ne h, LawfulPartialMap.get?_delete_ne h]
 
-theorem toList_map {f : V → V'} {m : M V}  :
+theorem toList_map {f : V → V'} {m : M V} :
     (toList (PartialMap.map f m)).Perm
       ((toList m).map (fun kv => (kv.1, f kv.2))) := by
   refine (List.perm_ext_iff_of_nodup nodup_toList ?_).mpr fun ⟨k, v⟩ => ⟨?_, ?_⟩
@@ -1347,7 +1350,7 @@ theorem toList_map_seq {V : Type _} {start : Nat} {l : List V} :
 
 theorem map_seq_cons {V : Type _} {start : Nat} {v : V} {l : List V} :
     map_seq (M := M') start (v :: l) = insert (map_seq (start + 1) l) start v := by
-  show ofList ((v :: l).mapIdx fun i x => (start + i, x)) = _
+  change ofList ((v :: l).mapIdx fun i x => (start + i, x)) = _
   rw [List.mapIdx_cons]
   simp only [Nat.add_zero]
   rw [ofList_cons]

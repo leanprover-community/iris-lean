@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Michael Sammler. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Michael Sammler, Alvin Tang
 -/
@@ -25,6 +25,8 @@ register_option iris.frame.instantiateExists : Bool := {
 end
 
 @[expose] public section
+
+local stepindex Nat
 
 namespace Iris.ProofMode
 open Qq Iris.BI Iris.Std
@@ -86,6 +88,12 @@ instance frame_here_pure [BI PROP] {a : Bool} {φ : Prop} {Q : PROP}
         _ ⊢ <affine>?a ⌜φ⌝ := affinely_affinelyIf
         _ ⊢ Q              := h1.1
 
+/-- Split a pure conjunction in the goal, so that each conjunct can be framed separately. -/
+@[ipm_backtrack]
+instance (priority := low) frame_pure_and [BI PROP] p (R Q : PROP) {φ1 φ2 : Prop}
+    [h : Frame p R iprop(⌜φ1⌝ ∧ ⌜φ2⌝) Q] : Frame p R iprop(⌜φ1 ∧ φ2⌝) Q where
+  frame := h.frame.trans pure_and.1
+
 @[ipm_backtrack, rocq_alias frame_wand]
 instance frame_wand [BI PROP] p (R P1 P2 Q2 : PROP)
     [h : FrameInstantiateExistDisabled p R P2 Q2] :
@@ -145,7 +153,7 @@ instance frame_persistently [BI PROP] (R P Q Q' : PROP)
 instance frame_forall {α} [BI PROP] p R (Φ Ψ : α → PROP)
     [h : ∀ a, FrameInstantiateExistDisabled p R (Φ a) (Ψ a)] :
     Frame p R iprop(∀ x, Φ x) iprop(∀ x, Ψ x) where
-  frame := forall_intro λ a =>
+  frame := forall_intro fun a =>
     (sep_mono_right (forall_elim a)).trans (h a).frame_instantiatiate_exist_disabled.frame
 
 @[ipm_backtrack, rocq_alias frame_impl_persistent]
@@ -291,6 +299,12 @@ instance frame_tforall {TT : Tele} [BI PROP] p (R : PROP) (Φ Ψ : TT.Arg → PR
     exact (sep_mono_right <| (tforall_forall Ψ).mp.trans <| forall_elim x).trans
       (h x).frame_instantiatiate_exist_disabled.frame
 
+/-- Framing the element of a singleton list leaves no `[∗list] _ ∈ []` behind. -/
+instance (priority := high) frame_bigSepL_singleton [BI PROP] {A} p (Φ : Nat → A → PROP)
+    (R Q : PROP) (x : A) [h : Frame p R (Φ 0 x) Q] :
+    Frame p R ([∗list] k ↦ y ∈ [x], Φ k y) Q where
+  frame := h.frame.trans BigSepL.bigSepL_singleton.mpr
+
 @[ipm_backtrack, rocq_alias frame_big_sepL_cons]
 instance frame_bigSepL_cons [BI PROP] {A} p (Φ : Nat → A → PROP)
     (R Q : PROP) (l : List A) (x : A) (l' : List A)
@@ -344,7 +358,7 @@ instance frame_bigSepMS_disjUnion [BI PROP] {MS A}
     Frame p R iprop([∗mset] y ∈ X, Φ y) Q where
   frame := hd.is_disj_union ▸ hf.frame.trans BigSepMS.bigSepMS_disjUnion.mpr
 
-section tactic_theorems
+section TacticTheorems
 
 @[rocq_alias maybe_frame_default_persistent]
 theorem maybeFrame_default_persistent [BI PROP] (R P : PROP) :
@@ -353,7 +367,7 @@ theorem maybeFrame_default_persistent [BI PROP] (R P : PROP) :
 
 @[rocq_alias maybe_frame_default]
 theorem maybeFrame_default [BI PROP] (R P : PROP)
-  [h : TCOr (Affine R) (Absorbing P)]:
+  [h : TCOr (Affine R) (Absorbing P)] :
   Frame false R P P where
   frame := by simp only [intuitionisticallyIf_false']; exact sep_elim_right
 
@@ -415,10 +429,10 @@ theorem frame_exist_no_instantiate [BI PROP] {α} (p : Bool) (R : PROP) (Φ Ψ :
   frame := sep_exists_left.mp.trans <|
     exists_elim <| fun a => (inst a).frame.trans <| exists_intro a
 
-end tactic_theorems
+end TacticTheorems
 
-meta section tactics
-open Lean Elab Meta Std
+meta section Tactics
+open Lean Elab Meta Iris.Std
 
 def frameInstantiateExistsEnabled : MetaM Bool := do
   return iris.frame.instantiateExists.get (← getOptions)
@@ -430,7 +444,7 @@ theorem frameInstantiateExistsDisabled_of [BI PROP] {p} {R P Q : PROP} (h : Fram
     FrameInstantiateExistDisabled p R P Q := ⟨h⟩
 
 @[ipm_tactic_instance FrameInstantiateExistDisabled _ _ _ _]
-def frameNoInstantiateExist : SynthTactic := λ e => do
+def frameNoInstantiateExist : SynthTactic := fun e => do
   let_expr FrameInstantiateExistDisabled prop bi p R P G := e | return .continue
   have u := e.getAppFn.constLevels![0]!
   have prop : Q(Type u) := prop
@@ -462,7 +476,7 @@ def maybeFrame {prop : Q(Type u)} {bi : Q(BI $prop)} (p : Q(Bool))
     return some (q(maybeFrame_default $R $P))
 
 @[ipm_tactic_instance Frame _ _ iprop(_ ∗ _) _]
-def frameSep : SynthTactic := λ e => do
+def frameSep : SynthTactic := fun e => do
   let_expr Frame prop bi p R P _ := e | return .continue
   have u := e.getAppFn.constLevels![0]!
   have prop : Q(Type u) := prop
@@ -496,7 +510,7 @@ def frameSep : SynthTactic := λ e => do
     return .success q(frame_sep_right $p $R $P1 $P2 $Q2 $Q')
 
 @[ipm_tactic_instance Frame _ _ iprop(_ ∧ _) _]
-def frameAnd : SynthTactic := λ e => do
+def frameAnd : SynthTactic := fun e => do
   let_expr Frame prop bi p R P _ := e | return .continue
   have u := e.getAppFn.constLevels![0]!
   have prop : Q(Type u) := prop
@@ -524,7 +538,7 @@ def isBITrue (e : Expr) : Bool :=
   true
 
 @[ipm_tactic_instance Frame _ _ iprop(_ ∨ _) _]
-def frameOr : SynthTactic := λ e => do
+def frameOr : SynthTactic := fun e => do
   let_expr Frame prop bi p R P _ := e | return .continue
   have u := e.getAppFn.constLevels![0]!
   have prop : Q(Type u) := prop
@@ -557,7 +571,7 @@ def frameOr : SynthTactic := λ e => do
   return .continue
 
 @[ipm_tactic_instance Frame _ _ iprop(∃ _, _) _]
-def frameExist : SynthTactic := λ e => do
+def frameExist : SynthTactic := fun e => do
   let_expr Frame prop bi p R P _ := e | return .continue
   have u := e.getAppFn.constLevels![0]!
   have prop : Q(Type u) := prop
@@ -585,7 +599,7 @@ def frameExist : SynthTactic := λ e => do
       framing did not instantiate the existential quantifer or since the instiation of existentials
       was disabled. The `withConfig` is necessary to disable stuck defEq exceptions.
     -/
-    if ← withTransparency .none <| withConfig (λ _ => {}) (isDefEq (← instantiateMVars a) c) then
+    if ← withTransparency .none <| withConfig (fun _ => {}) (isDefEq (← instantiateMVars a) c) then
       return some (none, ← mkLambdaFVars #[c] (← instantiateMVars G),
                           ← mkLambdaFVars #[c] (← instantiateMVars inst))
     else
@@ -608,3 +622,9 @@ def frameExist : SynthTactic := λ e => do
 #rocq_ignore GatherEvarsEq
   "Rocq-specific telescope infrastructure not needed in the Lean metaprogram"
 #rocq_ignore TCCbnTele "Rocq-specific telescope infrastructure not needed in the Lean metaprogram"
+
+end Tactics
+
+end ProofMode
+
+end Iris

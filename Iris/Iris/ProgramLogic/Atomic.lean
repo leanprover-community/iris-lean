@@ -1,7 +1,6 @@
 /-
-Copyright (c) 2026. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors:
 -/
 module
 
@@ -14,7 +13,7 @@ public import Iris.ProgramLogic.WeakestPre
 /-!  # Logically atomic Hoare triples -/
 
 namespace Iris
-open ProgramLogic Language Language.Notation Std Std.LawfulSet BI ProofMode
+open ProgramLogic Language Language.Notation Iris.Std Std.LawfulSet BI ProofMode
 
 section definition
 
@@ -216,12 +215,12 @@ theorem atomic_seq_wp_atomic [Atomic .WeaklyAtomic e] :
 
 /-- Sequential triples with a persistent precondition and no initial quantifier are atomic. -/
 @[rocq_alias persistent_seq_wp_atomic]
-theorem persistent_seq_wp_atomic {α : Tele.Arg .nil → IProp GF}
-    {β : Tele.Arg .nil → TB.Arg → IProp GF}
-    {POST : Tele.Arg .nil → TB.Arg → TP.Arg → Option (IProp GF)}
-    {f : Tele.Arg .nil → TB.Arg → TP.Arg → Val} [Persistent (α .nil)] :
-    (∀ Φ, α .nil -∗
-      (∀.. y, β .nil y -∗ ∀.. z, POST .nil y z -∗? Φ (f .nil y z)) -∗ WP e {{ Φ }}) ⊢
+theorem persistent_seq_wp_atomic {α : ⟦tele⟧ → IProp GF}
+    {β : ⟦tele⟧ → TB.Arg → IProp GF}
+    {POST : ⟦tele⟧ → TB.Arg → TP.Arg → Option (IProp GF)}
+    {f : ⟦tele⟧ → TB.Arg → TP.Arg → Val} [Persistent (α ⟦tele_arg⟧)] :
+    (∀ Φ, α ⟦tele_arg⟧ -∗
+      (∀.. y, β ⟦tele_arg⟧ y -∗ ∀.. z, POST ⟦tele_arg⟧ y z -∗? Φ (f ⟦tele_arg⟧ y z)) -∗ WP e {{ Φ }}) ⊢
     atomic_wp e E α β POST f := by
   iunfold atomic_wp
   iintro Hwp %Φ HΦ
@@ -233,7 +232,7 @@ theorem persistent_seq_wp_atomic {α : Tele.Arg .nil → IProp GF}
   iintro !> %y Hβ %z Hpost
   imod HΦ with ⟨%⟨⟩, -, -, Hclose⟩
   imod Hclose $$ Hβ with HΦ
-  isimp only [Tele.app_bind] at HΦ
+  isimp only [Tele.lam, Tele.app, Tele.bind, Tele.app_bind] at HΦ
   iapply HΦ $$ Hpost
 
 @[rocq_alias atomic_wp_mask_weaken]

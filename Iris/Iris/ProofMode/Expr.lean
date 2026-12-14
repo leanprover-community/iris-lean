@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2022 Lars König. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Lars König, Mario Carneiro, Michael Sammler, Yunsong Yang
 -/
@@ -31,7 +31,7 @@ the named hypothesis.
 `IrisHyp` should be only inserted at the outermost level of Iris hypotheses.
 See https://github.com/leanprover-community/iris-lean/issues/469
 -/
-@[expose, reducible] public def IrisHyp {α : Sort u} (x : α) : α := x
+abbrev IrisHyp {α : Sort u} (x : α) : α := x
 
 structure IVarId where
   name : Name
@@ -202,7 +202,7 @@ partial def Hyps.findM? [Monad m] {prop : Q(Type u)} {bi : Q(BI $prop)}
     | some res => return some res
     | none => lhs.findM? p
 
-partial def Hyps.getDecl? {u prop bi} (ivar : IVarId) {s}:
+partial def Hyps.getDecl? {u prop bi} (ivar : IVarId) {s} :
     @Hyps u prop bi s → Option (Name × IVarId × Q(Bool) × Q($prop))
   | .emp _ => none
   | .hyp _ name ivar' p ty _ => if ivar == ivar' then (name, ivar, p, ty) else none
@@ -211,17 +211,34 @@ partial def Hyps.getDecl? {u prop bi} (ivar : IVarId) {s}:
 def Hyps.getUserName? {u prop bi} (ivar : IVarId) (h : @Hyps u prop bi s) : Option Name :=
   h.getDecl? ivar |>.map (·.1)
 
-partial def Hyps.spatialIVarIds {u prop bi} :
-    ∀ {s}, @Hyps u prop bi s → List IVarId
-  | _, .emp _ => []
-  | _, .hyp _ _ ivar p _ _ => if isTrue p then [] else [ivar]
-  | _, .sep _ _ _ _ lhs rhs => lhs.spatialIVarIds ++ rhs.spatialIVarIds
+/-- Indicates whether hypotheses should be in the same order as in the context or in reverse. -/
+inductive HypsOrder where
+  | topToBottom
+  | bottomToTop
 
-partial def Hyps.intuitionisticIVarIds {u prop bi} :
-    ∀ {s}, @Hyps u prop bi s → List IVarId
-  | _, .emp _ => []
-  | _, .hyp _ _ ivar p _ _ => if isTrue p then [ivar] else []
-  | _, .sep _ _ _ _ lhs rhs => lhs.intuitionisticIVarIds ++ rhs.intuitionisticIVarIds
+partial def Hyps.spatialIVarIds {u prop bi} {s} (hyps : @Hyps u prop bi s) (le : HypsOrder) :
+    List IVarId :=
+  spatialIVarIdsAux hyps le []
+where
+  spatialIVarIdsAux : ∀ {s}, @Hyps u prop bi s → HypsOrder → List IVarId → List IVarId
+  | _, .emp _, _, acc => acc
+  | _, .hyp _ _ ivar p _ _, _, acc => if isTrue p then acc else ivar :: acc
+  | _, .sep _ _ _ _ lhs rhs, .topToBottom, acc =>
+    spatialIVarIdsAux lhs .topToBottom (spatialIVarIdsAux rhs .topToBottom acc)
+  | _, .sep _ _ _ _ lhs rhs, .bottomToTop, acc =>
+    spatialIVarIdsAux rhs .bottomToTop (spatialIVarIdsAux lhs .bottomToTop acc)
+
+partial def Hyps.intuitionisticIVarIds {u prop bi} {s} (hyps : @Hyps u prop bi s)
+    (le : HypsOrder) : List IVarId :=
+  intuitionisticIVarIdsAux hyps le []
+where
+  intuitionisticIVarIdsAux : ∀ {s}, @Hyps u prop bi s → HypsOrder → List IVarId → List IVarId
+  | _, .emp _, _, acc => acc
+  | _, .hyp _ _ ivar p _ _, _, acc => if isTrue p then ivar :: acc else acc
+  | _, .sep _ _ _ _ lhs rhs, .topToBottom, acc =>
+    intuitionisticIVarIdsAux lhs .topToBottom (intuitionisticIVarIdsAux rhs .topToBottom acc)
+  | _, .sep _ _ _ _ lhs rhs, .bottomToTop, acc =>
+    intuitionisticIVarIdsAux rhs .bottomToTop (intuitionisticIVarIdsAux lhs .bottomToTop acc)
 
 /--
   Given any hypotheses `hyps` representing `e`, filter in all spatial hypotheses
@@ -428,7 +445,7 @@ def Hyps.removeCore : ∀ {e}, Hyps bi e → m (RemoveHypCore bi e α)
         return .main a ⟨_, hyps', out, out', p, h, q(remove_left $pf)⟩
       | .none => pure .none
 
-def Hyps.removeG [Monad m] {prop : Q(Type u)} {bi : Q(BI $prop)} {e : Q(Prop)}
+def Hyps.removeG [Monad m] {prop : Q(Type u)} {bi : Q(BI $prop)} {e : Q($prop)}
     (rp : Bool) (hyps : Hyps bi e)
     (check : Name → IVarId → Q(Bool) → Q($prop) → m (Option α)) :
     m (Option (α × RemoveHyp bi e)) := do
@@ -672,3 +689,7 @@ def Hyps.buildIntuitionisticProof {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
     let pfL ← buildIntuitionisticProof lhs
     let pfR ← buildIntuitionisticProof rhs
     some q((sep_mono $pfL $pfR).trans intuitionistically_sep_mpr)
+
+end ProofMode
+
+end Iris

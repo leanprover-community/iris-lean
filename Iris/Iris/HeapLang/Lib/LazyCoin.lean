@@ -1,3 +1,7 @@
+/-
+Copyright (c) The Iris-Lean Contributors
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Iris.HeapLang
@@ -102,3 +106,9 @@ theorem readCoin.spec (cp : Val) (b : Bool) :
     simp only [prophecyToBool_of_bool]
     iapply K
     iframe; itrivial
+
+end Proofs
+
+end HeapLang
+
+end Iris

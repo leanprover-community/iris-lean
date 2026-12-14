@@ -1,3 +1,7 @@
+/-
+Copyright (c) The Iris-Lean Contributors
+Released under Apache 2.0 license as described in the file LICENSE.
+-/
 module
 
 public import Iris.ProgramLogic.WeakestPre
@@ -10,6 +14,7 @@ namespace Iris.HeapLang
 public section
 
 variable [HeapLangGS hlc GF]
+local bi (IProp GF)
 
 @[rocq_alias heap_lang.nondet_bool]
 def nondetBool := hl_val% λ _,
@@ -21,7 +26,7 @@ def nondetBool := hl_val% λ _,
 
 @[rocq_alias heap_lang.nondet_bool_spec]
 theorem nondetBool.spec :
-    {{ (True : IProp GF) }} hl(&nondetBool #()) {{ (b : Bool), RET hl_val(#b); True }} := by
+    {{ True }} hl(&nondetBool #()) {{ (b : Bool), RET hl_val(#b); True }} := by
   iintro %Φ - K
   unfold nondetBool
   wp_alloc l with Hl
@@ -36,3 +41,9 @@ theorem nondetBool.spec :
   · iinv Hinv with >⟨%b, Hl⟩
     wp_store
     iframe
+
+end
+
+end HeapLang
+
+end Iris

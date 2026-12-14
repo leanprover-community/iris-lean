@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Fernando Leal, Klaus Kraßnitzer. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Fernando Leal, Klaus Kraßnitzer
 -/
@@ -876,3 +876,7 @@ example : ⊢@{IProp GF} WP hl(if #true then #1 else #2) {{ v, ⌜v = hl_val(#1)
 end wp_match
 
 end pure_tactics
+
+end HeapLang
+
+end Iris

@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Michael Sammler. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Michael Sammler, Yunsong Yang, Alvin Tang
 -/
@@ -320,3 +320,7 @@ instance fromForall_stepFupd E1 E2 (P : PROP) (Φ : α → PROP)
   from_forall := (step_fupd_plain_forall inst.sidecondition).mpr.trans (step_fupd_mono h.from_forall)
 
 end SBIFancyUpdate
+
+end ProofMode
+
+end Iris

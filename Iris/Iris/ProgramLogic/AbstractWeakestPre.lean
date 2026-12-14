@@ -1,6 +1,7 @@
 /-
-Copyright (c) 2026 Markus de Medeiros. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
+Authors: Markus de Medeiros
 -/
 module
 
@@ -17,7 +18,9 @@ public import Iris.ProgramLogic.WeakestPre
 
 namespace Iris
 
-open ProgramLogic Language Language.Notation Std
+open ProgramLogic Language Language.Notation Iris.Std
+
+local bi (IProp GF)
 
 @[expose] public section
 
@@ -52,12 +55,11 @@ end AbstractWP
 
 noncomputable section EctxLanguage
 
-open Classical
-
 variable {Expr State Obs Val Ectx : Type _} [EctxLanguage Expr Ectx State Obs Val]
 variable {GF : BundledGFunctors} {HLC : HasLC} [IrisGS_gen HLC Expr GF]
 variable {wp : AbstractWP Expr Val GF} [IWP : BindAbstractWP wp]
 
+open Classical in
 theorem inv_open_maybe_ectxlang {e : Expr} {E₁ E₂ : CoPset} {Φ : Val → IProp GF}
     (Hsub : E₂ ⊆ E₁) (Hred : ∃ σ, PrimStep.Reducible (e, σ)) :
     (|={E₁, E₂}=>
@@ -168,14 +170,14 @@ theorem wp_inv_open_maybe_of_not_val {e : Expr} {E₁ E₂ : CoPset} {Φ : Val �
     simp only [wp.pre, coe_of_toVal_eq_some He', Hnv]
     itrivial
   · dsimp only
-    iintro %σ %n %κ %κs %n₂ Hσ
+    iintro %σ %n %κ %n₂ Hσ
     imod Hwp $$ Hσ with ⟨%Hred, Hc⟩
     imodintro
     have aux := Context.reducible_fill K Hred
     iframe %aux; clear aux
-    iintro %e₂ %σ₂ %efs %H Hlc
+    iintro %e₂ %σ₂ %efs %κ %κs' %Hsplit %H Hlc
     obtain ⟨e₂, rfl, Hprim⟩ := Context.primStep_fill_inv (toVal_none_of_reducible Hred) H
-    ispecialize Hc $$ %e₂ %σ₂ %efs %Hprim Hlc
+    ispecialize Hc $$ %e₂ %σ₂ %efs %κ %κs' %Hsplit %Hprim Hlc
     iapply step_fupdN_mono $$ Hc
     iintro Hc
     imod Hc with ⟨Hst, Hwp, $⟩
@@ -183,8 +185,7 @@ theorem wp_inv_open_maybe_of_not_val {e : Expr} {E₁ E₂ : CoPset} {Φ : Val �
     icases wp_unfold $$ Hwp with Hwp
     unfold wp.pre
     rcases He₂' : toVal e₂ with (_|v₂) <;> dsimp only
-    · imod Hwp $$ %_ %_ %κs %.nil [Hst] with ⟨%Hredu, H⟩
-      · rw [List.append_nil κs]; iframe
+    · imod Hwp $$ %_ %_ %κs' Hst with ⟨%Hredu, H⟩
       grind
     · imod Hwp with >Hwp
       rw [coe_of_toVal_eq_some He₂']
@@ -193,7 +194,7 @@ theorem wp_inv_open_maybe_of_not_val {e : Expr} {E₁ E₂ : CoPset} {Φ : Val �
 theorem wp_inv_open_maybe (e : Expr) (E₁ E₂ : CoPset) (Φ : Val → IProp GF) :
     (|={E₁, E₂}=>
       (∃ K e', ⌜Context K⌝ ∗ ⌜e = K e'⌝ ∗ ⌜Atomic .WeaklyAtomic e'⌝ ∗
-          Wp.wp (PROP := IProp GF) (Val := Val) Stuckness.NotStuck E₂ e'
+          Wp.wp (Val := Val) Stuckness.NotStuck E₂ e'
           (fun v' => iprop% |={E₂, E₁}=> Wp.wp (Val := Val) Stuckness.NotStuck E₁ (K v') Φ)) ∨
       (|={E₂, E₁}=> Wp.wp (Val := Val) Stuckness.NotStuck E₁ e Φ))
     ⊢ Wp.wp (Val := Val) Stuckness.NotStuck E₁ e Φ := by
@@ -228,3 +229,7 @@ instance WP_inv_open_abstract :
   inv_open_maybe e E₁ E₂ Φ _ := wp_inv_open_maybe e E₁ E₂ Φ
 
 end IrisWP
+
+end
+
+end Iris

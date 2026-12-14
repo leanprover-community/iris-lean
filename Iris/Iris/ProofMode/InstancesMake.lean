@@ -1,5 +1,5 @@
 /-
-Copyright (c) 2026 Michael Sammler. All rights reserved.
+Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Michael Sammler, Yunsong Yang
 -/
@@ -12,6 +12,8 @@ public import Iris.ProofMode.ClassesMake
 
 namespace Iris.ProofMode
 open Iris.BI
+
+local bi PROP
 
 /- For classes that are not IPM classes (like QuickAffine and QuickAbsorbing), the BIAffine
   instances must have a higher priority than the instances that match on the proposition
@@ -304,3 +306,7 @@ instance (priority := low) makeEmbed_default [BI PROP1] [BI PROP2]
     [BiEmbed PROP1 PROP2] (P : PROP1) :
     MakeEmbed (PROP2:=PROP2) P iprop(⎡P⎤) where
   make_embed := .rfl
+
+end ProofMode
+
+end Iris
