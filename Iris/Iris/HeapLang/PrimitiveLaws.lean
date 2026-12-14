@@ -319,9 +319,9 @@ theorem twp_alloc (v : Val) :
   iapply twp_allocN_seq (by omega)
   · itrivial
   iintro %l H
-  rw [Int.toNat_one, List.range_one, BI.BigSepL.bigSepL_singleton.to_eq,
-    show l + 0 = l from loc_add_zero l]
-  iapply HΦ $$ H
+  iapply HΦ
+  simp [BI.BigSepL.bigSepL_singleton.to_eq, show l + 0 = l from loc_add_zero l]
+  iframe
 
 @[rocq_alias heap_lang.wp_alloc]
 theorem wp_alloc (v : Val) :
@@ -506,11 +506,10 @@ theorem twp_free {l : Loc} {v : Val} :
     grind
   iintro %κ %e₂ %σ₂ %efs %Hstep
   rcases Hstep
-  simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int,
-    List.foldl_nil]
-  rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   imod genHeap_update (v₂ := none) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
   ihave HΦ := HΦ $$ Hpt
+  simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int, List.foldl_nil]
+  rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
   iframe
   itrivial
 
