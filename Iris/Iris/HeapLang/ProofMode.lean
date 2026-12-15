@@ -444,6 +444,60 @@ public theorem tac_wp_pure_credit [ι : IrisGS_gen hlc Exp GF] {Δ Δ'} {s : Stu
   iintro HΔ !> Hc
   iapply H; iframe
 
+public theorem tac_credit_bump_hyp {PROP} [BI PROP] [BILaterCredits PROP] {m : Nat} :
+    (£ m ∗ £ 1 : PROP) ⊢ £ (m + 1) :=
+  lc_split.mpr
+
+public theorem tac_absorb_sep_left {PROP} [BI PROP] {l l' r R : PROP} (h : l ∗ R ⊢ l') :
+    (l ∗ r) ∗ R ⊢ l' ∗ r :=
+  sep_right_comm.mp.trans (sep_mono_left h)
+
+public theorem tac_absorb_sep_right {PROP} [BI PROP] {l r r' R : PROP} (h : r ∗ R ⊢ r') :
+    (l ∗ r) ∗ R ⊢ l ∗ r' :=
+  sep_assoc.mp.trans (sep_mono_right h)
+
+/-- Add the credit `R = £ 1` to the hypothesis `ivar = £ m`, in place, giving `£ (m + 1)`. -/
+public meta partial def bumpCredit {u} {prop : Q(Type u)} {bi : Q(BI $prop)} (R : Lean.Expr)
+    (ivar : IVarId) :
+    ∀ {e}, Hyps bi e → MetaM (Option ((e' : Q($prop)) × Hyps bi e' × Lean.Expr))
+  | _, .emp _ => return none
+  | _, .hyp _ name ivar' p ty _ => do
+    unless ivar == ivar' do return none
+    let ty ← instantiateMVars ty
+    let some #[_, _, m] := Expr.appM? ty ``LaterCredits.lc | return none
+    -- keep a literal count a literal, so that `£ 1` becomes `£ 2`
+    let m' ← match (← instantiateMVars m).nat? with
+      | some k => pure (mkNatLit (k + 1))
+      | none => mkAppM ``HAdd.hAdd #[m, mkNatLit 1]
+    let ty' : Q($prop) := mkApp ty.appFn! m'
+    let pf ← mkAppOptM ``tac_credit_bump_hyp #[some prop, some bi, none, some m]
+    return some ⟨_, .mkHyp bi name ivar p ty', pf⟩
+  | _, .sep _ elhs erhs _ lhs rhs => do
+    if let some ⟨el', lhs', pf⟩ ← bumpCredit R ivar lhs then
+      return some ⟨_, .mkSep lhs' rhs,
+        ← mkAppOptM ``tac_absorb_sep_left
+          #[some prop, some bi, some elhs, some el', some erhs, some R, some pf]⟩
+    if let some ⟨er', rhs', pf⟩ ← bumpCredit R ivar rhs then
+      return some ⟨_, .mkSep lhs rhs',
+        ← mkAppOptM ``tac_absorb_sep_right
+          #[some prop, some bi, some elhs, some erhs, some er', some R, some pf]⟩
+    return none
+
+/-- Put the credit `£ 1` into the context as `h`: a fresh `h` becomes `£ 1`, and an existing
+spatial `h : £ m` becomes `£ (m + 1)`. Returns the proof of `e ∗ £ 1 ⊢ e'`. -/
+public meta def addCredit {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e : Q($prop)}
+    (hyps : Hyps bi e) (h : Ident) : ProofModeM ((e' : Q($prop)) × Hyps bi e' × Lean.Expr) := do
+  let lc1 ← mkAppOptM ``LaterCredits.lc #[some prop, none, some (mkNatLit 1)]
+  match hyps.find? h.getId with
+  | none =>
+    let ⟨_, _, hyps', pf⟩ ← hyps.addWithInfo bi (← `(binderIdent| $h:ident)) q(false) lc1
+    return ⟨_, hyps', ← mkAppM ``BIBase.BiEntails.mp #[pf]⟩
+  | some (ivar, _) =>
+    let _ ← hyps.findWithInfo h
+    let some r ← if ivar.spatial? then bumpCredit lc1 ivar hyps else pure none
+      | throwIPMError m!"{h} is neither a later credit nor fresh"
+    return r
+
 @[rocq_alias heap_lang.tac_twp_pure]
 public theorem tac_twp_pure [ι : IrisGS_gen hlc Exp GF] {Δ} {s : Stuckness} {E : CoPset} {K : List ECtxItem} {e₁ e₂ : Exp} {φ : Prop} {n : Nat} {Φ : Val → IProp GF} :
     ProgramLogic.Language.PureExec φ n e₁ e₂ →
@@ -468,6 +522,7 @@ public meta def iWpPure {u}
     (e : Q(Exp))
     (Φ : Q(Val → $prop))
     (failOnUnsolved : Bool)
+    (credit : Option Ident)
     (findPureExec : (e₁ : Q(Exp)) →
       ProofModeM ((φ : Q(Prop)) × (n : Q(Nat)) × (e₂ : Q(Exp)) ×
         Q(ProgramLogic.Language.PureExec $φ $n $e₁ $e₂)))
@@ -485,10 +540,25 @@ public meta def iWpPure {u}
   let HΦ ← iSolveSidecondition φ (failOnUnsolved := failOnUnsolved)
   pickWp ι W
     (fun _ => do
-      let ⟨_, hyps', pf⟩ ← iModAction hyps q(modality_laterN $n)
-      return ⟨_, hyps', inner, q(fun nextPf => tac_wp_pure $inst $HΦ $pf nextPf)⟩)
+      let ⟨ehyps', hyps', pf⟩ ← iModAction hyps q(modality_laterN $n)
+      let some h := credit
+        | return ⟨_, hyps', inner, q(fun nextPf => tac_wp_pure $inst $HΦ $pf nextPf)⟩
+      unless ← isDefEq n q(1) do
+        throwIPMError "credit generation needs a pure step that takes exactly one step"
+      let ⟨_, hyps'', pfC⟩ ← addCredit hyps' h
+      let nextTy := q($(hyps''.tm) ⊢ $W $s $E $inner $Φ)
+      let pf' ← withLocalDeclD `nextPf nextTy fun nextPf => do
+        let pfNext ← mkAppM ``BIBase.Entails.trans #[pfC, nextPf]
+        let body ← mkAppOptM ``tac_wp_pure_credit
+          #[some hlc, some GF, some ι, some ehyps, some ehyps', some s, some E, some K, some e₁,
+            some e₂, some φ, some Φ, some inst, some HΦ, some pf, some pfNext]
+        mkLambdaFVars #[nextPf] body
+      return ⟨_, hyps'', inner, pf'⟩)
     -- a total WP takes the step without a later, so the context is kept as is
-    (fun _ => return ⟨_, hyps, inner, q(fun nextPf => tac_twp_pure $inst $HΦ nextPf)⟩)
+    (fun _ => do
+      if credit.isSome then
+        throwIPMError "credit generation is not supported for a total WP"
+      return ⟨_, hyps, inner, q(fun nextPf => tac_twp_pure $inst $HΦ nextPf)⟩)
 
 /-- Find any pure step for `e₁`, as `wp_pure _` does. -/
 public meta def findAnyPureExec (e₁ : Q(Exp)) :
@@ -504,13 +574,25 @@ public meta def findAnyPureExec (e₁ : Q(Exp)) :
 elab "wp_pure" failOnUnsolved:("+!failOnUnsolved")? colGt ppSpace focus:hl_exp:10 : tactic =>
   ProofModeM.runTacticWp `wp_pure fun mvar {hyps, ι, W, s, E, e, Φ, ..} => do
     let focus ← elabTermEnsuringTypeQ (← `(hl($focus))) q(HeapLang.Exp)
-    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps ι W s E e Φ failOnUnsolved.isSome fun e₁ => do
+    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps ι W s E e Φ failOnUnsolved.isSome none fun e₁ => do
+      guard <| ← isDefEq e₁ focus
+      findAnyPureExec e₁
+    let pf' ← iWpFinish hyps' ι W s E e' Φ
+    mvar.assign <| q($pf $pf')
+
+/-- `wp_pure e credit: H` takes one pure step at `e`, like `wp_pure e`, and puts the later
+credit it generates into `H`: a fresh `H` becomes `£ 1`, and `H : £ n` becomes `£ (n + 1)`. -/
+elab "wp_pure" colGt ppSpace focus:hl_exp:10 " credit: " h:ident : tactic =>
+  ProofModeM.runTacticWp `wp_pure fun mvar {hyps, ι, W, s, E, e, Φ, ..} => do
+    let focus ← elabTermEnsuringTypeQ (← `(hl($focus))) q(HeapLang.Exp)
+    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps ι W s E e Φ false (some h) fun e₁ => do
       guard <| ← isDefEq e₁ focus
       findAnyPureExec e₁
     let pf' ← iWpFinish hyps' ι W s E e' Φ
     mvar.assign <| q($pf $pf')
 
 macro "wp_pure" : tactic => `(tactic| wp_pure _)
+macro "wp_pure" " credit: " h:ident : tactic => `(tactic| wp_pure _ credit: $h)
 macro "wp_pure" "+!failOnUnsolved" : tactic => `(tactic| wp_pure +!failOnUnsolved _)
 
 /-- Reduce all pure redexes at the head of the weakest precondition, then simplify the
@@ -526,7 +608,7 @@ macro "wp_pures" : tactic =>
 /-- Beta-reduce the innermost application, unfolding a head hidden behind a definition. -/
 elab "wp_rec" : tactic =>
   ProofModeM.runTacticWp `wp_rec fun mvar {hyps, ι, W, s, E, e, Φ, ..} => do
-    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps ι W s E e Φ (failOnUnsolved := false) fun e₁ => do
+    let ⟨_, hyps', e', pf⟩ ← iWpPure hyps ι W s E e Φ (failOnUnsolved := false) none fun e₁ => do
       let ~q(Exp.app (Exp.ofVal $f) (Exp.ofVal $a)) := e₁ | failure
       -- reduce `f` to find a recursive function
       let f' : Q(Val) ← whnf f
@@ -600,7 +682,7 @@ meta partial def iWpApplyCore {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(
     | .smartApply =>
       try
         let ⟨ehypsN, hypsN, eN, purePf⟩ ←
-          iWpPure hypsC ι W s E eC Φ (failOnUnsolved := true) findAnyPureExec
+          iWpPure hypsC ι W s E eC Φ (failOnUnsolved := true) none findAnyPureExec
         let ⟨eN', pfeq⟩ ← iWpExprSimp eN
         let simpPf : Q(($ehypsN ⊢ $W $s $E $eN' $Φ) → $ehypsN ⊢ $W $s $E $eN $Φ) ←
           Qq.withLocalDeclDQ `pf q($ehypsN ⊢ $W $s $E $eN' $Φ) fun pf => do
