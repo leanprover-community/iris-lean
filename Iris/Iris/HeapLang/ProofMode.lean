@@ -165,8 +165,8 @@ public abbrev WpHeadType (GF : BundledGFunctors.{0, 0, 0}) :=
 
 /-- Choose the proof built from a `tac_wp_*` lemma (`wp`) or a `tac_twp_*` lemma (`twp`), by
 whether the head `W` is `Wp.wp` or `TotalWp.totalWp`. Each branch is given `W =Q` that head, so
-Qq checks the lemma against goals stated with `W`. This is the only place the tactics tell a
-partial WP from a total one. -/
+Qq checks the lemma against goals stated with `W`. This function should be used to perform
+a case distinction on `W`. -/
 public meta def pickWp {α : Sort _} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
     (ι : Q(IrisGS_gen $hlc Exp $GF)) (W : Q(WpHeadType $GF))
     (wp : $W =Q @Wp.wp (IProp $GF) Exp Val Stuckness (wp.def (ι := $ι)) → α)
