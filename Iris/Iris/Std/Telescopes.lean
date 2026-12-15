@@ -53,16 +53,16 @@ def Fun : (TT : Tele.{u}) → (TT.Arg → Type v) → Type (max u v)
 notation:25 TT:26 " -t> " T:25 => Tele.Fun TT fun _ => T
 
 /-- Apply a telescopic function to a telescope argument. -/
-def app : {TT : Tele.{u}} → {T : TT.Arg → Type v} → TT.Fun T → (xs : TT.Arg) → T xs
+@[simp] def app : {TT : Tele.{u}} → {T : TT.Arg → Type v} → TT.Fun T → (xs : TT.Arg) → T xs
   | .nil, _, F, _ => ULift.down F
   | .cons _, _, F, .cons x xs => app (F x) xs
 
 /-- Turn a function on telescope arguments into a telescopic function. -/
-def bind : {TT : Tele.{u}} → {T : TT.Arg → Type v} → ((xs : TT.Arg) → T xs) → TT.Fun T
+@[simp] def bind : {TT : Tele.{u}} → {T : TT.Arg → Type v} → ((xs : TT.Arg) → T xs) → TT.Fun T
   | .nil, _, F => .up (F .nil)
   | .cons _, _, F => fun x => bind fun xs => F (.cons x xs)
 
-theorem app_bind {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs)
+@[simp] theorem app_bind {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs)
     (xs : TT.Arg) : app (bind F) xs = F xs := by
   induction TT with | nil => rfl | cons b ih => exact ih xs.1 _ xs.2
 
@@ -124,11 +124,15 @@ private meta partial def withFunBinders {X : Type} (n : Nat) (names? : Option (A
     withNaryArg 1 (k acc)
 
 /-- Descend into a `Tele.app` function. The continuation runs under all binder scopes, allowing
-another telescopic function to be nested. -/
+another telescopic function to be nested. Over the empty telescope, the function may also be a
+constant lambda `fun _ => body`, the form `simp` leaves of `Tele.app (ULift.up body)`. -/
 private meta def withFunCore {X : Type} (n : Nat) (names? : Option (Array Name))
     (k : Array Ident → DelabM X) : DelabM X := do
   if let some names := names? then guard (names.size == n)
-  unless (← getExpr).isAppOfArity ``Tele.app 3 do failure
+  let e ← getExpr
+  if n == 0 && e.isLambda && !e.bindingBody!.hasLooseBVars then
+    return ← withBindingBodyUnusedName fun _ => k #[]
+  unless e.isAppOfArity ``Tele.app 3 do failure
   withNaryArg 2 (withFunBinders n names? #[] k)
 
 /-- Descend into a `Tele.app` function, assigning fresh names to its telescope fields. -/
@@ -141,7 +145,7 @@ meta def withFunUsing {X : Type} (n : Nat) (names : Array Name)
   withFunCore n (some names) k
 
 /-- Wrap a function on a packed telescope argument in `Tele.app ∘ Tele.bind`. -/
-abbrev lam {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs) :
+@[simp] abbrev lam {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs) :
     (xs : TT.Arg) → T xs := app (bind F)
 
 /-- `λ.. x₁ … xₙ, body` binds packed telescope arguments, wrapping each lambda in
@@ -155,6 +159,18 @@ meta def delabLam : Delab :=
   delabQuant 3 pure
     (fun x rest body => `(λ.. $x:ident $[$rest:ident]*, $body))
     (fun | `(λ.. $y:ident $[$ys:ident]*, $body) => some (y, ys, body) | _ => none)
+
+/-- Delaborate a telescopic function over a literal telescope, `Tele.app (fun x₁ … xₙ =>
+ULift.up body)`, as `λ.. x₁ … xₙ, body`. This is what `λ..` means in Rocq. -/
+@[app_delab Iris.Std.Tele.app]
+meta def delabAppLiteral : Delab := whenPPOption getPPNotation <| withOverApp 3 do
+  let some n := literalArity? ((← getExpr).getArg! 0) | failure
+  guard (n > 0)
+  withFun n fun xs => do
+    let body ← delab
+    let x := xs[0]!
+    let rest := xs.extract 1
+    `(λ.. $x:ident $[$rest:ident]*, $body)
 
 syntax:max "⟦" &"tele" (explicitBinders)? "⟧" : term
 syntax:max "⟦" &"tele_arg" term,* "⟧" : term
