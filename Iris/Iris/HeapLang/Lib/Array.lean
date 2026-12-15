@@ -65,10 +65,10 @@ section Proof
 variable {GF : BundledGFunctors} {hlc : HasLC} [HeapLangGS hlc GF]
 local bi (IProp GF)
 
-@[rocq_alias heap_lang.wp_array_free]
-theorem wp_array_free (s : Stuckness) (E : CoPset) (l : Loc) (vs : List Val) (n : Int)
+@[rocq_alias heap_lang.twp_array_free]
+theorem twp_array_free (s : Stuckness) (E : CoPset) (l : Loc) (vs : List Val) (n : Int)
     (hn : n = vs.length) :
-    {{ (l ↦∗ vs) }} hl(&arrayFree #l #n) @ s; E {{ RET hl_val(#()); True }} := by
+    [{ l ↦∗ vs }] hl(&arrayFree #l #n) @ s; E [{ RET hl_val(#()); True }] := by
   subst hn
   iintro %Φ Hl HΦ
   iinduction vs generalizing %l Hl HΦ with
@@ -85,11 +85,21 @@ theorem wp_array_free (s : Stuckness) (E : CoPset) (l : Loc) (vs : List Val) (n 
     rw [show (((w :: vs).length : Int) - 1) = (vs.length : Int) by simp]
     iapply ih $$ Hl HΦ
 
-@[rocq_alias heap_lang.wp_array_copy_to]
-theorem wp_array_copy_to (s : Stuckness) (E : CoPset) (dst src : Loc) (vdst vsrc : List Val)
+@[rocq_alias heap_lang.wp_array_free]
+theorem wp_array_free (s : Stuckness) (E : CoPset) (l : Loc) (vs : List Val) (n : Int)
+    (hn : n = vs.length) :
+    {{ (l ↦∗ vs) }} hl(&arrayFree #l #n) @ s; E {{ RET hl_val(#()); True }} := by
+  iintro %Φ Hl HΦ
+  iapply twp.wp_step _ rfl $$ HΦ
+  iapply twp_array_free s E l vs n hn $$ Hl
+  iintro - HΦ
+  iapply HΦ $$ [//]
+
+@[rocq_alias heap_lang.twp_array_copy_to]
+theorem twp_array_copy_to (s : Stuckness) (E : CoPset) (dst src : Loc) (vdst vsrc : List Val)
     (dq : DFrac) (n : Int) (hdst : (vdst.length : Int) = n) (hsrc : (vsrc.length : Int) = n) :
-    {{ (dst ↦∗ vdst ∗ src ↦∗{dq} vsrc) }} hl(&arrayCopyTo #dst #src #n) @ s; E
-    {{ RET hl_val(#()); dst ↦∗ vsrc ∗ src ↦∗{dq} vsrc }} := by
+    [{ dst ↦∗ vdst ∗ src ↦∗{dq} vsrc }] hl(&arrayCopyTo #dst #src #n) @ s; E
+    [{ RET hl_val(#()); dst ↦∗ vsrc ∗ src ↦∗{dq} vsrc }] := by
   subst hdst
   iintro %Φ ⟨Hdst, Hsrc⟩ HΦ
   iinduction vdst generalizing %dst %src %vsrc %hsrc Hdst Hsrc HΦ with
@@ -112,23 +122,45 @@ theorem wp_array_copy_to (s : Stuckness) (E : CoPset) (dst src : Loc) (vdst vsrc
       wp_load; wp_store; wp_pures
       rw [show (((v1 :: vdst).length : Int) - 1) = (vdst.length : Int) by simp]
       iapply ih $$ %(dst + (1 : Int)) %(src + (1 : Int)) %vsrc %(by simp at hsrc; omega)
-        [$Hdst] [$Hsrc] [Hv1 Hv2 HΦ]
-      iintro !> ⟨Hdst, Hsrc⟩
+        Hdst Hsrc
+      iintro ⟨Hdst, Hsrc⟩
       iapply HΦ $$ [$]
+
+@[rocq_alias heap_lang.wp_array_copy_to]
+theorem wp_array_copy_to (s : Stuckness) (E : CoPset) (dst src : Loc) (vdst vsrc : List Val)
+    (dq : DFrac) (n : Int) (hdst : (vdst.length : Int) = n) (hsrc : (vsrc.length : Int) = n) :
+    {{ (dst ↦∗ vdst ∗ src ↦∗{dq} vsrc) }} hl(&arrayCopyTo #dst #src #n) @ s; E
+    {{ RET hl_val(#()); dst ↦∗ vsrc ∗ src ↦∗{dq} vsrc }} := by
+  iintro %Φ H HΦ
+  iapply twp.wp_step _ rfl $$ HΦ
+  iapply twp_array_copy_to s E dst src vdst vsrc dq n hdst hsrc $$ H
+  iintro H HΦ
+  iapply HΦ $$ H
+
+@[rocq_alias heap_lang.twp_array_clone]
+theorem twp_array_clone (s : Stuckness) (E : CoPset) (l : Loc) (dq : DFrac) (vl : List Val)
+    (n : Int) (hvl : (vl.length : Int) = n) (hn : 0 < n) :
+    [{ l ↦∗{dq} vl }] hl(&arrayClone #l #n) @ s; E
+    [{ l', RET hl_val(#l'); l' ↦∗ vl ∗ l ↦∗{dq} vl }] := by
+  iintro %Φ Hvl HΦ
+  wp_lam
+  wp_alloc dst with Hdst
+  wp_pures
+  wp_apply twp_array_copy_to s E dst l (List.replicate n.toNat hl_val(#())) vl dq n
+    (by simp only [List.length_replicate]; omega) hvl $$ [$Hdst $Hvl] with ⟨Hdst, Hl⟩
+  wp_pures
+  iapply HΦ $$ [$]
 
 @[rocq_alias heap_lang.wp_array_clone]
 theorem wp_array_clone (s : Stuckness) (E : CoPset) (l : Loc) (dq : DFrac) (vl : List Val)
     (n : Int) (hvl : (vl.length : Int) = n) (hn : 0 < n) :
     {{ (l ↦∗{dq} vl) }} hl(&arrayClone #l #n) @ s; E
     {{ l', RET hl_val(#l'); l' ↦∗ vl ∗ l ↦∗{dq} vl }} := by
-  iintro %Φ Hvl HΦ
-  wp_lam
-  wp_alloc dst with Hdst
-  wp_pures
-  wp_apply wp_array_copy_to s E dst l (List.replicate n.toNat hl_val(#())) vl dq n
-    (by simp only [List.length_replicate]; omega) hvl $$ [$Hdst $Hvl] with ⟨Hdst, Hl⟩
-  wp_pures
-  iapply HΦ $$ [$]
+  iintro %Φ H HΦ
+  iapply twp.wp_step _ rfl $$ HΦ
+  iapply twp_array_clone s E l dq vl n hvl hn $$ H
+  iintro %l' H HΦ
+  iapply HΦ $$ H
 
 section ArrayInit
 
@@ -182,6 +214,50 @@ theorem wp_array_init_loop (s : Stuckness) (E : CoPset) (l : Loc) (i k : Nat) (n
       · iapply BigSepL.bigSepL_cons.2
         iframe
 
+@[rocq_alias heap_lang.twp_array_init_loop]
+theorem twp_array_init_loop (s : Stuckness) (E : CoPset) (l : Loc) (i k : Nat) (n : Int)
+    (f : Val) (hn : n = (i + k)) :
+    [{ (l + i) ↦∗ List.replicate k hl_val(#()) ∗
+        [∗list] j ∈ List.range' i k, WP hl(&f #(j: Nat)) @ s; E [{ Q j }] }]
+      hl(&arrayInitLoop #l #i #n &f) @ s; E
+    [{ vs, RET hl_val(#()); ⌜vs.length = k⌝ ∗ (l + i) ↦∗ vs ∗
+        [∗list] j ↦ v ∈ vs, Q (i + j) v }] := by
+  subst hn
+  iintro %Φ ⟨Hl, Hf⟩ HΦ
+  iinduction k generalizing %i Hl Hf HΦ with
+  | zero =>
+    wp_rec; wp_pures
+    isimp
+    wp_pures
+    iapply HΦ $$ %([] : List Val)
+    isimp only [array_nil.to_eq, BigSepL.bigSepL_nil.to_eq]
+    itrivial
+  | succ k ih =>
+    wp_rec; wp_pures
+    rw [show
+      (hl_val(#(i : Int)) == hl_val(#((i : Int) + ((k + 1 : Nat) : Int)))) = false by
+      simp; omega]
+    wp_pures
+    ieval (simp only [List.replicate_succ]) at Hl
+    ieval (simp only [List.range'_succ]) at Hf
+    icases array_cons.1 $$ Hl with ⟨Hl, HSl⟩
+    icases BigSepL.bigSepL_cons.1 $$ Hf with ⟨Hf, HSf⟩
+    wp_apply twp.wand $$ Hf with %v Hv
+    wp_store
+    wp_pures
+    rw [show (i : Int) + 1 = ((i + 1 : Nat) : Int) by omega]
+    rw [show (i : Int) + ((k + 1 : Nat) : Int) =
+      ((i + 1 : Nat) : Int) + (k : Int) by omega]
+    iapply ih $$ %(i + 1) [HSl] HSf
+    · rw [loc_add_ofNat_succ]
+      iframe
+    · iintro %vs ⟨%hlen, HSl, Hvs⟩
+      iapply HΦ $$ %(v :: vs)
+      ieval (simp only [loc_add_ofNat_succ l i]) at HSl
+      ieval (simp only [show ∀ j, i + 1 + j = i + (j + 1) from fun j => by omega]) at Hvs
+      isimp [hlen]
+      iframe
+
 @[rocq_alias heap_lang.wp_array_init]
 theorem wp_array_init (s : Stuckness) (E : CoPset) (n : Int) (f : Val) (hn : 0 < n) :
     {{ [∗list] i ∈ List.range n.toNat, WP hl(&f #((i: Nat))) @ s; E {{ Q i }} }}
@@ -202,6 +278,28 @@ theorem wp_array_init (s : Stuckness) (E : CoPset) (n : Int) (f : Val) (hn : 0 <
     ieval (simp only [loc_add_nat_zero]) at Hl
     isimp only [Nat.zero_add] at Hvs
     iframe Hl Hvs
+    ipureintro
+    omega
+
+@[rocq_alias heap_lang.twp_array_init]
+theorem twp_array_init (s : Stuckness) (E : CoPset) (n : Int) (f : Val) (hn : 0 < n) :
+    [{ [∗list] i ∈ List.range n.toNat, WP hl(&f #((i: Nat))) @ s; E [{ Q i }] }]
+      hl(&arrayInit #n &f) @ s; E
+    [{ l vs, RET hl_val(#l); ⌜(vs.length : Int) = n⌝ ∗ l ↦∗ vs ∗
+        [∗list] k ↦ v ∈ vs, Q k v }] := by
+  iintro %Φ Hf HΦ
+  wp_lam
+  wp_alloc src with Hl
+  wp_pures
+  wp_apply twp_array_init_loop Q s E src 0 n.toNat n f (by simp; omega) $$ [Hl Hf]
+  · rw [loc_add_nat_zero, List.range_eq_range']
+    iframe
+  · iintro %vs ⟨%hlen, Hl, Hvs⟩
+    wp_pures
+    iapply HΦ $$ %src %vs
+    ieval (simp only [loc_add_nat_zero]) at Hl
+    isimp only [Nat.zero_add] at Hvs
+    iframe
     ipureintro
     omega
 
@@ -245,6 +343,22 @@ theorem wp_array_init_fmap (s : Stuckness) (E : CoPset) (n : Int) (f : Val) (hn 
   subst heq
   iapply HΦ $$ %l %xs
   iframe Hl Hxs
+  ipureintro
+  simpa using hlen
+
+@[rocq_alias heap_lang.twp_array_init_fmap]
+theorem twp_array_init_fmap (s : Stuckness) (E : CoPset) (n : Int) (f : Val) (hn : 0 < n) :
+    [{ [∗list] i ∈ List.range n.toNat,
+        WP hl(&f #(i: Nat)) @ s; E [{ v, ∃ x, ⌜v = g x⌝ ∗ Q i x }] }]
+      hl(&arrayInit #n &f) @ s; E
+    [{ l xs, RET hl_val(#l); ⌜(xs.length : Int) = n⌝ ∗ l ↦∗ xs.map g ∗
+        [∗list] k ↦ x ∈ xs, Q k x }] := by
+  iintro %Φ Hf HΦ
+  iapply twp_array_init (fun i v => iprop(∃ x, ⌜v = g x⌝ ∗ Q i x)) s E n f hn $$ Hf
+  iintro %l %vs ⟨%hlen, Hl, Hvs⟩
+  icases bigSepL_exists_eq $$ Hvs with ⟨%xs, %rfl, Hxs⟩
+  iapply HΦ $$ %l %xs
+  iframe
   ipureintro
   simpa using hlen
 

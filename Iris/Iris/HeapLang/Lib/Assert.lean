@@ -32,6 +32,15 @@ theorem wp_assert (E : CoPset) (Φ : Val → IProp GF) (e : Exp) :
   wp_apply wp_wand $$ HΦ with %v ⟨%rfl, _⟩
   wp_if; itrivial
 
+@[rocq_alias heap_lang.twp_assert]
+theorem twp_assert (E : CoPset) (Φ : Val → IProp GF) (e : Exp) :
+    WP e @ E [{ v, ⌜v = hl_val(#true)⌝ ∧ Φ hl_val(#()) }] -∗
+    WP hl(assert(&e)) @ E [{ Φ }] := by
+  iintro HΦ
+  unfold Exp.assert
+  wp_apply twp.wand $$ HΦ with %v ⟨%rfl, _⟩
+  wp_if; itrivial
+
 end Spec
 
 end Assert
