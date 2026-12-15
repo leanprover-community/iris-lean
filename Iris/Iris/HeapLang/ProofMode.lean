@@ -721,7 +721,7 @@ theorem tac_wp_heap_op [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' P P' : IProp GF}
 public theorem tac_wp_alloc [ι : HeapLangGS hlc GF] {Δ Δ' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {v : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hcont : ∀ l : Loc, Δ' ∗ (l ↦ some v) ⊢
+    (hcont : ∀ l : Loc, Δ' ∗ (l ↦ v) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#l))) @ s ; E {{ Φ }}) :
     Δ ⊢ WP (ProgramLogic.fill K hl(ref(&v))) @ s ; E {{ Φ }} := by
   refine hlater.trans ?_
@@ -735,7 +735,7 @@ public theorem tac_wp_alloc [ι : HeapLangGS hlc GF] {Δ Δ' : IProp GF}
 public theorem tac_wp_free [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ v))
     (hcont : Δ'' ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E {{ Φ }}) :
     Δ ⊢ WP (ProgramLogic.fill K hl(free(#l))) @ s ; E {{ Φ }} :=
   tac_wp_heap_op rfl (wp_exact_of_triple wp_free) hlater hsplit (sep_elim_left.trans hcont)
@@ -744,7 +744,7 @@ public theorem tac_wp_free [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
 public theorem tac_wp_load [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF} {p : Bool}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {q} {v : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ □?p (l ↦{q} some v))
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ □?p (l ↦{q} v))
     (hcont : Δ' ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E {{ Φ }}) :
     Δ ⊢ WP (ProgramLogic.fill K hl(!v(#l))) @ s ; E {{ Φ }} := by
   refine hlater.trans ?_
@@ -759,8 +759,8 @@ public theorem tac_wp_load [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF} {p 
 public theorem tac_wp_store [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v' : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ some v))
-    (hcont : Δ'' ∗ (l ↦ some v') ⊢
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ v))
+    (hcont : Δ'' ∗ (l ↦ v') ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E {{ Φ }}) :
     Δ ⊢ WP (ProgramLogic.fill K hl(v(#l) ← &v')) @ s ; E {{ Φ }} := by
   refine hlater.trans ?_
@@ -777,8 +777,8 @@ public theorem tac_wp_store [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
 public theorem tac_wp_xchg [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v' : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ some v))
-    (hcont : Δ'' ∗ (l ↦ some v') ⊢
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ v))
+    (hcont : Δ'' ∗ (l ↦ v') ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E {{ Φ }}) :
     Δ ⊢ WP (ProgramLogic.fill K hl(xchg(#l, &v'))) @ s ; E {{ Φ }} :=
   tac_wp_heap_op rfl (wp_exact_of_triple wp_xchg) hlater hsplit hcont
@@ -787,7 +787,7 @@ public theorem tac_wp_xchg [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
 public theorem tac_wp_cmpXchg_fail [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF} {p : Bool}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {q} {v v1 v2 : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ □?p (l ↦{q} some v))
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ □?p (l ↦{q} v))
     (hne : v ≠ v1) (hsafe : v.compareSafe v1)
     (hcont : Δ' ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #false)))) @ s ; E {{ Φ }}) :
@@ -808,9 +808,9 @@ public theorem tac_wp_cmpXchg_fail [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp
 public theorem tac_wp_cmpXchg_suc [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v1 v2 : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ v))
     (heq : v = v1) (hsafe : v.compareSafe v1)
-    (hcont : Δ'' ∗ (l ↦ some v2) ⊢
+    (hcont : Δ'' ∗ (l ↦ v2) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #true)))) @ s ; E {{ Φ }}) :
     Δ ⊢ WP (ProgramLogic.fill K hl(cmpXchg(v(#l), v(&v1), v(&v2)))) @ s ; E {{ Φ }} :=
   tac_wp_heap_op rfl
@@ -821,9 +821,9 @@ public theorem tac_wp_cmpXchg_suc [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp 
 public theorem tac_wp_cmpXchg [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v1 v2 : Val} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ v))
     (hsafe : v.compareSafe v1)
-    (hsuc : v = v1 → Δ'' ∗ (l ↦ some v2) ⊢
+    (hsuc : v = v1 → Δ'' ∗ (l ↦ v2) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #true)))) @ s ; E {{ Φ }})
     (hfail : v ≠ v1 → Δ' ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #false)))) @ s ; E {{ Φ }}) :
@@ -835,8 +835,8 @@ public theorem tac_wp_cmpXchg [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
 public theorem tac_wp_faa [ι : HeapLangGS hlc GF] {Δ Δ' Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {z1 z2 : Int} {Φ}
     (hlater : Δ ⊢ ▷ Δ')
-    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ some hl_val(#z1)))
-    (hcont : Δ'' ∗ (l ↦ some hl_val(#(z1 + z2))) ⊢
+    (hsplit : Δ' ⊣⊢ Δ'' ∗ (l ↦ hl_val(#z1)))
+    (hcont : Δ'' ∗ (l ↦ hl_val(#(z1 + z2))) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#z1))) @ s ; E {{ Φ }}) :
     Δ ⊢ WP (ProgramLogic.fill K hl(faa(#l, #z2))) @ s ; E {{ Φ }} :=
   tac_wp_heap_op rfl (wp_exact_of_triple wp_faa) hlater hsplit hcont
@@ -876,7 +876,7 @@ theorem tac_twp_heap_op [ι : HeapLangGS hlc GF] {Δ Δ'' P P' : IProp GF}
 @[rocq_alias heap_lang.tac_twp_alloc]
 public theorem tac_twp_alloc [ι : HeapLangGS hlc GF] {Δ : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {v : Val} {Φ}
-    (hcont : ∀ l : Loc, Δ ∗ (l ↦ some v) ⊢
+    (hcont : ∀ l : Loc, Δ ∗ (l ↦ v) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#l))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(ref(&v))) @ s ; E [{ Φ }] := by
   iintro HΔ
@@ -889,7 +889,7 @@ public theorem tac_twp_alloc [ι : HeapLangGS hlc GF] {Δ : IProp GF}
 @[rocq_alias heap_lang.tac_twp_free]
 public theorem tac_twp_free [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v : Val} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ v))
     (hcont : Δ'' ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(free(#l))) @ s ; E [{ Φ }] :=
   tac_twp_heap_op twp_free hsplit (sep_elim_left.trans hcont)
@@ -897,7 +897,7 @@ public theorem tac_twp_free [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
 @[rocq_alias heap_lang.tac_twp_load]
 public theorem tac_twp_load [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : Bool}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {q} {v : Val} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ □?p (l ↦{q} some v))
+    (hsplit : Δ ⊣⊢ Δ'' ∗ □?p (l ↦{q} v))
     (hcont : Δ ⊢ WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(!v(#l))) @ s ; E [{ Φ }] := by
   iintro HΔ
@@ -911,8 +911,8 @@ public theorem tac_twp_load [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : B
 @[rocq_alias heap_lang.tac_twp_store]
 public theorem tac_twp_store [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v' : Val} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
-    (hcont : Δ'' ∗ (l ↦ some v') ⊢
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ v))
+    (hcont : Δ'' ∗ (l ↦ v') ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#()))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(v(#l) ← &v')) @ s ; E [{ Φ }] :=
   tac_twp_heap_op twp_store hsplit hcont
@@ -920,8 +920,8 @@ public theorem tac_twp_store [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
 @[rocq_alias heap_lang.tac_twp_xchg]
 public theorem tac_twp_xchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v' : Val} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
-    (hcont : Δ'' ∗ (l ↦ some v') ⊢
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ v))
+    (hcont : Δ'' ∗ (l ↦ v') ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) v)) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(xchg(#l, &v'))) @ s ; E [{ Φ }] :=
   tac_twp_heap_op twp_xchg hsplit hcont
@@ -929,7 +929,7 @@ public theorem tac_twp_xchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
 @[rocq_alias heap_lang.tac_twp_cmpxchg_fail]
 public theorem tac_twp_cmpXchg_fail [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF} {p : Bool}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {q} {v v1 v2 : Val} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ □?p (l ↦{q} some v))
+    (hsplit : Δ ⊣⊢ Δ'' ∗ □?p (l ↦{q} v))
     (hne : v ≠ v1) (hsafe : v.compareSafe v1)
     (hcont : Δ ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #false)))) @ s ; E [{ Φ }]) :
@@ -945,9 +945,9 @@ public theorem tac_twp_cmpXchg_fail [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF
 @[rocq_alias heap_lang.tac_twp_cmpxchg_suc]
 public theorem tac_twp_cmpXchg_suc [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v1 v2 : Val} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ v))
     (heq : v = v1) (hsafe : v.compareSafe v1)
-    (hcont : Δ'' ∗ (l ↦ some v2) ⊢
+    (hcont : Δ'' ∗ (l ↦ v2) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #true)))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(cmpXchg(v(#l), v(&v1), v(&v2)))) @ s ; E [{ Φ }] :=
   tac_twp_heap_op (twp_cmpXchg_true heq hsafe) hsplit hcont
@@ -955,9 +955,9 @@ public theorem tac_twp_cmpXchg_suc [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
 @[rocq_alias heap_lang.tac_twp_cmpxchg]
 public theorem tac_twp_cmpXchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {v v1 v2 : Val} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some v))
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ v))
     (hsafe : v.compareSafe v1)
-    (hsuc : v = v1 → Δ'' ∗ (l ↦ some v2) ⊢
+    (hsuc : v = v1 → Δ'' ∗ (l ↦ v2) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #true)))) @ s ; E [{ Φ }])
     (hfail : v ≠ v1 → Δ ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val((&v, #false)))) @ s ; E [{ Φ }]) :
@@ -968,8 +968,8 @@ public theorem tac_twp_cmpXchg [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
 @[rocq_alias heap_lang.tac_twp_faa]
 public theorem tac_twp_faa [ι : HeapLangGS hlc GF] {Δ Δ'' : IProp GF}
     {s : Stuckness} {E : CoPset} {K : List ECtxItem} {l : Loc} {z1 z2 : Int} {Φ}
-    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ some hl_val(#z1)))
-    (hcont : Δ'' ∗ (l ↦ some hl_val(#(z1 + z2))) ⊢
+    (hsplit : Δ ⊣⊢ Δ'' ∗ (l ↦ hl_val(#z1)))
+    (hcont : Δ'' ∗ (l ↦ hl_val(#(z1 + z2))) ⊢
       WP (ProgramLogic.fill K (Exp.ofVal (Expr := Exp) hl_val(#z1))) @ s ; E [{ Φ }]) :
     Δ ⊢ WP (ProgramLogic.fill K hl(faa(#l, #z2))) @ s ; E [{ Φ }] :=
   tac_twp_heap_op twp_faa hsplit hcont
@@ -1022,9 +1022,9 @@ structure PointsToLookup {u : Level} {GF : Q(BundledGFunctors.{0, 0, 0})}
   eΔ'' : Q($prop)
   hyps'' : @Hyps u prop bi eΔ''
   /-- The split certificate, recast to the shape the `tac_wp_*` lemmas expect. -/
-  pfSplit : Q($eΔ' ⊣⊢ $eΔ'' ∗ □?$p (pointsTo $l $dq (some $v)))
+  pfSplit : Q($eΔ' ⊣⊢ $eΔ'' ∗ □?$p (HeapLang.pointsTo $l $dq $v))
 
-/-- Locate a hypothesis `l ↦{dq} some v` and remove it from the spatial context.
+/-- Locate a hypothesis `l ↦{dq} v` and remove it from the spatial context.
 Throws if no matching hypothesis exists. -/
 meta def lookupPointsTo {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)}
     {prop : Q(Type u)} {bi : Q(BI $prop)} {eΔ' : Q($prop)}
@@ -1037,7 +1037,7 @@ meta def lookupPointsTo {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)
       hyps'.removeG false fun name vid p' ty => do
         have ty : Q(IProp $GF) := ty
         -- destructure ty to get the location l', fraction dq' and stored value v
-        let ~q(pointsTo $l' $dq' (some $v)) := ty | return none
+        let ~q(HeapLang.pointsTo $l' $dq' $v) := ty | return none
         unless ← isDefEq l' l do return none
         -- a literal `dq`/`p` rejects other candidates; a metavariable records what was found
         unless ← isDefEq dq' dq do return none
@@ -1045,8 +1045,8 @@ meta def lookupPointsTo {u} {GF : Q(BundledGFunctors.{0, 0, 0})} {hlc : Q(HasLC)
         return some ((v : Q(Val)), name, vid)
     | throwIPMError
         m!"cannot find a points-to hypothesis for {l} ↦\{{dq}} _"
-  trace[wp_heap.lookup] "found {name} : □?{p} (pointsTo {l} ({dq}) (some {v}))"
-  let pfSplit : Q($eΔ' ⊣⊢ $eΔ'' ∗ □?$p (pointsTo $l $dq (some $v))) := pf
+  trace[wp_heap.lookup] "found {name} : □?{p} (pointsTo {l} ({dq}) {v})"
+  let pfSplit : Q($eΔ' ⊣⊢ $eΔ'' ∗ □?$p (HeapLang.pointsTo $l $dq $v)) := pf
   return { v, name, vid, eΔ'', hyps'', pfSplit }
 
 /-- The goal handed to a heap tactic by `ProofModeM.runTacticHeapWp`: `WpGoal` fields,
@@ -1096,7 +1096,7 @@ elab "wp_load" : tactic =>
     | throwIPMError "cannot find a `load` redex"
     trace[wp_heap.redex] "load {l}; K = {K}"
 
-    -- find `l ↦{dq} some v` in the spatial context and extract `dq`
+    -- find `l ↦{dq} v` in the spatial context and extract `dq`
     let dq ← mkFreshExprMVarQ q(DFrac)
     let p ← mkFreshExprMVarQ q(Bool)
     let ⟨v, _, _, _, _, pfSplit⟩ ← lookupPointsTo hgs hyps' l dq p
@@ -1118,11 +1118,11 @@ elab "wp_store" : tactic => do
     | throwIPMError "cannot find a `store` redex"
     trace[wp_heap.redex] "store {l} ← {v'}; K = {K}"
 
-    -- find and remove `l ↦ some v` (stores need full ownership)
+    -- find and remove `l ↦ v` (stores need full ownership)
     let ⟨_, name, vid, _, hyps'', pfSplit⟩ ←
       lookupPointsTo hgs hyps' l q(DFrac.own 1) q(false)
 
-    let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false) q(pointsTo $l (DFrac.own 1) (some $v'))
+    let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false) q(HeapLang.pointsTo $l (DFrac.own 1) $v')
 
     let pfCont ← finishHeapOp hyps''' hgs W s E K q(hl_val(#())) Φ
 
@@ -1142,11 +1142,11 @@ elab "wp_xchg" : tactic => do
     | throwIPMError "cannot find an `xchg` redex"
     trace[wp_heap.redex] "xchg {l} ← {v'}; K = {K}"
 
-    -- find and remove `l ↦ some v` (xchg writes, so it needs full ownership)
+    -- find and remove `l ↦ v` (xchg writes, so it needs full ownership)
     let ⟨v, name, vid, _, hyps'', pfSplit⟩ ←
       lookupPointsTo hgs hyps' l q(DFrac.own 1) q(false)
 
-    let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false) q(pointsTo $l (DFrac.own 1) (some $v'))
+    let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false) q(HeapLang.pointsTo $l (DFrac.own 1) $v')
 
     let pfCont ← finishHeapOp hyps''' hgs W s E K v Φ
 
@@ -1167,7 +1167,7 @@ elab "wp_faa" : tactic =>
     | throwIPMError "cannot find a `faa` redex"
     trace[wp_heap.redex] "faa {l} += {z2}; K = {K}"
 
-    -- find and remove `l ↦ some v` (faa writes, so it needs full ownership)
+    -- find and remove `l ↦ v` (faa writes, so it needs full ownership)
     let ⟨v, name, vid, eΔ'', hyps'', pfSplit⟩ ←
       lookupPointsTo hgs hyps' l q(DFrac.own 1) q(false)
 
@@ -1176,10 +1176,10 @@ elab "wp_faa" : tactic =>
       | throwIPMError
           m!"the points-to hypothesis for location {l} does not store an integer"
     have pfSplit : Q($eΔ' ⊣⊢ $eΔ'' ∗
-      pointsTo $l (DFrac.own 1) (some (Val.lit (BaseLit.int $z1)))) := pfSplit
+      HeapLang.pointsTo $l (DFrac.own 1) (Val.lit (BaseLit.int $z1))) := pfSplit
 
     let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false)
-      q(pointsTo $l (DFrac.own 1) (some (Val.lit (BaseLit.int ($z1 + $z2)))))
+      q(HeapLang.pointsTo $l (DFrac.own 1) (Val.lit (BaseLit.int ($z1 + $z2))))
 
     let pfCont ← finishHeapOp hyps''' hgs W s E K q(Val.lit (BaseLit.int $z1)) Φ
 
@@ -1198,7 +1198,7 @@ elab "wp_cmpxchg_suc" : tactic =>
     | throwIPMError "cannot find a `cmpXchg` redex"
     trace[wp_heap.redex] "cmpXchg {l}: {v1} → {v2}; K = {K}"
 
-    -- find and remove `l ↦ some v` (a successful cmpXchg writes, so full ownership)
+    -- find and remove `l ↦ v` (a successful cmpXchg writes, so full ownership)
     let ⟨v, name, vid, _, hyps'', pfSplit⟩ ←
       lookupPointsTo hgs hyps' l q(DFrac.own 1) q(false)
 
@@ -1209,7 +1209,7 @@ elab "wp_cmpxchg_suc" : tactic =>
     let pfEq ← iSolveSidecondition q($v = $v1) (failOnUnsolved := false)
 
     let ⟨_, hyps''', pf'''⟩ := hyps''.add bi name vid q(false)
-      q(pointsTo $l (DFrac.own 1) (some $v2))
+      q(HeapLang.pointsTo $l (DFrac.own 1) $v2)
 
     let pfCont ← finishHeapOp hyps''' hgs W s E K
       q(Val.pair $v (Val.lit (BaseLit.bool true))) Φ
@@ -1260,18 +1260,18 @@ elab "wp_cmpxchg" " with" colGt ppSpace h1:binderIdent colGt ppSpace h2:binderId
     | throwIPMError "cannot find a `cmpXchg` redex"
     trace[wp_heap.redex] "cmpXchg {l}: {v1} → {v2}; K = {K}"
 
-    -- find and remove `l ↦ some v` (the success branch writes, so full ownership)
+    -- find and remove `l ↦ v` (the success branch writes, so full ownership)
     let ⟨v, name, vid, eΔ'', hyps'', pfSplit⟩ ←
       lookupPointsTo hgs hyps' l q(DFrac.own 1) q(false)
 
     let ⟨_, hypsSuc, pfEq⟩ := hyps''.add bi name vid q(false)
-      q(pointsTo $l (DFrac.own 1) (some $v2))
+      q(HeapLang.pointsTo $l (DFrac.own 1) $v2)
 
     -- check safety, don't throw hard error to match Rocq behavior
     let pfSafe ← iSolveSidecondition q(($v).compareSafe $v1 = true) (failOnUnsolved := false)
 
     let (sucName, _) ← getFreshName h1
-    let pfSuc : Q($v = $v1 → ($eΔ'' ∗ pointsTo $l (DFrac.own 1) (some $v2) ⊢
+    let pfSuc : Q($v = $v1 → ($eΔ'' ∗ HeapLang.pointsTo $l (DFrac.own 1) $v2 ⊢
       $W $s $E
         (ProgramLogic.fill $K (Exp.ofVal (Expr := Exp)
           (Val.pair $v (Val.lit (BaseLit.bool true))))) $Φ)) ←
@@ -1303,7 +1303,7 @@ elab "wp_free" : tactic =>
     | throwIPMError "cannot find a `free` redex"
     trace[wp_heap.redex] "free {l}; K = {K}"
 
-    -- find and remove `l ↦ some v` (freeing needs full ownership); the continuation
+    -- find and remove `l ↦ v` (freeing needs full ownership); the continuation
     -- runs over the pruned context `hyps''` since the points-to is consumed
     let ⟨_, _, _, _, hyps'', pfSplit⟩ ←
       lookupPointsTo hgs hyps' l q(DFrac.own 1) q(false)
@@ -1338,7 +1338,7 @@ elab "wp_alloc" colGt ppSpace loc:binderIdent " with" colGt ppSpace hyp:binderId
         mkLambdaFVars #[l] q($(pfEq).mp.trans $pf)
 
     if single then
-      let P : Q(Loc → IProp $GF) := q(fun l => pointsTo l (DFrac.own 1) (some $v))
+      let P : Q(Loc → IProp $GF) := q(fun l => HeapLang.pointsTo l (DFrac.own 1) $v)
       let pfCont ← finish P
       mvar.assign <| pickWp q(@heapLangInst $hlc $GF $hgs) W
         (fun _ => q(tac_wp_alloc (ι := $hgs) (Δ' := $eΔ') $pfLater $pfCont))

@@ -49,7 +49,7 @@ example : ⊢@{IProp GF} WP hl((λ x, x + #1) #2) {{ v, ⌜v = hl_val(#3)⌝ }} 
 
 -- application at the head of the expression, discharging the points-to premise
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(!v(#l)) {{ w, ⌜w = v⌝ }} := by
+    l ↦ v -∗ WP hl(!v(#l)) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_apply wp_load $$ Hpt
   iintro Hpt
@@ -63,36 +63,36 @@ inst✝ : HeapLangGS hlc GF
 l : Loc
 n : Int
 ⊢
-  ⊢ l ↦ some hl_val(#n) -∗ WP hl((#n + #1)) {{ w, ⌜w = hl_val(#(n + 1))⌝ }}
+  ⊢ l ↦ hl_val(#n) -∗ WP hl((#n + #1)) {{ w, ⌜w = hl_val(#(n + 1))⌝ }}
 -/
 #guard_msgs (trace, drop all, whitespace := lax) in
 example {l : Loc} {n : Int} : ⊢@{IProp GF}
-    l ↦ some hl_val(#n) -∗ WP hl(!v(#l) + #1) {{ w, ⌜w = hl_val(#(n + 1 : Int))⌝ }} := by
+    l ↦ hl_val(#n) -∗ WP hl(!v(#l) + #1) {{ w, ⌜w = hl_val(#(n + 1 : Int))⌝ }} := by
   iintro Hpt
   wp_apply wp_load $$ Hpt
   trace_state
 
 -- wp_smart_apply takes pure steps until the lemma applies
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(if #true then !v(#l) else #42) {{ w, ⌜w = v⌝ }} := by
+    l ↦ v -∗ WP hl(if #true then !v(#l) else #42) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_smart_apply wp_load $$ Hpt
   iintro Hpt
   itrivial
 
 -- plain wp_apply fails when a pure step is needed
-/-- error: wp_apply: cannot apply iprop(▷ (l ↦ some v -∗ ?_ v) -∗ WP hl(!#l) @ ?_ ; ?_ {{ ?_ }}) -/
+/-- error: wp_apply: cannot apply iprop(▷ (l ↦ v -∗ ?_ v) -∗ WP hl(!#l) @ ?_ ; ?_ {{ ?_ }}) -/
 #guard_msgs (whitespace := lax) in
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(if #true then !v(#l) else #42) {{ w, ⌜w = v⌝ }} := by
+    l ↦ v -∗ WP hl(if #true then !v(#l) else #42) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_apply wp_load $$ Hpt
 
 -- wp_apply fails when the lemma matches no evaluation context
-/-- error: wp_apply: cannot apply iprop(▷ (l ↦ some v -∗ ?_ v) -∗ WP hl(!#l) @ ?_ ; ?_ {{ ?_ }}) -/
+/-- error: wp_apply: cannot apply iprop(▷ (l ↦ v -∗ ?_ v) -∗ WP hl(!#l) @ ?_ ; ?_ {{ ?_ }}) -/
 #guard_msgs (whitespace := lax) in
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(#1 + #2) {{ w, ⌜w = v⌝ }} := by
+    l ↦ v -∗ WP hl(#1 + #2) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_apply wp_load $$ Hpt
 
@@ -111,7 +111,7 @@ l : Loc
 v : Val
 P : IProp GF
 ⊢
-  ⊢ l ↦ some v -∗ ⌜v = v⌝
+  ⊢ l ↦ v -∗ ⌜v = v⌝
 
 hlc : HasLC
 GF : BundledGFunctors
@@ -125,7 +125,7 @@ P : IProp GF
 -/
 #guard_msgs (trace, drop all, whitespace := lax) in
 example {l : Loc} {v : Val} {P : IProp GF} : ⊢@{IProp GF}
-    ▷ P ∗ (l ↦ some v) -∗ WP hl(!v(#l)) {{ w, ⌜w = v⌝ }} ∗ (▷ P) := by
+    ▷ P ∗ (l ↦ v) -∗ WP hl(!v(#l)) {{ w, ⌜w = v⌝ }} ∗ (▷ P) := by
   iintro ⟨HP, Hpt⟩
   isplitl [Hpt]
   wp_apply wp_load $$ Hpt
@@ -147,7 +147,7 @@ example : ⊢@{IProp GF} WP hl(v(λ x, x + #1) #2) {{ v, ⌜v = hl_val(#3)⌝ }}
 
 -- `wp_smart_apply` taking more than one pure step before the lemma applies
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗
+    l ↦ v -∗
       WP hl(if #true then (if #true then !v(#l) else #0) else #42) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_smart_apply wp_load $$ Hpt
@@ -174,11 +174,11 @@ example {P : IProp GF} {Φ : Val → IProp GF}
 
 -- out of pure steps: the error is about the original goal, not a mid-reduction one
 /--
-error: wp_smart_apply: cannot apply iprop(▷ (l ↦ some v -∗ ?_ v) -∗ WP hl(!#l) @ ?_ ; ?_ {{ ?_ }})
+error: wp_smart_apply: cannot apply iprop(▷ (l ↦ v -∗ ?_ v) -∗ WP hl(!#l) @ ?_ ; ?_ {{ ?_ }})
 -/
 #guard_msgs (whitespace := lax) in
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(#1 + #2) {{ w, ⌜w = v⌝ }} := by
+    l ↦ v -∗ WP hl(#1 + #2) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_smart_apply wp_load $$ Hpt
 
@@ -225,7 +225,7 @@ example {l : Loc} {Φ : Val → IProp GF} : ⊢@{IProp GF}
 
 -- `with` subsumes a following `iintro`
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(if #true then !v(#l) else #0) {{ w, ⌜w = v⌝ }} := by
+    l ↦ v -∗ WP hl(if #true then !v(#l) else #0) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_smart_apply wp_load $$ Hpt with Hpt
   itrivial
@@ -247,7 +247,7 @@ l : Loc
 v : Val
 Φ : Val → IProp GF
 ⊢
-  ⊢ l ↦ some v
+  ⊢ l ↦ v
 
 hlc : HasLC
 GF : BundledGFunctors
@@ -262,7 +262,7 @@ w : Val
 -/
 #guard_msgs (trace, drop all, whitespace := lax) in
 example {l : Loc} {v : Val} {Φ : Val → IProp GF} : ⊢@{IProp GF}
-    (l ↦ some v -∗ (∀ w, ⌜w = v⌝ -∗ Φ w) -∗ WP hl(!v(#l)) {{ Φ }}) -∗
+    (l ↦ v -∗ (∀ w, ⌜w = v⌝ -∗ Φ w) -∗ WP hl(!v(#l)) {{ Φ }}) -∗
     WP hl(!v(#l)) {{ Φ }} := by
   iintro Hspec
   wp_apply Hspec with %w Hw
@@ -293,12 +293,12 @@ example {l : Loc} {Φ : Val → IProp GF} : ⊢@{IProp GF}
 
 -- `with` runs after the loop: a failed introduction must not trigger another retry
 /--
-error: iintro: iprop(l ↦ some v -∗ ⌜v = v⌝) cannot be turned into a universal quantifier
+error: iintro: iprop(l ↦ v -∗ ⌜v = v⌝) cannot be turned into a universal quantifier
   or pure hypothesis
 -/
 #guard_msgs (whitespace := lax) in
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(if #true then !v(#l) else #0) {{ w, ⌜w = v⌝ }} := by
+    l ↦ v -∗ WP hl(if #true then !v(#l) else #0) {{ w, ⌜w = v⌝ }} := by
   iintro Hpt
   wp_smart_apply wp_load $$ Hpt with %bogus
 

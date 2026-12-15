@@ -33,7 +33,7 @@ axiom isList_nil {v} [HeapLangGS hlc GF] :
 
 axiom isList_cons {v x xs} [HeapLangGS hlc GF] :
   isList (GF := GF) v (x :: xs) ⊣⊢ iprop(∃ l tl, ⌜v = hl_val(some(#(.loc l)))⌝ ∗
-    l ↦ some hl_val((#x, &tl)) ∗ isList tl xs)
+    l ↦ hl_val((#x, &tl)) ∗ isList tl xs)
 
 variable {GF : BundledGFunctors} [HeapLangGS hlc GF]
 

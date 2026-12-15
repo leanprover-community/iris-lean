@@ -89,14 +89,14 @@ local bi (IProp GF)
 def isList (v : Val) : List Int → IProp GF
   | [] => iprop% ⌜v = hl_val(none())⌝
   | x :: xs => iprop% ∃ l tl, ⌜v = hl_val(some(#(.loc l)))⌝ ∗
-    l ↦ some hl_val((#x, &tl)) ∗ isList tl xs
+    l ↦ hl_val((#x, &tl)) ∗ isList tl xs
 
 theorem isList_nil {v} :
   isList (GF:=GF) v [] ⊣⊢ iprop(⌜v = hl_val(none())⌝) := .rfl
 
 theorem isList_cons {v x xs} :
   isList (GF:=GF) v (x :: xs) ⊣⊢ iprop(∃ l tl, ⌜v = hl_val(some(#(.loc l)))⌝ ∗
-    l ↦ some hl_val((#x, &tl)) ∗ isList tl xs) := .rfl
+    l ↦ hl_val((#x, &tl)) ∗ isList tl xs) := .rfl
 
 end Predicates
 

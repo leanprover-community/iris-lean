@@ -89,7 +89,7 @@ abbrev own (γ : GName) (a : Auth (LeibnizMultiSet ReaderFracs)) : IProp GF :=
 /-- The quarter kept while write-locked contradicts `readerLocked`; `writerLocked` owns the rest. -/
 @[rocq_alias heap_lang.rw_state_inv]
 abbrev rwStateInv (γ : GName) (l : Loc) (Φ : Qp → IProp GF) : IProp GF := iprop%
-  ∃ z : Int, l ↦ some hl_val(#z) ∗
+  ∃ z : Int, l ↦ hl_val(#z) ∗
     (⌜z = -1⌝ ∗ own γ (●{.own Qp.quarter} (.ofSet ∅))
      ∨ ⌜0 ≤ z⌝ ∗ ∃ (q : Qp) (g : ReaderFracs),
          own γ (● .ofSet g) ∗
@@ -145,7 +145,7 @@ private theorem own_auth_auth_False {γ : GName} {q₁ q₂ : Qp} {g₁ g₂ : R
 
 private theorem rwStateInv_readLocked {γ : GName} {l : Loc} {Φ : Qp → IProp GF} {z : Int} {q : Qp}
     {g : ReaderFracs} (hz : 0 ≤ z) (hsize : size g = z.toNat) (hfold : fold Qp.add q g = 1) :
-    l ↦ some hl_val(#z) ∗ own γ (● .ofSet g) ∗ Φ q ⊢ rwStateInv γ l Φ := by
+    l ↦ hl_val(#z) ∗ own γ (● .ofSet g) ∗ Φ q ⊢ rwStateInv γ l Φ := by
   unfold rwStateInv
   iintro ⟨Hl, Hauth, HΦ⟩
   iexists z; iframe Hl
@@ -153,7 +153,7 @@ private theorem rwStateInv_readLocked {γ : GName} {l : Loc} {Φ : Qp → IProp 
   iexists q, g; iframe ∗ %
 
 private theorem rwStateInv_unlocked {γ : GName} {l : Loc} {Φ : Qp → IProp GF} :
-    l ↦ some hl_val(#(0 : Int)) ∗ own γ (● .ofSet (∅ : ReaderFracs)) ∗ Φ 1
+    l ↦ hl_val(#(0 : Int)) ∗ own γ (● .ofSet (∅ : ReaderFracs)) ∗ Φ 1
     ⊢ rwStateInv γ l Φ :=
   rwStateInv_readLocked (by omega) (by rw [size_empty]; rfl) fold_empty
 

@@ -31,7 +31,7 @@ local bi (IProp GF)
 
 @[reducible] def heapCellPts (l : Loc) (vo : Option Val) : IProp GF :=
   match vo with
-  | some _ => iprop(l ↦ vo)
+  | some _ => Iris.pointsTo l (DFrac.own 1) vo
   | none => iprop(emp)
 
 instance instTimeless_heapCellPts (l : Loc) (vo : Option Val) :
@@ -42,7 +42,7 @@ instance instTimeless_heapCellPts (l : Loc) (vo : Option Val) :
   iprop(heapCellPts k vo ∗ metaToken k ⊤)
 
 theorem pointsTo_heapCellPts (l : Loc) (vo : Option Val) :
-    (l ↦ vo) ⊢ heapCellPts (GF := GF) l vo := by
+    Iris.pointsTo l (DFrac.own 1) vo ⊢ heapCellPts (GF := GF) l vo := by
   cases vo with
   | some v => exact .rfl
   | none => exact Affine.affine
