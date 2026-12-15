@@ -53,16 +53,16 @@ def Fun : (TT : Tele.{u}) → (TT.Arg → Type v) → Type (max u v)
 notation:25 TT:26 " -t> " T:25 => Tele.Fun TT fun _ => T
 
 /-- Apply a telescopic function to a telescope argument. -/
-def app : {TT : Tele.{u}} → {T : TT.Arg → Type v} → TT.Fun T → (xs : TT.Arg) → T xs
+@[simp] def app : {TT : Tele.{u}} → {T : TT.Arg → Type v} → TT.Fun T → (xs : TT.Arg) → T xs
   | .nil, _, F, _ => ULift.down F
   | .cons _, _, F, .cons x xs => app (F x) xs
 
 /-- Turn a function on telescope arguments into a telescopic function. -/
-def bind : {TT : Tele.{u}} → {T : TT.Arg → Type v} → ((xs : TT.Arg) → T xs) → TT.Fun T
+@[simp] def bind : {TT : Tele.{u}} → {T : TT.Arg → Type v} → ((xs : TT.Arg) → T xs) → TT.Fun T
   | .nil, _, F => .up (F .nil)
   | .cons _, _, F => fun x => bind fun xs => F (.cons x xs)
 
-theorem app_bind {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs)
+@[simp] theorem app_bind {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs)
     (xs : TT.Arg) : app (bind F) xs = F xs := by
   induction TT with | nil => rfl | cons b ih => exact ih xs.1 _ xs.2
 
@@ -141,7 +141,7 @@ meta def withFunUsing {X : Type} (n : Nat) (names : Array Name)
   withFunCore n (some names) k
 
 /-- Wrap a function on a packed telescope argument in `Tele.app ∘ Tele.bind`. -/
-abbrev lam {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs) :
+@[simp] abbrev lam {TT : Tele.{u}} {T : TT.Arg → Type v} (F : (xs : TT.Arg) → T xs) :
     (xs : TT.Arg) → T xs := app (bind F)
 
 /-- `λ.. x₁ … xₙ, body` binds packed telescope arguments, wrapping each lambda in

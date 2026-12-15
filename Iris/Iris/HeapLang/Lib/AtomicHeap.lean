@@ -161,7 +161,7 @@ theorem cas_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxed) :
   awp_apply A.cmpXchg_spec H l w₁ w₂ hw₁ $$ Hheap
   iapply aacc_aupd_commit subset_refl $$ AU
   iintro %⟨v, ⟨⟩⟩ Hα
-  iaaccintro %⟦tele_arg v⟧ Hα <;> isimp [Tele.lam, Tele.app, Tele.bind]
+  iaaccintro %⟦tele_arg v⟧ Hα <;> isimp
   · iintro $ !> AU !> //
   · iintro $ !> HΦ !>
     wp_pures
@@ -179,8 +179,8 @@ theorem faa_spec (l : Loc) (i₂ : Int) :
   awp_apply A.load_spec H l $$ Hheap
   iapply aacc_aupd_abort subset_refl $$ AU
   iintro %⟨i₁, ⟨⟩⟩ Hα
-  isimp [Tele.app] at Hα
-  iaaccintro %⟦tele_arg hl_val(#i₁), DFrac.own 1⟧ [Hα] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+  isimp at Hα
+  iaaccintro %⟦tele_arg hl_val(#i₁), DFrac.own 1⟧ [Hα] <;> isimp
   · iexact Hα
   · iintro $ !> AU !> //
   · iintro $ !> AU !>
@@ -188,8 +188,8 @@ theorem faa_spec (l : Loc) (i₂ : Int) :
     awp_apply cas_spec H l hl_val(#i₁) hl_val(#(i₁ + i₂)) rfl $$ Hheap
     iapply aacc_aupd subset_refl $$ AU
     iintro %⟨m, ⟨⟩⟩ Hα
-    isimp [Tele.app] at Hα
-    iaaccintro %⟦tele_arg hl_val(#m)⟧ [Hα] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+    isimp at Hα
+    iaaccintro %⟦tele_arg hl_val(#m)⟧ [Hα] <;> isimp
     · iexact Hα
     · iintro $ !> AU !> //
     · by_cases hm : m = i₁
@@ -207,7 +207,7 @@ theorem faa_spec (l : Loc) (i₂ : Int) :
         iframe
         iintro AU !>
         wp_pure
-        isimp [Tele.lam, Tele.app, Tele.bind] at IH
+        isimp at IH
         iapply IH $$ AU
 
 end Derived
@@ -257,7 +257,7 @@ theorem primitiveLoad_spec (l : Loc) :
   iintro _ %Φ AU
   wp_lam
   imod AU with ⟨%⟨v, q, ⟨⟩⟩, Hl, -, Hclose⟩
-  isimp [Tele.lam, Tele.app, Tele.bind] at Hl Hclose
+  isimp at Hl Hclose
   wp_load
   iapply Hclose $$ Hl
 
@@ -270,7 +270,7 @@ theorem primitiveStore_spec (l : Loc) (w : Val) :
   wp_lam
   wp_let
   imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, -, Hclose⟩
-  isimp [Tele.lam, Tele.app, Tele.bind] at Hl Hclose
+  isimp at Hl Hclose
   wp_store
   iapply Hclose $$ Hl
 
@@ -285,7 +285,7 @@ theorem primitiveCmpXchg_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxe
   wp_lam
   wp_pures
   imod AU with ⟨%⟨v, ⟨⟩⟩, Hl, -, Hclose⟩
-  isimp [Tele.lam, Tele.app, Tele.bind] at Hl Hclose
+  isimp at Hl Hclose
   obtain rfl | hv := Decidable.em (v = w₁)
   · wp_cmpxchg_suc
     · simp [Val.compareSafe, hw₁]

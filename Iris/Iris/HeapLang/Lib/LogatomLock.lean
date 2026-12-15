@@ -111,7 +111,7 @@ theorem acquire_tada_spec (γ : TadaLockName L) (lk : Val) :
   inext
   iintro ⟨Hlocked, Hvar1⟩
   imod AU with ⟨%⟨s, ⟨⟩⟩, Hα, -, Hclose⟩
-  isimp [tadaLockState, Tele.lam, Tele.app, Tele.bind] at Hα Hclose
+  isimp [tadaLockState] at Hα Hclose
   icases Hα with ⟨Hvar2, -⟩
   icombine Hvar1 Hvar2 gives %⟨-, rfl⟩
   imod ghost_var_update_2 LockState.locked _ _ _ _ _ (by grind)
@@ -127,7 +127,7 @@ theorem release_tada_spec (γ : TadaLockName L) (lk : Val) :
   iintro #Hislock %Φ AU
   iapply fupd_wp
   imod AU with ⟨%⟨⟩, Hα, -, Hclose⟩
-  isimp [tadaLockState, Tele.lam, Tele.app, Tele.bind] at Hα Hclose
+  isimp [tadaLockState] at Hα Hclose
   icases Hα with ⟨Hvar1, Hlocked, Hvar2⟩
   imod ghost_var_update_2 LockState.free _ _ _ _ _ (by grind)
     $$ Hvar1 Hvar2 with ⟨Hvar1, Hvar2⟩

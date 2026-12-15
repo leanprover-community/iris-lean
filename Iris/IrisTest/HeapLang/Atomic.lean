@@ -22,7 +22,7 @@ example (Q : IProp GF) (l : Loc) (v : Val) :
     A.heapInv H ⊢ Q -∗ A.pointsTo H l (.own 1) v -∗ WP hl(&(A.load) #l) {{ _v, Q }} := by
   iintro #Hheap HQ Hl
   awp_apply A.load_spec H l $$ Hheap
-  iaaccintro %⟦tele_arg v, DFrac.own 1⟧ [Hl] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+  iaaccintro %⟦tele_arg v, DFrac.own 1⟧ [Hl] <;> isimp
   · iexact Hl
   · iintro $ !> //
   · iintro - !> //
@@ -33,7 +33,7 @@ example (Q : IProp GF) (l : Loc) (v : Val) :
     A.heapInv H ⊢ Q -∗ A.pointsTo H l (.own 1) v -∗ WP hl(&(A.load) #l) {{ _v, Q }} := by
   iintro #Hheap HQ Hl
   awp_apply A.load_spec H l $$ Hheap without HQ
-  iaaccintro %⟦tele_arg v, DFrac.own 1⟧ [Hl] <;> isimp [Tele.lam, Tele.app, Tele.bind]
+  iaaccintro %⟦tele_arg v, DFrac.own 1⟧ [Hl] <;> isimp
   · iexact Hl
   · iintro $ !> //
   · iintro - !> $
