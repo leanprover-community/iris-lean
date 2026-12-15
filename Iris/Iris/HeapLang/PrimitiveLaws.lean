@@ -378,9 +378,7 @@ theorem twp_store {l : Loc} {v v' : Val} :
     grind
   iintro %κ %e₂ %σ₂ %efs %Hstep
   rcases Hstep
-  simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int,
-    List.foldl_nil]
-  rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
+  rw [State.initHeap_singleton]
   imod genHeap_update (v₂ := .some v) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
   ihave HΦ := HΦ $$ Hpt
   iframe
@@ -456,7 +454,7 @@ theorem twp_cmpXchg_true {l : Loc} {v' v1 v2 : Val}
   obtain ⟨rfl, rfl⟩ : vl = v' ∧ b = true := by grind
   simp only [↓reduceIte, Int.toNat_one, List.range_one, List.foldl_cons,
     Int.cast_ofNat_Int, List.foldl_nil]
-  rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
+  rw [loc_add_zero]
   imod genHeap_update (v₂ := .some v2) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
   ihave HΦ := HΦ $$ Hpt
   iframe
@@ -494,8 +492,7 @@ theorem twp_free {l : Loc} {v : Val} :
   rcases Hstep
   imod genHeap_update (v₂ := none) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
   ihave HΦ := HΦ $$ Hpt
-  simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int, List.foldl_nil]
-  rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
+  rw [State.initHeap_singleton]
   iframe
   itrivial
 
@@ -525,9 +522,7 @@ theorem twp_xchg {l : Loc} {v w : Val} :
   iintro %κ %e₂ %σ₂ %efs %Hstep
   cases Hstep with | xchgS _ v' _ _ H => ?_
   obtain rfl : v = v' := by grind
-  simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int,
-    List.foldl_nil]
-  rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
+  rw [State.initHeap_singleton]
   imod genHeap_update (v₂ := some w) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
   ihave HΦ := HΦ $$ Hpt
   iframe
@@ -562,9 +557,7 @@ theorem twp_faa {l : Loc} {i1 i2 : Int} :
   iintro %κ %e₂ %σ₂ %efs %Hstep
   cases Hstep with | faaS _ i1' _ _ H => ?_
   obtain rfl : i1 = i1' := by grind
-  simp only [Int.toNat_one, List.range_one, List.foldl_cons, Int.cast_ofNat_Int,
-    List.foldl_nil]
-  rw [show l + (0 : Int) = l by cases l; simp only [HAdd.hAdd, Loc.mk.injEq]; grind]
+  rw [State.initHeap_singleton]
   imod genHeap_update (v₂ := some hl_val(#(i1 + i2))) $$ [$Hσ $Hpt]
     with ⟨Hσ, Hpt⟩
   ihave HΦ := HΦ $$ Hpt
