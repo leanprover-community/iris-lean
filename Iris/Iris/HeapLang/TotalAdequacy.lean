@@ -26,11 +26,13 @@ theorem heap_total [HeapLangGpreS hlc GF] (s : Stuckness) (e : Exp) (σ : State)
   imod genHeap_init (GF := GF) (H := HeapF) σ.heap with ⟨%γh, Hh, -⟩
   imod invHeap_init Loc _ (GF := GF) (H := HeapF) (E := ⊤) with ⟨%γi, >Hi⟩
   imod ProphMap.init (H := ProphMapF) ([] : List Observation) σ.usedProphId with ⟨%Gproph, Hproph⟩
-  letI : HeapLangGS hlc GF := ⟨γh, Gproph, γi⟩
+  imod MonoNat.own_alloc (GF := GF) 0 with ⟨%γs, Hsteps, -⟩
+  letI : HeapLangGS hlc GF := ⟨γh, Gproph, γi, inferInstance, γs⟩
   imodintro
-  iexists (fun σ _ κs _ => iprop(genHeapInterp σ.heap ∗ prophMapInterp κs σ.usedProphId))
-  iexists (fun _ => 0), (fun _ => iprop(True)), (fun _ _ _ _ => fupd_intro)
-  simp only []
+  iexists (fun σ ns κs nt => stateInterp (GF := GF) σ ns κs nt)
+  iexists (fun n => n), (fun _ => iprop(True)),
+    (heapLangInst (hlc := hlc) (GF := GF)).stateInterp_mono
+  simp only [stateInterp, steps_auth]
   ihave Hwp := (@Hwp _) $$ Hi
   iframe
 

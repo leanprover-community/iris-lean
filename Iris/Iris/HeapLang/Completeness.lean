@@ -114,7 +114,7 @@ theorem wp_base_atomic {e₁ : Exp} {v₂ : Val} (l : Loc) (vlive : Val) (vnew :
     with ⟨⟨Hpt, Hmeta⟩, Hclose⟩
   iapply wp_lift_atomic_step (EctxLanguage.val_stuck (hbase σ hcell))
   iintro %σ₁ %ns %obs %nt Hσ !>
-  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph⟩
+  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph, Hsteps⟩
   ihave %hcell1 : ⌜get? (M := HeapF) σ₁.heap l = some (some vlive)⌝ $$ [Hσ Hpt]
   · icases genHeap_valid $$ [$Hσ $Hpt] with >%hh
     itrivial
@@ -132,6 +132,7 @@ theorem wp_base_atomic {e₁ : Exp} {v₂ : Val} (l : Loc) (vlive : Val) (vnew :
   imod Hstep $$ [] with ⟨Hpost, _⟩
   · ipureintro
     exact EctxLanguage.primStep_of_baseStep (hbase σ hcell)
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
   imodintro
   have hl0 : l + (0 : Int) = l := by
     cases l
@@ -308,7 +309,7 @@ theorem wp_baseCompletenessGoal (e₁ : Exp) (σ : State) (E : CoPset)
       iintro %Φ Hstep
       iapply wp_lift_atomic_step (EctxLanguage.val_stuck (BaseStep.allocNS n v σ l hn hfresh))
       iintro %σ₁ %ns %obs %nt Hσ !>
-      icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph⟩
+      icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph, Hsteps⟩
       obtain ⟨lf, hlf⟩ := exists_fresh_block σ₁.heap n
       have Hred₁ : BaseStep.Reducible (Exp.allocN (.val (.lit (.int n))) (.val v), σ₁) :=
         ⟨[], _, _, [], BaseStep.allocNS n v σ₁ lf hn hlf⟩
@@ -337,9 +338,10 @@ theorem wp_baseCompletenessGoal (e₁ : Exp) (σ : State) (E : CoPset)
       imod Hstep $$ [] with ⟨Hpost, _⟩
       · ipureintro
         exact EctxLanguage.primStep_of_baseStep (BaseStep.allocNS n v σ l' hn hfreshσ)
+      imod steps_auth_update_S ns $$ Hsteps with Hsteps
       imodintro
       iframe
-      isplitl [Hσ' Hproph]
+      isplitl [Hσ' Hproph Hsteps]
       · simp only [stateInterp]
         iframe
         iapply genHeapInterp_eqv (Std.PartialMap.equiv.symm _ _ initHeap_heap_eq)
@@ -364,7 +366,7 @@ theorem wp_baseCompletenessGoal (e₁ : Exp) (σ : State) (E : CoPset)
       iintro %Φ Hstep
       iapply wp_lift_atomic_step (EctxLanguage.val_stuck (BaseStep.newProphS σ p hp))
       iintro %σ₁ %ns %obs %nt Hσ !>
-      icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph⟩
+      icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph, Hsteps⟩
       obtain ⟨pf, Hpf⟩ := Std.List.fresh σ₁.usedProphId.toList
       have Hpf_contains : ¬ σ₁.usedProphId.contains pf := by
         intro hc; exact Hpf (Std.ExtTreeSet.mem_toList.mpr hc)
@@ -392,10 +394,11 @@ theorem wp_baseCompletenessGoal (e₁ : Exp) (σ : State) (E : CoPset)
       imod Hstep $$ [] with ⟨Hpost, _⟩
       · ipureintro
         exact EctxLanguage.primStep_of_baseStep (BaseStep.newProphS σ p' Hfresh_σ_contains)
+      imod steps_auth_update_S ns $$ Hsteps with Hsteps
       imodintro
-      isplitl [Hσ Hproph']
+      isplitl [Hσ Hproph' Hsteps]
       · simp only [stateInterp]
-        iframe Hσ
+        iframe Hσ Hsteps
         rw [show ({p'} ∪ σ₁.usedProphId : Std.ExtTreeSet ProphId compare)
             = σ₁.usedProphId.insert p' from insert_eq_singleton_union_extTreeSet.symm]
         iexact Hproph'

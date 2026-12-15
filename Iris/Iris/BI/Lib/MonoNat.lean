@@ -25,7 +25,6 @@ abbrev MonoNatRF : COFE.OFunctorPre :=
 @[rocq_alias mono_natG]
 class MonoNatG (GF : BundledGFunctors) where
   elem : ElemG GF (MonoNatRF)
-  name : GName
 
 attribute [reducible, instance] MonoNatG.elem
 
