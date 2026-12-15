@@ -159,6 +159,12 @@ theorem heap_adequacy_gen hlc GF [HeapLangGpreS hlc GF] (e : Exp) σ (φ : Val �
   ihave $ := (@Hwp _) $$ Hi
   iframe Hproph Hh
 
+@[rocq_alias heap_lang.heap_adequacy]
+theorem heap_adequacy GF [HeapLangGpreS HasLC.hasLC GF] (e : Exp) σ (φ : Val → Prop)
+    (Hwp : ∀ [HeapLangGS HasLC.hasLC GF], ⊢ invHeapInv -∗ (WP e {{ v, ⌜φ v⌝ }})) :
+    adequate .NotStuck e σ (fun v _ => φ v) :=
+  heap_adequacy_gen HasLC.hasLC GF e σ φ Hwp
+
 end Adequacy
 
 section Lifting
@@ -178,6 +184,20 @@ theorem wp_rec {f x : Binder} {e : Exp} {vf v : Val}
   iapply wp_pure_step_fupd (Hφ := True.intro)
   dsimp only [step_fupdN]
   iintro !> !> !> -; iframe
+
+@[rocq_alias heap_lang.wp_rec_löb]
+theorem wp_rec_löb {f x : Binder} {e : Exp} {Ψ : Val → IProp GF} :
+    □ (□ (∀ v, Ψ v -∗ WP hl(v(rec &f &x := &e) &v) @ s; E {{ Φ }}) -∗
+      ∀ v, Ψ v -∗ WP ((e.subst f (.rec_ f x e)).subst x v) @ s; E {{ Φ }}) -∗
+    ∀ v, Ψ v -∗ WP hl(v(rec &f &x := &e) &v) @ s; E {{ Φ }} := by
+  iintro #Hrec
+  iloeb as IH
+  iintro %v HΨ
+  iapply wp_pure_step_later (Hφ := True.intro)
+  iintro !> -
+  iapply Hrec $$ [] HΨ
+  iintro !> %w HΨ
+  iapply IH $$ HΨ
 
 @[rocq_alias heap_lang.wp_fork_fupd]
 theorem wp_fork_fupd {e : Exp} :
