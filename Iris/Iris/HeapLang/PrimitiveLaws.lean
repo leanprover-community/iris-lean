@@ -100,14 +100,14 @@ def steps_auth (n : Nat) : IProp GF := HeapLangGS.stepName GF ↪●MN MaxNat.of
 @[rocq_alias heap_lang.steps_lb]
 def steps_lb (n : Nat) : IProp GF := HeapLangGS.stepName GF ↪◯MN MaxNat.ofNat n
 
-instance instTimelessStepsAuth (n : Nat) : BI.Timeless (steps_auth (GF := GF) n) := by
-  unfold steps_auth; infer_instance
+instance instTimelessStepsAuth (n : Nat) : BI.Timeless (steps_auth (GF := GF) n) :=
+  inferInstanceAs (BI.Timeless (HeapLangGS.stepName GF ↪●MN MaxNat.ofNat n))
 
-instance instTimelessStepsLb (n : Nat) : BI.Timeless (steps_lb (GF := GF) n) := by
-  unfold steps_lb; infer_instance
+instance instTimelessStepsLb (n : Nat) : BI.Timeless (steps_lb (GF := GF) n) :=
+  inferInstanceAs (BI.Timeless (HeapLangGS.stepName GF ↪◯MN MaxNat.ofNat n))
 
-instance instPersistentStepsLb (n : Nat) : BI.Persistent (steps_lb (GF := GF) n) := by
-  unfold steps_lb; infer_instance
+instance instPersistentStepsLb (n : Nat) : BI.Persistent (steps_lb (GF := GF) n) :=
+  inferInstanceAs (BI.Persistent (HeapLangGS.stepName GF ↪◯MN MaxNat.ofNat n))
 
 @[rocq_alias heap_lang.steps_lb_0]
 theorem steps_lb_0 : ⊢ |==> steps_lb (GF := GF) 0 := lb_own_0 _
