@@ -22,10 +22,11 @@ public import Iris.ProgramLogic.WeakestPre
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace IrisTest
 open Iris BI ORA DFrac CancelableInvariant NonAtomicInvariant ProgramLogic
+
+variable {SI : Type _} [inst : SIdx SI]
+local stepindex SI
 
 /- This file contains tests with various scenarios for all available tactics. -/
 
@@ -100,6 +101,12 @@ example [BI PROP1] [BI PROP2] [BiEmbed PROP1 PROP2]
     (P1 : PROP1) (h : ⊢@{PROP1} P1) : ⊢@{PROP1} P1 := by
   istart
   istart PROP2
+
+/-- Tests `istart` on an equality under a Lean quantifier. -/
+example [BI PROP] (P : Nat → PROP) : ∀ x, P x = P x := by
+  istart
+  iintro %x
+  isplit <;> iintro H <;> iexact H
 
 end istart
 
@@ -435,6 +442,8 @@ example [BI PROP] (m n : Nat) (a b c : Prop) :
 error: Tactic `subst` failed: invalid equality proof, it is not of the form (x = t) or (t = x)
   P
 
+SI : Type u_2
+inst : SIdx SI
 PROP : Type u_1
 inst✝ : BI PROP
 P : Prop
@@ -548,6 +557,8 @@ example [BI PROP] (Φ : Bool → PROP) : ⊢ ∀ x, <affine> ⌜x = true⌝ -∗
 
 /- Tests that `irevert` clears binder info (see https://github.com/leanprover-community/iris-lean/pull/393#issuecomment-4506443579). -/
 /-- trace:
+SI : Type u_2
+inst : SIdx SI
 PROP : Type u_1
 inst✝ : BI PROP
 P : PROP
@@ -1727,6 +1738,7 @@ example [BI PROP] [BIUpdate PROP]
     · inext
       iassumption
 
+local stepindex Nat in
 /-- Tests `ispecialize` for its use of the type class instance `add_modal_fupd_wp`. -/
 example {hlc : HasLC} {Expr State Obs Val : Type _} [Language Expr State Obs Val]
     {GF : BundledGFunctors} [IrisGS_gen hlc Expr GF]
@@ -2000,6 +2012,8 @@ example [BI PROP] (P Q : PROP) : Q ∧ <pers> P ⊢ Q := by
 
 /- Tests `icases` on conjunction with persistent right in an affine logic. -/
 /-- trace:
+SI : Type u_2
+inst : SIdx SI
 PROP : Type u_1
 inst✝¹ : BI PROP
 inst✝ : BIAffine PROP
@@ -2290,6 +2304,8 @@ example [BI PROP] (m n : Nat) (a b c : Prop) :
 error: Tactic `subst` failed: invalid equality proof, it is not of the form (x = t) or (t = x)
   P
 
+SI : Type u_2
+inst : SIdx SI
 PROP : Type u_1
 inst✝ : BI PROP
 P : Prop
@@ -2824,7 +2840,9 @@ example (E : CoPset) (P : PROP) : ⊢ □ £ 1 -∗ ▷ (|={E}=> P) -∗ |={E}=>
 
 /- Tests `inext` discarding the used up later credit hypothesis. -/
 /--
-trace: PROP : Type u_1
+trace: SI : Type u_2
+inst : SIdx SI
+PROP : Type u_1
 inst✝³ : BI PROP
 inst✝² : BILaterCredits PROP
 inst✝¹ : BIFUpdate PROP
@@ -2844,7 +2862,9 @@ example (E : CoPset) (P : PROP) : ⊢ £ 1 -∗ ▷ P ={E}=∗ P := by
 
 /- Tests `inext` keeping the residual later credits. -/
 /--
-trace: PROP : Type u_1
+trace: SI : Type u_2
+inst : SIdx SI
+PROP : Type u_1
 inst✝³ : BI PROP
 inst✝² : BILaterCredits PROP
 inst✝¹ : BIFUpdate PROP
@@ -2903,6 +2923,8 @@ example {PROP : Type _} [BI PROP] [BILaterCredits PROP] [BIFUpdate PROP] (E : Co
     ⊢ £ 1 -∗ ▷ (|={E}=> P) -∗ |={E}=> P := by
   iintro Hcred HP
   inext credit: Hcred
+
+local stepindex Nat
 
 section IPropLaterCredits
 
@@ -2964,6 +2986,8 @@ example : £ 1 ∗ ▷ WP e @ E {{ Φ }} ⊢ WP e @ E {{ Φ }} := by
 end inext
 
 section timeReceipts
+
+local stepindex Nat
 
 open TimeReceipt
 
@@ -3100,7 +3124,7 @@ example (x y : A) P :
     · apply internalEq.refl
 
 /- Tests `irewrite` with Later.next. -/
-example (f : A -n> A) x y :
+example [SIdxSucc SI] (f : A -n> A) x y :
     ⊢@{PROP} (Later.next x ≡ Later.next y) -∗ (Later.next (f x) ≡ Later.next (f y)) := by
   iintro H
   -- FIXME: inext
@@ -3141,10 +3165,10 @@ example (P Q : PROP) :
   irewrite [HPQ]
 
 /- Tests `irewrite` with terms that are convertible but not syntactically equal. -/
-example (l : List A) : l ≡ ([] : List A) ⊢@{PROP} l ≡ ([] : List (id A)) := by
+example (o : Option A) : o ≡ (none : Option A) ⊢@{PROP} o ≡ (none : Option (id A)) := by
   iintro H
   irewrite [← H]
-  · exact internalEq.ne_r l
+  · exact internalEq.ne_r o
   exact internalEq.refl
 
 /- Tests that `irewrite` does not fail if the rewritten term occurs in the Lean context. -/
@@ -3166,6 +3190,8 @@ example [BI PROP] (P : PROP) : P ⊢ P := by
 
 /- Tests `iframe` not closing goal with non-affine assumption. -/
 /-- trace:
+SI : Type u_2
+inst : SIdx SI
 PROP : Type u_1
 inst✝ : BI PROP
 P Q : PROP
@@ -3366,13 +3392,15 @@ example [BI PROP] {α} (a : α) {β} (b : β) (P : PROP)
 
 /- Tests `iframe` with multiple existential quantifiers framed at once. -/
 /-- trace:
+SI : Type u_2
+inst : SIdx SI
 PROP : Type u_1
-inst✝ : BI PROP
-α : Sort u_2
+inst✝ : @BI PROP SI inst
+α : Sort u_3
 P : PROP
 Q : α → PROP
 ⊢ ⏎
-  ⊢ @«exists» PROP (@toBIBase PROP inst✝) α fun {n} => Q n
+  ⊢ @«exists» PROP (@toBIBase PROP SI inst inst✝) α fun {n} => Q n
 -/
 #guard_msgs (trace, drop error) in
 set_option pp.explicit true in
@@ -3447,6 +3475,8 @@ example [BI PROP] (P : Option Nat → PROP) :
   -- The existentially quantified binder `x` instantiated with `some ?n`
   iframe HP
   exact 0
+
+local stepindex Nat
 
 variable {hlc : outParam HasLC} {Expr State Obs Val} [Λ : Language Expr State Obs Val]
 variable {GF : BundledGFunctors}
@@ -3634,6 +3664,10 @@ example [BI PROP] {P Q R : PROP} : ⊢ P -∗ Q -∗ □ R -∗ R ∗ P ∗ Q :=
   iintro HP HQ #HR
   icombine %a as HNew1
 
+section IProp
+
+local stepindex Nat
+
 /-- Tests `icombine` for combining propositions involving `iOwn`, where
     `a2` and `a3` can be combined as `b` instead of `a2 • a3` as
     the former takes higher precedence. Likewise, `a1` and `b` is merged
@@ -3722,6 +3756,8 @@ example {GF} [TokenG GF] {γ} :
   icombine H1 H2 gives H
   iexact H
 
+end IProp
+
 /- Tests `icombine` with an invalid destruction pattern. -/
 /-- error: icombine: cannot destruct iprop(<absorb> <affine> (P ∗ Q)) -/
 #guard_msgs in
@@ -3738,6 +3774,8 @@ variable {PROP : Type u} [ι₁ : BI PROP] [ι₂ : BILoeb PROP]
 
 /- Tests `iloeb` basic. -/
 /-- trace:
+SI : Type u_1
+inst : SIdx SI
 PROP : Type u
 ι₁ : BI PROP
 ι₂ : BILoeb PROP
@@ -3754,6 +3792,8 @@ example (P Q : PROP) :
 
 /- Tests `iloeb` automatically generalizing spatial context. -/
 /-- trace:
+SI : Type u_1
+inst : SIdx SI
 PROP : Type u
 ι₁ : BI PROP
 ι₂ : BILoeb PROP
@@ -3772,6 +3812,8 @@ example (P Q : PROP) :
 
 /- Tests `iloeb` not automatically generalizing persistent context. -/
 /-- trace:
+SI : Type u_1
+inst : SIdx SI
 PROP : Type u
 ι₁ : BI PROP
 ι₂ : BILoeb PROP
@@ -3791,6 +3833,8 @@ example (P₁ P₂ Q : PROP) :
 
 /- Tests reordering spatial hypothesis in `iloeb`. -/
 /-- trace:
+SI : Type u_1
+inst : SIdx SI
 PROP : Type u
 ι₁ : BI PROP
 ι₂ : BILoeb PROP
@@ -3811,6 +3855,8 @@ example (P₁ P₂ P₃ Q : PROP) :
 
 /- Tests `iloeb` with pure hypothesis. -/
 /-- trace:
+SI : Type u_1
+inst : SIdx SI
 PROP : Type u
 ι₁ : BI PROP
 ι₂ : BILoeb PROP
@@ -3832,6 +3878,8 @@ example (n : Nat) (H₁ : Nat → Prop) (P Q : Nat → PROP) :
 
 /- Tests `iloeb` with pure hypothesis in affine logic. -/
 /-- trace:
+SI : Type u_1
+inst : SIdx SI
 PROP : Type u
 ι₁ : BI PROP
 ι₂ : BILoeb PROP
@@ -3897,6 +3945,8 @@ example {n : Nat} {P T : Nat → PROP} {Q : Nat → Prop} {h1 : Q n} {_ : (Q n) 
 
 /- Same test as above, except `generalizing!` is used. -/
 /-- trace:
+SI : Type u_1
+inst : SIdx SI
 PROP : Type u
 ι₁ : BI PROP
 ι₂ : BILoeb PROP
@@ -3920,6 +3970,8 @@ example {n : Nat} {P T : Nat → PROP} {Q : Nat → Prop} {h1 : Q n} {_ : (Q n) 
 end iloeb
 
 section iinv
+
+local stepindex Nat
 
 variable {hlc : HasLC} {GF : BundledGFunctors} [InvGS_gen hlc GF] {N : Namespace}
 
@@ -4578,5 +4630,53 @@ example [BI PROP] (Ms : ListPerm Nat) : ⊢@{PROP} ⌜Ms = Ms⌝ := by
 end
 
 end iinduction
+
+section stepIndex
+
+/- Tests that `▷ (P ∗ Q)` is not destructed at an arbitrary step index. -/
+/-- error: iintro: cannot destruct iprop(▷ (P ∗ Q)) -/
+#guard_msgs in
+example [BI PROP] (P Q : PROP) : ▷ (P ∗ Q) ⊢ ▷ Q ∗ ▷ P := by
+  iintro ⟨HP, HQ⟩
+
+/-- Tests destructing `▷ (P ∗ Q)` at a finite step index. -/
+example [SIdxFinite SI] [BI PROP] (P Q : PROP) : ▷ (P ∗ Q) ⊢ ▷ Q ∗ ▷ P := by
+  iintro ⟨HP, HQ⟩
+  isplitl [HQ]
+  · iexact HQ
+  · iexact HP
+
+/- Tests that `▷ (P ∨ Q)` is not destructed at an arbitrary step index. -/
+/-- error: iintro: iprop(▷ (P ∨ Q)) is not a disjunction -/
+#guard_msgs in
+example [BI PROP] (P Q : PROP) : ▷ (P ∨ Q) ⊢ ▷ Q ∨ ▷ P := by
+  iintro (HP | HQ)
+
+/-- Tests destructing `▷ (P ∨ Q)` at a finite step index. -/
+example [SIdxFinite SI] [BI PROP] (P Q : PROP) : ▷ (P ∨ Q) ⊢ ▷ Q ∨ ▷ P := by
+  iintro (HP | HQ)
+  · iright; iexact HP
+  · ileft; iexact HQ
+
+/- Tests that `▷ ∃ x, Φ x` is not destructed at an arbitrary step index. -/
+/-- error: iintro: iprop(▷ ∃ x, Φ x) is not an existential quantifier -/
+#guard_msgs in
+example [BI PROP] (Φ : Nat → PROP) : (▷ ∃ x, Φ x) ⊢ ∃ x, ▷ Φ x := by
+  iintro ⟨%x, H⟩
+
+/-- Tests destructing `▷ ∃ x, Φ x` at a finite step index. -/
+example [SIdxFinite SI] [BI PROP] (Φ : Nat → PROP) : (▷ ∃ x, Φ x) ⊢ ∃ x, ▷ Φ x := by
+  iintro ⟨%x, H⟩
+  iexists x
+  iexact H
+
+/-- Tests the proof mode at the trivial step index. -/
+example (P Q : SiProp (SI := Unit)) : P ∗ Q ⊢ Q ∗ P := by
+  iintro ⟨HP, HQ⟩
+  isplitl [HQ]
+  · iexact HQ
+  · iexact HP
+
+end stepIndex
 
 end IrisTest

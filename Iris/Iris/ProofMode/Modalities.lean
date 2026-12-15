@@ -12,6 +12,9 @@ public import Iris.BI
 namespace Iris.ProofMode
 open Iris.BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias modality_action]
 inductive ModalityAction (PROP1 : Type u) : Type u → Type (u + 1) where
 | isEmpty {PROP2} : ModalityAction PROP1 PROP2

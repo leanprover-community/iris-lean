@@ -18,6 +18,9 @@ namespace Iris.ProofMode
 
 open Iris.BI Iris.Std BIFUpdate
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 section BIBasicUpdate
 
 variable {PROP} [BI PROP] [BIUpdate PROP]

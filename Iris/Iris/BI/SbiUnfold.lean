@@ -9,8 +9,6 @@ public import Iris.BI.Cmra
 
 @[expose] public section
 
-local stepindex Nat
-
 /-!
 # `sbi_unfold`
 
@@ -25,7 +23,7 @@ the tactic `sbi_unfold` turns it into
 
 The tactic `sbi_unfold` works for goals of the shape `⊢ P`, `P ⊢ Q`, `P ⊣⊢ Q`.
 Here, `P` and `Q` should be in the "plain" subset of propositions, i.e. `⌜_⌝`,
-`<si_pure>`, `✓`, `≡`, `≼ₒ`, closed under `∧`, `∨`, `→`, `↔`, `∀`, `∃`, and `▷`.
+`<si_pure>`, `✓`, `≡`, `≼ₒ`, closed under `∧`, `∨`, `→`, `↔`, `∀`, `∃`, `▷`, `◇`, and `<only0>`.
 The separating connectives `∗`/`-∗`/`∗-∗` are translated to `∧`/`→`/`↔`.
 
 The tactic attempts to minimize the number of "down closures" `∀ n' ≤ n, _` due
@@ -43,7 +41,7 @@ instead of (the logically equivalent, but more verbose)
 
 The tactic is implemented using the type class `SbiUnfold clo P Pi`, which takes
 a proposition `P` (which is intended to be plain) as input and produces its
-interpretation `Pi : Nat → Prop` in the step-indexed model as output, so that
+interpretation `Pi : SI → Prop` in the step-indexed model as output, so that
 the down closure of `Pi` is equivalent to `P`.
 
 The input indicator `clo` indicates whether the output `Pi` should be down
@@ -62,6 +60,9 @@ A goal whose head is a `match` is not translated: it has to be case split (with
 namespace Iris
 open BI OFE ORA _root_.Iris.SiProp
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 /-- Whether the interpretation produced by `SbiUnfold` has to be downwards closed. -/
 @[rocq_alias sbi_unfold_closure_indicator.sbi_unfold_closure_indicator]
 inductive SbiUnfoldClosure where
@@ -75,22 +76,22 @@ embedding of the down closure of `Pi`, and that `Pi` is downwards closed wheneve
 `clo` demands it. -/
 @[rocq_alias SbiUnfold]
 class SbiUnfold [Sbi PROP] (clo : SbiUnfoldClosure) (P : PROP)
-    (Pi : outParam (Nat → Prop)) where
+    (Pi : outParam (SI → Prop)) where
   closed {n₁ n₂} : clo = .downClosed → Pi n₁ → n₂ ≤ n₁ → Pi n₂
   as_siPure : P ⊣⊢ iprop(<si_pure> downClose Pi)
 
 /-- Implications and bi-implications need to be down closed when `clo = .downClosed`. -/
 @[rocq_alias sbi_unfold_maybe_downclose]
-def SbiUnfoldClosure.maybeDownClose : SbiUnfoldClosure → (Nat → Prop) → Nat → Prop
+def SbiUnfoldClosure.maybeDownClose : SbiUnfoldClosure → (SI → Prop) → SI → Prop
   | .downClosed, Pi, n => ∀ m ≤ n, Pi m
   | .notClosed, Pi, n => Pi n
 
 namespace SbiUnfold
-variable [Sbi PROP] {clo : SbiUnfoldClosure} {P : PROP} {Pi : Nat → Prop}
+variable [Sbi PROP] {clo : SbiUnfoldClosure} {P : PROP} {Pi : SI → Prop}
 
 theorem downClose_of_closed (h : ∀ {n₁ n₂}, Pi n₁ → n₂ ≤ n₁ → Pi n₂) {n} :
     (downClose Pi).holds n ↔ Pi n :=
-  ⟨(· n .refl), fun hh _ hm => h hh hm⟩
+  ⟨(· n SIdx.le_refl), fun hh _ hm => h hh hm⟩
 
 @[rocq_alias SbiUnfold_closed]
 theorem of_closed (hPi : ∀ {n₁ n₂}, Pi n₁ → n₂ ≤ n₁ → Pi n₂)
@@ -104,7 +105,7 @@ theorem of_downClose (h : P ⊣⊢ iprop(<si_pure> downClose Pi)) :
     SbiUnfold clo P (clo.maybeDownClose Pi) := by
   cases clo with
   | notClosed => exact ⟨(nomatch ·), h⟩
-  | downClosed => exact of_closed (fun hh hm _ hk => hh _ (Nat.le_trans hk hm)) h
+  | downClosed => exact of_closed (fun hh hm _ hk => hh _ (SIdx.le_trans hk hm)) h
 
 @[rocq_alias sbi_unfold_closed_weaken]
 theorem weaken [h : SbiUnfold .downClosed P Pi] : SbiUnfold clo P Pi where
@@ -121,7 +122,7 @@ instance (priority := low) sbiUnfold_siProp (clo : SbiUnfoldClosure) (P : SiProp
   .of_closed P.closed .rfl
 
 section
-variable [Sbi PROP] {clo : SbiUnfoldClosure} {P Q : PROP} {Pi Qi : Nat → Prop}
+variable [Sbi PROP] {clo : SbiUnfoldClosure} {P Q : PROP} {Pi Qi : SI → Prop}
 local bi PROP
 
 /-! ## The top-level lemmas used by the tactic -/
@@ -139,7 +140,7 @@ theorem entails_iff [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .notClosed
     _ ↔ (downClose Pi ⊢@{SiProp} downClose Qi) := siPure_entails
     _ ↔ ∀ n, Pi n → Qi n := by
       refine ⟨fun h n hp => ?_, fun h _ hp m hm => ?_⟩
-      · exact h n (fun _ hm => hP.closed rfl hp hm) n .refl
+      · exact h n (fun _ hm => hP.closed rfl hp hm) n SIdx.le_refl
       · exact h m (hp m hm)
 
 @[rocq_alias sbi_unfold_equiv]
@@ -163,7 +164,7 @@ theorem empValid_iff [hQ : SbiUnfold .notClosed Q Qi] : (⊢ Q) ↔ ∀ n, Qi n 
     _ ↔ (⊢@{SiProp} downClose Qi) := siPure_emp_valid
     _ ↔ ∀ n, Qi n := by
       refine ⟨fun h n => ?_, fun h _ _ m _ => ?_⟩
-      · exact h n trivial n .refl
+      · exact h n trivial n SIdx.le_refl
       · exact h m
 
 end SbiUnfold
@@ -233,7 +234,7 @@ instance sbiUnfold_or [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .downClo
   refine (or_congr hP.as_siPure hQ.as_siPure).trans ?_
   refine siPure_or.symm.trans ?_
   refine siPure_mono_bi (biEntails_of_iff fun n => ⟨?_, ?_⟩)
-  · exact fun hh => hh.imp (· n .refl) (· n .refl)
+  · exact fun hh => hh.imp (· n SIdx.le_refl) (· n SIdx.le_refl)
   · refine fun hh => hh.imp (fun hp _ hm => ?_) (fun hq _ hm => ?_)
     · exact hP.closed rfl hp hm
     · exact hQ.closed rfl hq hm
@@ -245,10 +246,10 @@ instance sbiUnfold_imp [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .notClo
   refine (imp_congr hP.as_siPure hQ.as_siPure).trans ?_
   refine siPure_imp.symm.trans ?_
   refine siPure_mono_bi (biEntails_of_iff fun _ => ⟨?_, ?_⟩)
-  · refine fun hh m hm hp => hh m hm ?_ m .refl
+  · refine fun hh m hm hp => hh m hm ?_ m SIdx.le_refl
     exact fun _ hk => hP.closed rfl hp hk
   · refine fun hh _ hm hp k hk => hh k ?_ (hp k hk)
-    exact Nat.le_trans hk hm
+    exact SIdx.le_trans hk hm
 
 @[rocq_alias sbi_unfold_wand]
 instance sbiUnfold_wand [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .notClosed Q Qi] :
@@ -257,10 +258,10 @@ instance sbiUnfold_wand [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .notCl
   refine (wand_congr hP.as_siPure hQ.as_siPure).trans ?_
   refine siPure_imp_wand.symm.trans ?_
   refine siPure_mono_bi (biEntails_of_iff fun _ => ⟨?_, ?_⟩)
-  · refine fun hh m hm hp => hh m hm ?_ m .refl
+  · refine fun hh m hm hp => hh m hm ?_ m SIdx.le_refl
     exact fun _ hk => hP.closed rfl hp hk
   · refine fun hh _ hm hp k hk => hh k ?_ (hp k hk)
-    exact Nat.le_trans hk hm
+    exact SIdx.le_trans hk hm
 
 @[rocq_alias sbi_unfold_iff]
 instance sbiUnfold_iff [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .downClosed Q Qi] :
@@ -271,11 +272,11 @@ instance sbiUnfold_iff [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .downCl
   refine siPure_iff.symm.trans ?_
   refine siPure_mono_bi (biEntails_of_iff fun _ => ⟨?_, ?_⟩)
   · refine fun hh m hm => ⟨fun hp => ?_, fun hq => ?_⟩
-    · exact hh.1 m hm (fun _ hk => hP.closed rfl hp hk) m .refl
-    · exact hh.2 m hm (fun _ hk => hQ.closed rfl hq hk) m .refl
+    · exact hh.1 m hm (fun _ hk => hP.closed rfl hp hk) m SIdx.le_refl
+    · exact hh.2 m hm (fun _ hk => hQ.closed rfl hq hk) m SIdx.le_refl
   · refine fun hh => ⟨fun _ hm hp k hk => ?_, fun _ hm hq k hk => ?_⟩
-    · exact (hh k (Nat.le_trans hk hm)).mp (hp k hk)
-    · exact (hh k (Nat.le_trans hk hm)).mpr (hq k hk)
+    · exact (hh k (SIdx.le_trans hk hm)).mp (hp k hk)
+    · exact (hh k (SIdx.le_trans hk hm)).mpr (hq k hk)
 
 @[rocq_alias sbi_unfold_iff_wand]
 instance sbiUnfold_wandIff [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .downClosed Q Qi] :
@@ -285,14 +286,14 @@ instance sbiUnfold_wandIff [hP : SbiUnfold .downClosed P Pi] [hQ : SbiUnfold .do
   refine siPure_iff_wandIff.symm.trans ?_
   refine siPure_mono_bi (biEntails_of_iff fun _ => ⟨?_, ?_⟩)
   · refine fun hh m hm => ⟨fun hp => ?_, fun hq => ?_⟩
-    · exact hh.1 m hm (fun _ hk => hP.closed rfl hp hk) m .refl
-    · exact hh.2 m hm (fun _ hk => hQ.closed rfl hq hk) m .refl
+    · exact hh.1 m hm (fun _ hk => hP.closed rfl hp hk) m SIdx.le_refl
+    · exact hh.2 m hm (fun _ hk => hQ.closed rfl hq hk) m SIdx.le_refl
   · refine fun hh => ⟨fun _ hm hp k hk => ?_, fun _ hm hq k hk => ?_⟩
-    · exact (hh k (Nat.le_trans hk hm)).mp (hp k hk)
-    · exact (hh k (Nat.le_trans hk hm)).mpr (hq k hk)
+    · exact (hh k (SIdx.le_trans hk hm)).mp (hp k hk)
+    · exact (hh k (SIdx.le_trans hk hm)).mpr (hq k hk)
 
 @[rocq_alias sbi_unfold_forall]
-instance sbiUnfold_forall {A : Sort _} {Φ : A → PROP} {Φi : A → Nat → Prop}
+instance sbiUnfold_forall {A : Sort _} {Φ : A → PROP} {Φi : A → SI → Prop}
     [h : ∀ x, SbiUnfold clo (Φ x) (Φi x)] :
     SbiUnfold clo iprop(∀ x, Φ x) (fun n => ∀ x, Φi x n) where
   closed hc hh hm x := (h x).closed hc (hh x) hm
@@ -306,39 +307,49 @@ instance sbiUnfold_forall {A : Sort _} {Φ : A → PROP} {Φi : A → Nat → Pr
 /-- The instance for existentials needs the sub-expression to be already down
 closed because `∃` and `∀` do not commute. -/
 @[rocq_alias sbi_unfold_exist]
-instance sbiUnfold_exists {A : Sort _} {Φ : A → PROP} {Φi : A → Nat → Prop}
+instance sbiUnfold_exists {A : Sort _} {Φ : A → PROP} {Φi : A → SI → Prop}
     [h : ∀ x, SbiUnfold .downClosed (Φ x) (Φi x)] :
     SbiUnfold clo iprop(∃ x, Φ x) (fun n => ∃ x, Φi x n) := by
   refine .of_closed (fun ⟨x, hx⟩ hm => ⟨x, (h x).closed rfl hx hm⟩) ?_
   refine (exists_congr fun x => (h x).as_siPure).trans ?_
   refine siPure_exist.symm.trans ?_
   refine siPure_mono_bi (biEntails_of_iff fun n => exists_holds.trans ⟨?_, ?_⟩)
-  · exact fun ⟨x, hx⟩ => ⟨x, hx n .refl⟩
+  · exact fun ⟨x, hx⟩ => ⟨x, hx n SIdx.le_refl⟩
   · exact fun ⟨x, hx⟩ => ⟨x, fun _ hm => (h x).closed rfl hx hm⟩
 
 @[rocq_alias sbi_unfold_later]
 instance sbiUnfold_later [hP : SbiUnfold clo P Pi] :
-    SbiUnfold clo iprop(▷ P) (fun n => match n with | 0 => True | m + 1 => Pi m) where
-  closed {n₁ n₂} hc hh hm :=
-    match n₁, n₂ with
-    | _, 0 => trivial
-    | 0, _ + 1 => absurd hm (by omega)
-    | _ + 1, _ + 1 => hP.closed hc hh (by omega)
+    SbiUnfold clo iprop(▷ P) (fun n => ∀ m < n, Pi m) where
+  closed _ hh hm k hk := hh k (SIdx.lt_le_trans hk hm)
   as_siPure := by
     refine (later_congr hP.as_siPure).trans ?_
     refine siPure_later.symm.trans ?_
-    refine siPure_mono_bi (biEntails_of_iff fun n => ?_)
-    match n with
-    | 0 =>
-      refine later_holds_zero.trans ⟨fun _ m hm => ?_, fun _ => trivial⟩
-      match m with
-      | 0 => exact trivial
-      | _ + 1 => omega
-    | _ + 1 =>
-      refine later_holds_succ.trans ⟨fun hh m hm => ?_, fun hh k hk => hh (k + 1) (by omega)⟩
-      match m with
-      | 0 => exact trivial
-      | _ + 1 => exact hh _ (by omega)
+    refine siPure_mono_bi (biEntails_of_iff fun n => ⟨?_, ?_⟩)
+    · exact fun hh _ hk m hm => hh m (SIdx.lt_le_trans hm hk) m SIdx.le_refl
+    · exact fun hh _ hk m hm => hh n SIdx.le_refl m (SIdx.le_lt_trans hm hk)
+
+instance sbiUnfold_except0 [hP : SbiUnfold .downClosed P Pi] :
+    SbiUnfold clo iprop(◇ P) (fun n => n = 0 ∨ Pi n) := by
+  refine .of_closed (fun hh hm => hh.elim (fun h0 => .inl <| SIdx.le_0_r.mp (h0 ▸ hm))
+    (fun hp => .inr <| hP.closed rfl hp hm)) ?_
+  refine (except0_congr hP.as_siPure).trans ?_
+  refine siPure_except0.symm.trans ?_
+  refine siPure_mono_bi (biEntails_of_iff fun n => ⟨?_, ?_⟩)
+  · exact fun hh => hh.imp eq_zero_of_later_false (· n SIdx.le_refl)
+  · exact fun hh => hh.elim (fun h0 => .inl <| h0 ▸ later_zero)
+      (fun hp => .inr fun _ hm => hP.closed rfl hp hm)
+
+instance sbiUnfold_only0 [hP : SbiUnfold .notClosed P Pi] :
+    SbiUnfold clo iprop(<only0> P) (fun _ => Pi 0) where
+  closed _ hh _ := hh
+  as_siPure := by
+    refine (only0_congr hP.as_siPure).trans ?_
+    refine siPure_only0.symm.trans ?_
+    refine siPure_mono_bi (biEntails_of_iff fun n => ⟨?_, ?_⟩)
+    · exact fun hh _ _ => hh 0 SIdx.le_0_l later_zero 0 SIdx.le_refl
+    · intro hh _ _ hF k hk
+      obtain rfl := eq_zero_of_later_false hF
+      exact SIdx.le_0_r.mp hk ▸ hh 0 SIdx.le_0_l
 
 end
 

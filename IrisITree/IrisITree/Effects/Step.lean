@@ -12,6 +12,8 @@ public import ITree.Effects.Step
 
 public section
 
+local stepindex Nat
+
 namespace IrisITree
 
 open Iris Iris.BI ITree ITree.Effects

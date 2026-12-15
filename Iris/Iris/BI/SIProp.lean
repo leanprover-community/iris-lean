@@ -13,8 +13,6 @@ public import Iris.Algebra.CMRA
 
 @[expose] public section
 
-local stepindex Nat
-
 /-!
 # Step-Indexed Propositions (siProp)
 
@@ -24,8 +22,6 @@ usual connectives of higher-order logic and prove that these satisfy the axioms 
 
 namespace Iris
 open OFE BI
-
-section Generic
 
 variable {SI : Type _} [SIdx SI]
 local stepindex SI
@@ -112,6 +108,9 @@ def later (P : SiProp) : SiProp where
 theorem later_zero {P : SiProp} : (later P).holds 0 :=
   fun m hm => absurd hm (SIdx.not_lt_zero m)
 
+theorem eq_zero_of_later_false {n : SI} (h : (later (pure False)).holds n) : n = 0 :=
+  Classical.byContradiction fun h0 => h 0 (SIdx.neq_0_lt_0.mp h0)
+
 theorem later_isSucc {P : SiProp} {n sn : SI} (h : IsSucc n sn) :
     (later P).holds sn ↔ P.holds n :=
   ⟨fun H => H n h.1, fun H _ hm => P.closed H (SIdx.isSucc_lt_r h hm)⟩
@@ -189,8 +188,6 @@ instance siPropPreorder : Std.IsPreorder SiProp where
 
 end SiProp
 
-end Generic
-
 namespace SiProp
 local bi SiProp
 open ORA
@@ -265,21 +262,24 @@ instance instBI : BI SiProp where
   later_mono h _ hlP m hm := h _ (hlP m hm)
   later_intro {P} _ hP _ hm := P.closed hP (SIdx.lt_le_incl hm)
   later_sForall_2 n h m hm p hp := h _ ⟨p, rfl⟩ n SIdx.le_refl hp m hm
-  later_sExists_false {Φ} n h := by
+  later_sExists_false n h := by
     rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
     · exact .inl later_zero
     · obtain ⟨P, hΦP, hPk⟩ := (later_isSucc hk).mp h
       exact .inr ⟨_, ⟨P, rfl⟩, hΦP, (later_isSucc hk).mpr hPk⟩
-  later_sep.mp _ h := ⟨fun m hm => (h m hm).1, fun m hm => (h m hm).2⟩
-  later_sep.mpr _ h m hm := ⟨h.1 m hm, h.2 m hm⟩
+  later_false_sExists {Φ} n h :=
+    have ⟨P, hΦP, hP⟩ := h 0 SIdx.le_0_l later_zero
+    ⟨_, ⟨P, rfl⟩, hΦP, fun _ _ hF => eq_zero_of_later_false hF ▸ hP⟩
+  later_sep_1 _ h := ⟨fun m hm => (h m hm).1, fun m hm => (h m hm).2⟩
+  later_sep_2 _ h m hm := ⟨h.1 m hm, h.2 m hm⟩
+  later_false_sep n h :=
+    have ⟨hP, hQ⟩ := h 0 SIdx.le_0_l later_zero
+    ⟨fun _ _ hF => eq_zero_of_later_false hF ▸ hP, fun _ _ hF => eq_zero_of_later_false hF ▸ hQ⟩
   later_persistently := ⟨fun _ => id, fun _ => id⟩
   later_false_em {P} n hP := by
     by_cases h0 : n = 0
     · exact .inl (h0 ▸ later_zero)
-    · refine .inr fun n' _ hF => ?_
-      by_cases h0' : n' = 0
-      · exact h0' ▸ hP 0 (SIdx.neq_0_lt_0.mp h0)
-      · exact (hF 0 (SIdx.neq_0_lt_0.mp h0')).elim
+    · exact .inr fun _ _ hF => eq_zero_of_later_false hF ▸ hP 0 (SIdx.neq_0_lt_0.mp h0)
 
 /-! ## Step-indexed characterisation of the connectives
 
@@ -303,8 +303,8 @@ theorem biEntails_of_iff {P Q : SiProp} (h : ∀ n, P.holds n ↔ Q.holds n) : P
 @[simp] theorem later_holds_zero {P : SiProp} : iprop(▷ P).holds 0 ↔ True :=
   iff_true_intro later_zero
 
-@[simp] theorem later_holds_succ {P : SiProp} {n} :
-    iprop(▷ P).holds (n + 1) ↔ P.holds n :=
+@[simp] theorem later_holds_succ [SIdxSucc SI] {P : SiProp} {n} :
+    iprop(▷ P).holds (succᵢ n) ↔ P.holds n :=
   later_isSucc (SIdxSucc.succ_isSucc n)
 
 @[simp] theorem exists_holds {α : Sort _} {Φ : α → SiProp} {n} :
@@ -456,16 +456,16 @@ theorem sig_equiv_internalEq [OFE A] (P : A → Prop) (x y : { a : A // P a }) :
 theorem discrete_eq_internalEq [OFE A] (a b : A) [Idisc : Std.TCOr (DiscreteE a) (DiscreteE b)] :
     internalEq a b ⊢ ⌜a = b⌝ := by
   cases Idisc with
-  | l => exact fun _ hab => DiscreteE.discrete (hab.le (Nat.zero_le _))
-  | r => exact fun _ hab => (DiscreteE.discrete (hab.le (Nat.zero_le _)).symm).symm
+  | l => exact fun _ hab => DiscreteE.discrete (hab.le SIdx.le_0_l)
+  | r => exact fun _ hab => (DiscreteE.discrete (hab.le SIdx.le_0_l).symm).symm
 
 @[rocq_alias siProp_primitive.later_equivI_1]
-theorem later_equiv_internalEq_mp [OFE A] (x y : A) :
+theorem later_equiv_internalEq_mp [SIdxSucc SI] [OFE A] (x y : A) :
     internalEq (Later.next x) (Later.next y) ⊢ ▷ internalEq x y :=
   fun _ h => h
 
 @[rocq_alias siProp_primitive.later_equivI_2]
-theorem later_equiv_internalEq_mpr [OFE A] (x y : A) :
+theorem later_equiv_internalEq_mpr [SIdxSucc SI] [OFE A] (x y : A) :
     ▷ internalEq x y ⊢ internalEq (Later.next x) (Later.next y) :=
   fun _ h => h
 
@@ -494,7 +494,7 @@ theorem cmraValid_intro [ORA A] {P : SiProp} {a : A} (h : ORA.Valid a) :
 
 @[rocq_alias siProp_primitive.cmra_valid_elim]
 theorem cmraValid_elim [ORA A] {a : A} : cmraValid a ⊢ ⌜✓{0} a⌝ :=
-  fun _ => validN_of_le (Nat.zero_le _)
+  fun _ => validN_of_le SIdx.le_0_l
 
 @[rocq_alias siProp_primitive.cmra_valid_weaken]
 theorem cmraValid_weaken [ORA A] {a b : A} : cmraValid (a • b) ⊢ cmraValid a :=
@@ -506,10 +506,7 @@ theorem cmraValid_entails_iff [ORA A] [ORA B] {a : A} {b : B} :
   .rfl
 
 instance cmraValid_timeless [ORA A] [ORA.Discrete A] {a : A} : Timeless (cmraValid a : SiProp) where
-  timeless n h := by
-    rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-    · exact .inl later_zero
-    · exact .inr (discrete_valid (valid0_of_validN ((later_isSucc hk).mp h))).validN
+  timeless _ h := (discrete_valid (h 0 SIdx.le_0_l later_zero)).validN
 
 /-! ## Soundness lemmas -/
 
@@ -521,8 +518,8 @@ theorem internalEq_soundness [OFE A] {x y : A} (h : True ⊢ internalEq x y) : x
   OFE.eq_dist.mpr fun n => h n trivial
 
 @[rocq_alias siProp_primitive.later_soundness]
-theorem later_soundness {P : SiProp} (h : True ⊢ ▷ P) : True ⊢ P :=
-  fun n _ => h (n + 1) trivial n (SIdx.lt_succ_self n)
+theorem later_soundness [SIdxSucc SI] {P : SiProp} (h : True ⊢ ▷ P) : True ⊢ P :=
+  fun n _ => h (succᵢ n) trivial n (SIdx.lt_succ_self n)
 
 end SiProp
 end Iris

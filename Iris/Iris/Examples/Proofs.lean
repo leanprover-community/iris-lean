@@ -13,6 +13,9 @@ public import Iris.ProofMode
 namespace Iris.Examples
 open Iris.BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 theorem proof_example_1 [BI PROP] [BIPersistentlyExist PROP]
     (P Q R : PROP) (Φ : α → PROP) :
     P ∗ Q ∗ □ R ⊢ □ (R -∗ ∃ x, Φ x) -∗ ∃ x, Φ x ∗ P ∗ Q := by

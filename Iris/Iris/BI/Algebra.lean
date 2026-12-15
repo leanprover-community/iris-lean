@@ -28,6 +28,8 @@ local stepindex Nat
 namespace Iris
 
 section prod
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 local bi PROP
 
 open BI Iris.Std BIBase.BiEntails
@@ -49,6 +51,8 @@ theorem prod_includedI [Sbi PROP] [ORA A] [ORA B] (x y : A × B) :
 end prod
 
 section option
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 local bi PROP
 
 open BI Iris.Std BIBase.BiEntails
@@ -286,6 +290,8 @@ theorem dfrac_agree_validI_2 (dq1 dq2 : DFrac) (x y : A) :
 end dfrac_agree
 
 section generic
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 local bi PROP
 open BI ORA OFE
 variable [Sbi PROP]
@@ -327,19 +333,30 @@ theorem id_freeI_l [ORA A] (x y : A) [IdFree x] :
     refine siPure_and_sep.mpr.trans ?_; sbi_unfold; intro _; exact fun h => id_freeN_l h.2 h.1
   exact wand_intro_left (wand_intro_left ((sep_mono_right sep_emp.mp).trans H))
 
+theorem cmra_only0_opI [ORA A] (x y1 y2 : A) :
+    <only0> (✓ x ∧ x ≡ y1 • y2) ⊢
+      ∃ z1 z2, x ≡ z1 • z2 ∧ <only0> (z1 ≡ y1) ∧ <only0> (z2 ≡ y2) := by
+  sbi_unfold; intro _ h
+  have ⟨z1, z2, hx, hz1, hz2⟩ := extend' h.1 h.2
+  exact ⟨z1, z2, Dist.of_eq hx, hz1, hz2⟩
+
 @[rocq_alias cmra_later_opI]
-theorem cmra_later_opI [ORA A] [IsTotal A] (x y1 y2 : A) :
+theorem cmra_later_opI [SIdxFinite SI] [ORA A] [IsTotal A] (x y1 y2 : A) :
     ▷ (✓ x ∧ x ≡ y1 • y2) ⊢
       ∃ z1 z2, x ≡ z1 • z2 ∧ ▷ (z1 ≡ y1) ∧ ▷ (z2 ≡ y2) := by
-  sbi_unfold; intro n; cases n
-  · exact fun _ => ⟨x, core x, (op_core_dist x).symm, trivial, trivial⟩
-  · exact fun ⟨hv, he⟩ =>
-      have ⟨z1, z2, hx, hz1, hz2⟩ := extend' hv he
-      ⟨z1, z2, Dist.of_eq hx, hz1, hz2⟩
+  sbi_unfold; intro n h
+  rcases SIdxFinite.finite_index n with rfl | ⟨m, hm⟩
+  · exact ⟨x, core x, (op_core_dist x).symm, fun _ hk => (SIdx.not_lt_zero _ hk).elim,
+      fun _ hk => (SIdx.not_lt_zero _ hk).elim⟩
+  · have ⟨z1, z2, hx, hz1, hz2⟩ := extend' (h m hm.1).1 (h m hm.1).2
+    exact ⟨z1, z2, Dist.of_eq hx, fun _ hk => hz1.le (SIdx.isSucc_lt_r hm hk),
+      fun _ hk => hz2.le (SIdx.isSucc_lt_r hm hk)⟩
 
 end generic
 
 section discrete_fun
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 local bi PROP
 open BI ORA
 variable [Sbi PROP]
@@ -350,6 +367,44 @@ theorem discrete_fun_validI {ι : Type _} {β : ι → Type _} [∀ i, UORA (β 
   sbi_unfold; intro _; exact .rfl
 
 end discrete_fun
+
+namespace BI
+
+section internalEq
+open internalEq
+variable {PROP : Type _} [Sbi PROP]
+local bi PROP
+
+@[rocq_alias internal_eq.excl_equivI]
+theorem excl_equivI_excl {O : Type _} [OFE O] (a b : O) :
+    Excl.excl a ≡ Excl.excl b ⊣⊢ a ≡ b := by
+  sbi_unfold; intro _; exact .rfl
+
+theorem excl_equivI_invalid (O : Type _) [OFE O] :
+    (Excl.invalid : Excl O) ≡ Excl.invalid ⊣⊢ True :=
+  ⟨true_intro, refl⟩
+
+theorem excl_equivI_excl_invalid {O : Type _} [OFE O] (a : O) :
+    Excl.excl a ≡ (Excl.invalid : Excl O) ⊣⊢ False := by
+  sbi_unfold; intro _; exact .rfl
+
+theorem excl_equivI_invalid_excl {O : Type _} [OFE O] (a : O) :
+    (Excl.invalid : Excl O) ≡ Excl.excl a ⊣⊢ False :=
+  ⟨symm.trans (excl_equivI_excl_invalid a).1, false_elim⟩
+
+@[rocq_alias internal_eq.csum_equivI]
+theorem csum_equivI {A B : Type _} [OFE A] [OFE B] (sx sy : Csum A B) :
+    sx ≡ sy ⊣⊢
+      match sx, sy with
+      | .inl x, .inl y => iprop(x ≡ y)
+      | .inr x, .inr y => iprop(x ≡ y)
+      | .invalid, .invalid => iprop(⌜True⌝)
+      | _, _ => iprop(⌜False⌝) := by
+  cases sx <;> cases sy <;> sbi_unfold <;> intro _ <;> exact .rfl
+
+end internalEq
+
+end BI
 
 section excl
 local bi PROP

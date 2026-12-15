@@ -11,10 +11,11 @@ public import Iris.Algebra.Updates
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 open OFE
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 section GenMap
 
@@ -161,7 +162,7 @@ theorem pcore_bound (x : GenMap β) (cx : Nat → Option β)
   rw [hcx]
   simp [core, pcore, optionCore, hN k hk]
 
-theorem extend_bound {n : Nat} {x : GenMap β}
+theorem extend_bound {n : SI} {x : GenMap β}
     {y1 y2 : Nat → Option β} (Hv : ✓{n} x.car) (He : x.car ≡{n}≡ y1 • y2) :
     let F k := extend (Hv k) (He k)
     (∃ N, ∀ k, N ≤ k → (fun k => (F k).1) k = none) ∧
@@ -271,8 +272,8 @@ theorem GenMap.increasing_of_car {x : GenMap β} (h : Increasing x.car) : Increa
     obtain rfl := Option.some.inj e
     exact increasing_of_car β (inferInstance : Increasing (core x.car))
   increasing_closed h h' := increasing_of_car β (increasing_closed (increasing_car β h) h')
-  ordN_extend {n sn x y} hs v h :=
-    let ⟨z, hz, ez⟩ := ordN_extend hs v h
+  ordN_extend {n m x y} hle v h :=
+    let ⟨z, hz, ez⟩ := ordN_extend hle v h
     let ⟨N, hN⟩ := x.bound
     ⟨⟨z, N, fun k hk => dist_none.mp (hN k hk ▸ ez k)⟩, hz, ez⟩
 
@@ -348,7 +349,7 @@ theorem GenMap.singleton_map_pcore (x : Nat) (y : β) (γ : Nat) :
     simp [singleton_map_in]
   · simp_all [singleton_map_none h]
 
-theorem GenMap.validN_singleton_map_in (x : Nat) (y : β) (n : Nat) :
+theorem GenMap.validN_singleton_map_in (x : Nat) (y : β) (n : SI) :
     ✓{n} (singleton x y).car x → ✓{n} y := by
   rw [singleton_map_in]
   simp [ValidN, optionValidN]

@@ -302,6 +302,13 @@ example (l : Loc) : ⊢@{IProp GF} WP hl(!#l) {{ v, True }} := by
 example : ⊢@{IProp GF} True := by
   wp_pures
 
+-- an `IProp` at a step index other than `Nat` is rejected
+/-- error: wp_finish: The step index of the goal P must be `Nat` -/
+#guard_msgs in
+example {SI : Type} [SIdx SI] [SIdxSucc SI] {GF' : BundledGFunctors.{0, 0, 0, 0} (SI := SI)}
+    (P : IProp GF') : ⊢ P := by
+  wp_pures
+
 -- the guard counts only the goals the step produced, not those already open
 /-- trace:
 hlc : HasLC

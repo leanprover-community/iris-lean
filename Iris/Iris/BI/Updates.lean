@@ -17,10 +17,11 @@ import Lean.Meta.Tactic.TryThis
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 open Iris.Std BI Lean Elab Term
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 local bi PROP
 
@@ -226,8 +227,9 @@ elab_rules : term
   | `(|={$_}▷=>^[$_] $_)     => throwModalityEntailsError
 
 @[rocq_alias BiBUpd]
-class BIUpdate (PROP : Type _) [BI PROP] extends BUpd PROP where
-  [bupd_ne : OFE.NonExpansive (BUpd.bupd (PROP := PROP))]
+class BIUpdate {SI : outParam (Type _)} [SIdx SI] (PROP : Type _) [BI (SI := SI) PROP]
+    extends BUpd PROP where
+  [bupd_ne : OFE.NonExpansive (SI := SI) (BUpd.bupd (PROP := PROP))]
   intro {P : PROP} : P ⊢ |==> P
   mono {P Q : PROP} : (P ⊢ Q) → |==> P ⊢ |==> Q
   trans {P : PROP} : |==> |==> P ⊢ |==> P
@@ -236,8 +238,9 @@ class BIUpdate (PROP : Type _) [BI PROP] extends BUpd PROP where
 #rocq_ignore BiBUpdMixin "Included in BIUpdate typeclass."
 
 @[rocq_alias BiFUpd]
-class BIFUpdate (PROP : Type _) [BI PROP] extends FUpd PROP where
-  [ne {E1 E2 : CoPset} : OFE.NonExpansive (iprop(|={E1,E2}=> · : PROP))]
+class BIFUpdate {SI : outParam (Type _)} [SIdx SI] (PROP : Type _) [BI (SI := SI) PROP]
+    extends FUpd PROP where
+  [ne {E1 E2 : CoPset} : OFE.NonExpansive (SI := SI) (iprop(|={E1,E2}=> · : PROP))]
   subset {E1 E2 : CoPset} : E2 ⊆ E1 → ⊢ |={E1,E2}=> |={E2,E1}=> emp
   except0 {E1 E2 : CoPset} {P : PROP} : (◇ |={E1,E2}=> P) ⊢ |={E1,E2}=> P
   mono {E1 E2 : CoPset} {P Q : PROP} : (P ⊢ Q) → (|={E1,E2}=> P) ⊢ |={E1,E2}=> Q
@@ -713,7 +716,7 @@ theorem step_fupdN_wand {Eo Ei : CoPset} {n : Nat} {P Q : PROP} :
     calc iprop((P -∗ Q) ∗ |={Eo,Ei}=> ▷ |={Ei,Eo}=> _)
       _ ⊢ |={Eo,Ei}=> (P -∗ Q) ∗ ▷ |={Ei,Eo}=> _  := (fupd_frame_left ..)
       _ ⊢ |={Eo,Ei}=> (▷ (P -∗ Q)) ∗ ▷ |={Ei,Eo}=> _  := mono (sep_mono (later_intro) .rfl)
-      _ ⊢ |={Eo,Ei}=> ▷ ((P -∗ Q) ∗ |={Ei,Eo}=> _) := mono (later_sep.2)
+      _ ⊢ |={Eo,Ei}=> ▷ ((P -∗ Q) ∗ |={Ei,Eo}=> _) := mono later_sep_2
       _ ⊢ |={Eo,Ei}=> ▷ |={Ei,Eo}=> ((P -∗ Q) ∗ _) := mono (later_mono (fupd_frame_left ..))
       _ ⊢ |={Eo,Ei}=> ▷ |={Ei,Eo}=> _ := step_fupd_mono IH
 
@@ -736,7 +739,7 @@ theorem step_fupd_mask_mono {Eo₁ Eo₂ Ei₁ Ei₂ : CoPset} {P : PROP}
   refine frame_right.trans ?_
   refine mono ?_
   refine (sep_mono_left later_intro).trans ?_
-  refine later_sep.2.trans ?_
+  refine later_sep_2.trans ?_
   refine later_mono ?_
   refine frame_right.trans ?_
   refine .trans (mono ?_) (trans (E2 := Ei₁))
@@ -835,7 +838,7 @@ theorem step_fupd_frame_left {Eo Ei : CoPset} {R Q : PROP} :
   refine fupd_frame_left.trans <| mono ?_
   calc
     _ ⊢ ▷ R ∗ ▷ |={Ei,Eo}=> Q := sep_mono_left later_intro
-    _ ⊢ ▷ (R ∗ |={Ei,Eo}=> Q)  := later_sep.mpr
+    _ ⊢ ▷ (R ∗ |={Ei,Eo}=> Q)  := later_sep_2
     _ ⊢ ▷ |={Ei,Eo}=> R ∗ Q    := later_mono fupd_frame_left
 
 @[rocq_alias step_fupdN_frame_l]

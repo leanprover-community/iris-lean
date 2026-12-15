@@ -13,11 +13,12 @@ public import Iris.Instances.UPred
 public import Iris.ProofMode
 
 @[expose] public section
-
-local stepindex Nat
 namespace Iris
 
 open COFE Iris.Std ORA
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 /-- Apply an OFunctor at a fixed type -/
 abbrev COFE.OFunctorPre.ap (F : OFunctorPre) (T : Type _) [COFE T] :=
@@ -33,7 +34,8 @@ theorem transpAp {F1 F2 : OFunctorPre} (H : F1 = F2) {T} [COFE T] : F1.ap T = F2
 
 section TranspAp
 
-variable [RF₁ : RFunctorContractive F₁] [RF₂ : RFunctorContractive F₂] [COFE T]
+variable {F₁ F₂ : OFunctorPre} [RF₁ : RFunctorContractive F₁] [RF₂ : RFunctorContractive F₂]
+  [COFE T]
 
 theorem OFE.transpAp_eqv_mp (h_fun : F₁ = F₂) (h_inst : HEq RF₁ RF₂) {x y : F₁.ap T} (H : x ≡{n}≡ y) :
     (transpAp h_fun).mp x ≡{n}≡ (transpAp h_fun).mp y := by
@@ -82,7 +84,7 @@ class ElemG (FF : BundledGFunctors) (F : OFunctorPre) [RFunctorContractive F] wh
 
 open OFE
 
-variable [I : RFunctorContractive F]
+variable {F : OFunctorPre} [I : RFunctorContractive F]
 
 theorem ElemG.transpMap (E : ElemG GF F) T [OFE T] : (GF E.τ).F = F := congrArg GFunctor.F E.transp
 
@@ -114,6 +116,8 @@ instance ElemG.bundle.ne {E : ElemG GF F} [COFE T] :
 instance ElemG.unbundle.ne {E : ElemG GF F} [COFE T] :
     OFE.NonExpansive (E.unbundle (T := T)) where
   ne {_ _ _} H := OFE.transpAp_eqv_mp (E.transpMap T) (E.transpClass T) H
+
+variable [SIdxSucc SI]
 
 theorem ElemG.bundle_discreteE {GF : BundledGFunctors} (E : ElemG GF F)
     {v : F.ap (IProp GF)} [DiscreteE v] : DiscreteE (E.bundle v) where
@@ -169,6 +173,8 @@ theorem ElemG.bundle_unit {GF} (E : ElemG GF F) {ε : F.ap (IProp GF)} [IsUnit �
 
 end ElemG
 
+variable [SIdxSucc SI]
+
 section Fold
 local bi (IProp FF)
 
@@ -218,20 +224,20 @@ theorem IProp.unfoldi_discreteE {v : FF.api τ (IProp FF)} (hv : OFE.DiscreteE v
 theorem IProp.foldi_op (x y : FF.api τ (IPre FF)) : foldi (x • y) = foldi x • foldi y :=
   (RFunctor.map (IProp.unfold FF) (IProp.fold FF) |>.op _ _)
 
-theorem IProp.foldi_validN {n : Nat} (x : FF.api τ (IPre FF)) (H : ✓{n} x) : ✓{n} (foldi x) :=
+theorem IProp.foldi_validN {n : SI} (x : FF.api τ (IPre FF)) (H : ✓{n} x) : ✓{n} (foldi x) :=
   RFunctor.map (IProp.unfold FF) (IProp.fold FF) |>.validN H
 
-theorem IProp.unfoldi_validN {n : Nat} (x : FF.api τ (IProp FF)) (H : ✓{n} x) : ✓{n} (unfoldi x) :=
+theorem IProp.unfoldi_validN {n : SI} (x : FF.api τ (IProp FF)) (H : ✓{n} x) : ✓{n} (unfoldi x) :=
   RFunctor.map (IProp.fold FF) (IProp.unfold FF) |>.validN H
 
-theorem IProp.validN_foldi {n : Nat} (x : FF.api τ (IPre FF)) (H : ✓{n} (foldi x)) : ✓{n} x :=
+theorem IProp.validN_foldi {n : SI} (x : FF.api τ (IPre FF)) (H : ✓{n} (foldi x)) : ✓{n} x :=
   validN_ne (IProp.unfoldi_foldi x).dist (IProp.unfoldi_validN _ H)
 
-theorem IProp.validN_unfoldi_mp {n : Nat} (x : FF.api τ (IProp FF)) (H : ✓{n} (unfoldi x)) : ✓{n} x :=
+theorem IProp.validN_unfoldi_mp {n : SI} (x : FF.api τ (IProp FF)) (H : ✓{n} (unfoldi x)) : ✓{n} x :=
   validN_ne (IProp.foldi_unfoldi x).dist (IProp.foldi_validN _ H)
 
 @[rocq_alias inG_unfold_validN]
-theorem IProp.validN_unfoldi {n : Nat} (x : FF.api τ (IProp FF)) : ✓{n} (unfoldi x) ↔ ✓{n} x :=
+theorem IProp.validN_unfoldi {n : SI} (x : FF.api τ (IProp FF)) : ✓{n} (unfoldi x) ↔ ✓{n} x :=
   ⟨IProp.validN_unfoldi_mp x,IProp.unfoldi_validN x⟩
 
 /-- unfoldi preserves unit structure -/
@@ -451,7 +457,7 @@ theorem validN_mf_at_ne_of_iSingleton_op {mf : IResUR GF} {y : F.ap (IProp GF)}
   simp [op, iSingleton, h, GenMap.empty] at h_frame_valid ⊢
   exact h_frame_valid
 
-theorem extract_frame_validN {τ : GType} {n : Nat}
+theorem extract_frame_validN {τ : GType} {n : SI}
     {mz' : IResUR GF}
     (h_valid : ✓{n} (mz' τ).car)
     {γ : GName} {v : GF.api τ (IPre GF)} (h_at : (mz' τ).car γ = some v) :
@@ -625,7 +631,8 @@ instance iOwn_timeless {a : F.ap (IProp GF)} [OFE.DiscreteE a] : BI.Timeless (iO
   exact _root_.UPred.ownM_timeless (iSingleton F γ a)
 
 @[rocq_alias later_own]
-theorem later_iOwn {a : F.ap (IProp GF)} : ▷ iOwn γ a ⊢ ◇ ∃ b, iOwn γ b ∧ ▷ (a ≡ b) := by
+theorem later_iOwn [SIdxFinite SI] {a : F.ap (IProp GF)} :
+    ▷ iOwn γ a ⊢ ◇ ∃ b, iOwn γ b ∧ ▷ (a ≡ b) := by
   unfold iOwn
   iintro Hlater
   icases UPred.later_ownM _ $$ Hlater with ⟨%r, Hown, Heq⟩
@@ -697,7 +704,7 @@ theorem iOwn_alloc_dep (f : GName → F.ap (IProp GF)) (Ha : ∀ γ, ✓ (f γ))
     ⊢ |==> ∃ γ, iOwn γ (f γ) := by
   unfold iOwn
   refine .trans (Q := iprop(|==> ∃ m, ⌜∃ γ, m = iSingleton F γ (f γ)⌝ ∧ UPred.ownM m)) ?_ (BIUpdate.mono ?_)
-  · refine .trans (@UPred.ownM_unit (IResUR GF) _ _ iprop(emp)) ?_
+  · refine .trans (UPred.ownM_unit (M := IResUR GF) iprop(emp)) ?_
     refine .trans intuitionistically_elim ?_
     apply UPred.bupd_ownM_updateP
     apply alloc_update_unit Ha
@@ -718,7 +725,7 @@ theorem iOwn_alloc_strong_dep (f : GName → F.ap (IProp GF)) (P : GName → Pro
     ⊢ |==> ∃ γ, ⌜P γ⌝ ∗ iOwn γ (f γ) := by
   unfold iOwn
   refine .trans (Q := iprop(|==> ∃ m, ⌜∃ γ, P γ ∧ m = iSingleton F γ (f γ)⌝ ∧ UPred.ownM m)) ?_ (BIUpdate.mono ?_)
-  · refine .trans (@UPred.ownM_unit (IResUR GF) _ _ iprop(emp)) ?_
+  · refine .trans (UPred.ownM_unit (M := IResUR GF) iprop(emp)) ?_
     refine .trans intuitionistically_elim ?_
     apply UPred.bupd_ownM_updateP
     apply UpdateP.total.mpr
@@ -919,7 +926,8 @@ variable {GF F} [URFunctorContractive F] [E : ElemG GF F]
 
 @[rocq_alias own_cmra_sep_homomorphism]
 instance iOwn_cmra_sep_homomorphism (γ : GName) :
-    WeakMonoidHomomorphism (op (α := F.ap (IProp GF))) sep unit iprop(emp) BiEntails (iOwn γ) where
+    WeakMonoidHomomorphism (SI := SI) (op (α := F.ap (IProp GF))) sep unit iprop(emp) BiEntails
+      (iOwn γ) where
   rel_refl := .rfl
   rel_trans := .trans
   op_proper aa' bb' := sep_congr aa' bb'
@@ -955,7 +963,8 @@ theorem bigOpMS_iOwn {B : Type _} {MS : Type _} [LawfulFiniteMultiSet MS B] (γ 
 
 @[rocq_alias own_cmra_sep_entails_homomorphism]
 instance iOwn_cmra_sep_entails_homomorphism (γ : GName) :
-    MonoidHomomorphism (op (α := F.ap (IProp GF))) sep unit iprop(emp) Entails (iOwn γ) where
+    MonoidHomomorphism (SI := SI) (op (α := F.ap (IProp GF))) sep unit iprop(emp) Entails
+      (iOwn γ) where
   rel_refl := .rfl
   rel_trans := .trans
   op_proper := sep_mono

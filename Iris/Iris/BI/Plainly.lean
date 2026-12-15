@@ -18,10 +18,11 @@ public import Iris.Std.Positives
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 open BI
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 namespace BI
 open Iris.Std
@@ -447,7 +448,8 @@ instance wand_persistent [Plain P] [Persistent Q] [Absorbing Q] :
     _ ⊢ <pers> (P -∗ Q)   := persistently_mono (wand_mono_left plain)
 
 @[rocq_alias limit_preserving_Plain]
-theorem limitPreserving_plain {A} [COFE A] (Φ : A → PROP) [Φne : OFE.NonExpansive Φ] :
+theorem limitPreserving_plain [SIdxFinite SI] {A} [COFE A] (Φ : A → PROP)
+    [Φne : OFE.NonExpansive Φ] :
   LimitPreserving (fun x => Plain (Φ x)) := by
     letI _ : OFE.NonExpansive fun x => iprop(■ Φ x) := .comp inferInstance Φne
     refine ⟨fun c h => ⟨?_⟩, fun hn _ _ => absurd hn (SIdx.limit_finite _)⟩
@@ -885,10 +887,10 @@ instance internalEq_timeless {P Q : PROP} [Timeless P] [Timeless Q] :
     Timeless (PROP := PROP) iprop(P ≡ Q) where
   timeless :=
     have ⟨mp, mpr⟩:= prop_ext P Q
-    calc iprop(▷ P ≡ Q)
-      _ ⊢ ▷ ■ (P ∗-∗ Q) := later_mono mp
-      _ ⊢ ◇ ■ (P ∗-∗ Q) := Timeless.timeless
-      _ ⊢ ◇ P ≡ Q := except0_mono mpr
+    calc iprop(<only0> P ≡ Q)
+      _ ⊢ <only0> ■ (P ∗-∗ Q) := only0_mono mp
+      _ ⊢ ■ (P ∗-∗ Q) := Timeless.timeless
+      _ ⊢ P ≡ Q := mpr
 
 @[rocq_alias later_plainly_1]
 theorem later_plainly_mp {P : PROP} : ▷ ■ P ⊢ ■ ▷ P := later_plainly.1

@@ -14,11 +14,12 @@ public import Init.Data.Vector
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 
 open COFE
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 abbrev GType := Nat
 
@@ -66,7 +67,7 @@ instance instRFunctorAffineGF (GF : BundledGFunctors) (i : GType) : RFunctorAffi
 section IProp
 open ORA
 
-variable (GF : BundledGFunctors)
+variable [SIdxSucc SI] (GF : BundledGFunctors)
 
 @[rocq_alias iProp_solution.iPrePropO, rocq_alias iProp_solution.iProp_result]
 def IPre : Type _ := OFunctor.Fix (UPredOF (IResF GF))
@@ -85,7 +86,7 @@ instance : UORA (IResUR GF) :=
 instance instIncOrdIResUR : IncOrd (IResUR GF) :=
   inferInstanceAs (IncOrd ((i : GType) → GenMap ((GF i).F (IPre GF) (IPre GF))))
 
-abbrev IProp.{u} : Type u := UPred (IResUR GF)
+abbrev IProp := UPred (IResUR GF)
 
 @[rocq_alias iProp_solution.iProp_unfold]
 def IProp.unfold : IProp GF -n> IPre GF :=

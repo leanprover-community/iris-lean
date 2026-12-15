@@ -14,6 +14,9 @@ public import Iris.BI.Updates
 namespace IrisTest
 open Iris BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 /-! This file contains tests for the predefined separation logic notations. -/
 
 variable (p : Bool) (φ : Prop)

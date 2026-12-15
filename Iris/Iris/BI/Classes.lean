@@ -11,6 +11,9 @@ public import Iris.BI.BI
 
 namespace Iris.BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 /-- Require that the proposition `P` is persistent. -/
 @[rocq_alias Persistent]
 class Persistent [BI PROP] (P : PROP) where
@@ -37,6 +40,6 @@ export Intuitionistic (intuitionistic)
 /-- Require that the proposition `P` does not depend on the step index. -/
 @[rocq_alias Timeless]
 class Timeless [BI PROP] (P : PROP) where
-  timeless : ▷ P ⊢ ◇ P
+  timeless : <only0> P ⊢ P
 
 end Iris.BI

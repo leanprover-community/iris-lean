@@ -11,10 +11,11 @@ public import Iris.ProofMode
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 open Iris.Std BI OFE ProofMode
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 @[rocq_alias Fractional]
 class Fractional [BI PROP] (Φ : Qp → PROP) where

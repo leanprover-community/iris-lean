@@ -23,6 +23,9 @@ set_option pp.iris.goal false
 namespace IrisTest.HypMetadata
 open Iris BI ProofMode
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 variable [BI PROP] (P Q R : PROP) (F : Nat → PROP)
 
 /- `rw` whose left-hand side is a whole hypothesis. -/

@@ -9,9 +9,10 @@ public import Iris.Algebra.CMRA
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 @[rocq_alias cmra_updateP]
 def UpdateP [ORA α] (x : α) (P : α → Prop) := ∀ n mz, ✓{n} (x •? mz) → ∃ y, P y ∧ ✓{n} (y •? mz)
@@ -123,7 +124,7 @@ theorem Update.valid0 {x y : α} : (✓{0} x → x ~~> y) → x ~~> y :=
 
 @[rocq_alias cmra_total_updateP]
 theorem UpdateP.total [IsTotal α] :
-    x ~~>: P ↔ ∀ (n : Nat) (z : α), ✓{n} (x • z) → ∃ y, P y ∧ ✓{n} (y • z) where
+    x ~~>: P ↔ ∀ (n : SI) (z : α), ✓{n} (x • z) → ∃ y, P y ∧ ✓{n} (y • z) where
   mp uxp := fun n z v => uxp n (some z) v
   mpr h := fun n mz v =>
     match mz with
@@ -133,7 +134,7 @@ theorem UpdateP.total [IsTotal α] :
     | some z => h n z v
 
 @[rocq_alias cmra_total_update]
-theorem Update.total [IsTotal α] : x ~~> y ↔ ∀ (n : Nat) (z : α), ✓{n} (x • z) → ✓{n} (y • z) where
+theorem Update.total [IsTotal α] : x ~~> y ↔ ∀ (n : SI) (z : α), ✓{n} (x • z) → ✓{n} (y • z) where
   mp uxy := fun n z v => uxy n (some z) v
   mpr h := fun n mz v =>
     match mz with

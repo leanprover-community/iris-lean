@@ -17,6 +17,8 @@ public import Iris.Std.HeapInstances
 
 public section
 
+local stepindex Nat
+
 -- A heap from [loc]s to [option val]s, with [None] representing deallocated locations.
 
 namespace IrisITree

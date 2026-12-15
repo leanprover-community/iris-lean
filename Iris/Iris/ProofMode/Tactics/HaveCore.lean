@@ -23,6 +23,9 @@ public section
 
 open BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias tac_pose_proof]
 theorem have_asEmpValid [bi : BI PROP] {φ} {P Q : PROP}
     [h1 : AsEmpValid .into φ .in PROP bi P] (h : φ) : Q ⊢ Q ∗ □ P :=
@@ -38,6 +41,8 @@ theorem have_asEmpValid [bi : BI PROP] {φ} {P Q : PROP}
 
 public meta section
 open Lean Elab Tactic Meta Qq Iris.Std
+
+variable {w : Level} {si : Q(Type w)} {sidx : Q(SIdx $si)}
 
 /--
 Assert a hypothesis from either a hypothesis name or a Lean proof term `tm`.
@@ -57,7 +62,7 @@ A tuple containing:
 - `out`: Asserted proposition
 - `pf`: Proof of `hyps ⊢ hyps' ∗ □?p out`
 -/
-private def iHaveCore {e} (hyps : @Hyps u prop bi e)
+private def iHaveCore {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e} (hyps : Hyps bi e)
     (tm : Term) (keep : Bool) :
     ProofModeM ((e' : _) × Hyps bi e' × (p : Q(Bool)) ×
       (out : Q($prop)) × Q($e ⊢ $e' ∗ □?$p $out)) := do
@@ -100,7 +105,7 @@ private def iHaveCore {e} (hyps : @Hyps u prop bi e)
 
     return ⟨_, hyps, q(true), hyp, q(have_asEmpValid $val)⟩
 
-def iHave {e} (hyps : @Hyps u prop bi e) (goal : Q($prop))
+def iHave {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e} (hyps : Hyps bi e) (goal : Q($prop))
     (pmt : PMTerm) (keep : Bool) (try_dup_context : Bool := false) :
     ProofModeM ((e' : _) × Hyps bi e' × (p : Q(Bool)) × (out : Q($prop)) ×
       Q(($e' ∗ □?$p $out ⊢ $goal) → $e ⊢ $goal)) := do

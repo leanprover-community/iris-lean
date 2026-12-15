@@ -14,6 +14,9 @@ public section
 
 open BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias tac_apply]
 theorem apply [BI PROP] {p} {P Q Q1 R : PROP}
     (h1 : P ⊢ Q1)
@@ -23,13 +26,15 @@ theorem apply [BI PROP] {p} {P Q Q1 R : PROP}
 public meta section
 open Lean Elab Tactic Meta Qq Iris.Std
 
+variable {w : Level} {si : Q(Type w)} {sidx : Q(SIdx $si)}
+
 /--  Like `ProofMode.assumption`, but specialized for the `iapply` case. -/
 theorem apply_assumption [BI PROP] {p : Bool} {P A Q : PROP}
     [inst : FromAssumption p .in A Q] [TCOr (Affine P) (Absorbing Q)] :
     P ∗ □?p A ⊢ Q :=
   (sep_mono_right inst.from_assumption).trans sep_elim_right
 
-private partial def iApplyCore {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
+private partial def iApplyCore {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e}
     (hyps : Hyps bi e) (p : Q(Bool)) (A : Q($prop)) (goal : Q($prop)) :
     ProofModeM Q($e ∗ □?$p $A ⊢ $goal) := do
   let B ← mkFreshExprMVarQ q($prop)
@@ -47,7 +52,7 @@ private partial def iApplyCore {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
 
 
 /-- Apply a hypothesis `A` to the `goal` by eliminating the wands recursively. -/
-def iApply {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
+def iApply {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e}
     (hyps : Hyps bi e) (p : Q(Bool)) (A : Q($prop)) (goal : Q($prop)) :
     ProofModeM Q($e ∗ □?$p $A ⊢ $goal) := do
   -- if `□?p A` directly matches goal, behave like `iexact`

@@ -13,9 +13,6 @@ public import Iris.BI.SIProp
 
 @[expose] public section
 
-local stepindex Nat
-
-
 /-!
 # Step-indexed BI (SBI)
 
@@ -30,16 +27,16 @@ open OFE BI Iris.BI.BIBase
 
 /-- Embedding of step-indexed propositions into a BI. -/
 @[rocq_alias SiPure]
-class SiPure (PROP : Type _) where
-  siPure : SiProp → PROP
+class SiPure {SI : outParam (Type _)} [SIdx SI] (PROP : Type _) where
+  siPure : SiProp (SI := SI) → PROP
 export SiPure (siPure)
 
 attribute [inherit_doc SiPure] SiPure.siPure
 
 /-- Step-indexed validity of BI propositions. -/
 @[rocq_alias SiEmpValid]
-class SiEmpValid (PROP : Type _) where
-  siEmpValid : PROP → SiProp
+class SiEmpValid {SI : outParam (Type _)} [SIdx SI] (PROP : Type _) where
+  siEmpValid : PROP → SiProp (SI := SI)
 export SiEmpValid (siEmpValid)
 
 attribute [inherit_doc SiEmpValid] SiEmpValid.siEmpValid
@@ -65,9 +62,10 @@ local bi PROP
 
 /-- The `Sbi` class: a BI with step-indexed structure. -/
 @[rocq_alias Sbi]
-class Sbi (PROP : Type _) extends BI PROP, SiPure PROP, SiEmpValid PROP where
-  siPure_ne : NonExpansive (α := SiProp) (β := PROP) SiPure.siPure
-  siEmpValid_ne : NonExpansive (α := PROP) (β := SiProp) SiEmpValid.siEmpValid
+class Sbi {SI : outParam (Type _)} [SIdx SI] (PROP : Type _)
+    extends BI (SI := SI) PROP, SiPure (SI := SI) PROP, SiEmpValid (SI := SI) PROP where
+  siPure_ne : NonExpansive (SI := SI) (α := SiProp) (β := PROP) SiPure.siPure
+  siEmpValid_ne : NonExpansive (SI := SI) (α := PROP) (β := SiProp) SiEmpValid.siEmpValid
   siPure_mono {Pi Qi : SiProp} (H : Pi ⊢@{SiProp} Qi) : <si_pure> Pi ⊢ <si_pure> Qi
   siEmpValid_mono {P Q : PROP} (H : P ⊢ Q) : <si_emp_valid> P ⊢@{SiProp} <si_emp_valid> Q
   siEmpValid_siPure {Pi : SiProp} : <si_emp_valid> (<si_pure> Pi : PROP) ⊣⊢@{SiProp} Pi
@@ -82,6 +80,9 @@ class Sbi (PROP : Type _) extends BI PROP, SiPure PROP, SiEmpValid PROP where
   siEmpValid_later_mp {P : PROP} : <si_emp_valid> (▷ P) ⊢@{SiProp} ▷ <si_emp_valid> P
   siEmpValid_affinely_mpr {P : PROP} : <si_emp_valid> P ⊢@{SiProp} <si_emp_valid> (<affine> P)
   prop_ext_siEmpValid {P Q : PROP} : <si_emp_valid> (P ∗-∗ Q) ⊢@{SiProp} SiProp.internalEq P Q
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 attribute [instance] Sbi.siPure_ne Sbi.siEmpValid_ne
 attribute [instance, rocq_alias si_pure_absorbing] Sbi.siPure_absorbing
@@ -130,7 +131,7 @@ instance instSbiSiProp : Sbi SiProp where
   siPure_absorbing _ := ⟨fun _ => (·.2)⟩
   siEmpValid_later_mp := .rfl
   siEmpValid_affinely_mpr _ := (⟨trivial, ·⟩)
-  prop_ext_siEmpValid := @SiProp.prop_ext
+  prop_ext_siEmpValid := SiProp.prop_ext _ _
 
 #rocq_ignore siprop_sbi_mixin "Included in Sbi instance construction."
 #rocq_ignore siprop_sbi_prop_ext_mixin "Included in Sbi instance construction."
@@ -295,11 +296,7 @@ theorem persistently_siPure [Sbi PROP] {Pi : SiProp} : <pers> <si_pure> Pi ⊣�
 @[rocq_alias si_pure_timeless]
 instance siPure_timeless [Sbi PROP] (Pi : SiProp) [Timeless Pi] :
     Timeless (PROP := PROP) iprop(<si_pure> Pi) where
-  timeless :=
-    calc iprop(▷ <si_pure> Pi)
-      _ ⊢ <si_pure> (▷ Pi) := siPure_later.mpr
-      _ ⊢ <si_pure> (◇ Pi) := siPure_mono Timeless.timeless
-      _ ⊢ ◇ <si_pure> Pi := siPure_except0.mp
+  timeless := siPure_only0.mpr.trans (siPure_mono Timeless.timeless)
 
 @[rocq_alias si_pure_si_emp_valid_elim]
 theorem siPure_siEmpValid_elim [Sbi PROP] {P : PROP} [Absorbing P] :
@@ -498,11 +495,7 @@ theorem siEmpValid_only0 [Sbi PROP] {P : PROP} :
 @[rocq_alias si_emp_valid_timeless]
 instance siEmpValid_timeless [Sbi PROP] (P : PROP) [Timeless P] :
     Timeless iprop(<si_emp_valid> P) where
-  timeless := by
-    calc iprop(▷ <si_emp_valid> P)
-      _ ⊢ <si_emp_valid> (▷ P) := siEmpValid_later.mpr
-      _ ⊢ <si_emp_valid> (◇ P) := siEmpValid_mono Timeless.timeless
-      _ ⊢ ◇ <si_emp_valid> P := siEmpValid_except0.mp
+  timeless := siEmpValid_only0.mpr.trans (siEmpValid_mono Timeless.timeless)
 
 set_option iris.localBi.warnOnOverride false in
 local bi PROP
@@ -517,7 +510,7 @@ theorem only0_persistently [Sbi PROP] {P : PROP} : <only0> <pers> P ⊣⊢ <pers
   · exact only0_persistently_mpr
 
 @[rocq_alias only_0_intuitionistically]
-theorem only0_intuitionistically [Sbi PROP] [BILoeb PROP] [Timeless (PROP := PROP) emp]
+theorem only0_intuitionistically [Sbi PROP] [Timeless (PROP := PROP) emp]
     {P : PROP} : <only0> □ P ⊣⊢ □ <only0> P :=
   only0_affinely.trans (affinely_congr only0_persistently)
 
@@ -525,6 +518,16 @@ theorem only0_intuitionistically [Sbi PROP] [BILoeb PROP] [Timeless (PROP := PRO
 instance only0_persistent [Sbi PROP] (P : PROP) [Persistent P] :
     Persistent iprop(<only0> P) where
   persistent := (only0_mono persistently_intro).trans only0_persistently.mp
+
+@[rocq_alias bi.persistently_timeless]
+instance persistently_timeless [Sbi PROP] {P : PROP} [Timeless P] :
+    Timeless iprop(<pers> P) where
+  timeless := only0_persistently.mp.trans (persistently_mono Timeless.timeless)
+
+@[rocq_alias bi.intuitionistically_timeless]
+instance intuitionistically_timeless [Sbi PROP] [Timeless (PROP := PROP) emp] {P : PROP}
+    [Timeless P] : Timeless (PROP := PROP) iprop(□ P) :=
+  affinely_timeless
 
 @[rocq_alias si_emp_valid_emp_valid]
 theorem siEmpValid_emp_valid [Sbi PROP] {P : PROP} :
@@ -571,16 +574,31 @@ theorem pure_soundness [Sbi PROP] {φ : Prop} (h : emp ⊢ ⌜φ⌝) : φ := by
   exact h.trans siPure_pure.mpr
 
 @[rocq_alias later_soundness]
-theorem later_soundness [Sbi PROP] {P : PROP} (h : emp ⊢ ▷ P) : emp ⊢ P := by
+theorem later_soundness [SIdxSucc SI] [Sbi PROP] {P : PROP} (h : emp ⊢ ▷ P) : emp ⊢ P := by
   refine siEmpValid_emp_valid.mp ?_
   refine SiProp.later_soundness ?_
   exact (siEmpValid_emp_valid.mpr h).trans siEmpValid_later.mp
 
 @[rocq_alias laterN_soundness]
-theorem laterN_soundness [Sbi PROP] {P : PROP} {n : Nat} (h : emp ⊢ ▷^[n] P) : emp ⊢ P :=
+theorem laterN_soundness [SIdxSucc SI] [Sbi PROP] {P : PROP} {n : Nat} (h : emp ⊢ ▷^[n] P) :
+    emp ⊢ P :=
   match n with
   | .zero => h
   | .succ _ => laterN_soundness (later_soundness h)
+
+theorem exists_soundness_of_bounded [Sbi PROP] [SbiEmpValidExist PROP] {A : Type _} {Φ : A → PROP}
+    (hb : ∀ f : A → SI, ∃ n, ∀ x, f x ≤ n) (h : emp ⊢ ∃ x, Φ x) : ∃ x, emp ⊢ Φ x := by
+  refine Classical.byContradiction fun hn => ?_
+  have hf (x : A) : ∃ n, ¬(siEmpValid (Φ x)).holds n :=
+    Classical.not_forall.mp fun hx => hn ⟨x, siEmpValid_emp_valid.mp fun n _ => hx n⟩
+  obtain ⟨f, hf⟩ := Classical.axiomOfChoice hf
+  obtain ⟨n, hfn⟩ := hb f
+  obtain ⟨_, ⟨x, rfl⟩, hx⟩ := (siEmpValid_emp_valid.mpr h).trans siEmpValid_exist_mp n trivial
+  exact hf x ((siEmpValid (Φ x)).closed hx (hfn x))
+
+theorem exists_soundness [SIdxTrivial SI] [Sbi PROP] [SbiEmpValidExist PROP] {A : Type _}
+    {Φ : A → PROP} (h : emp ⊢ ∃ x, Φ x) : ∃ x, emp ⊢ Φ x :=
+  exists_soundness_of_bounded (fun f => ⟨0, fun x => SIdx.le_0_r.mpr (SIdxTrivial.all_0 (f x))⟩) h
 
 /-! ## Plainly modality derived from Sbi -/
 

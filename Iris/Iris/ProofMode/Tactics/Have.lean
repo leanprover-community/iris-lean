@@ -14,6 +14,9 @@ public section
 
 open BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias tac_assert]
 theorem ihave_assert [BI PROP] {A B C : PROP}
     (h1 : A ∗ □ (B -∗ B) ⊢ C) : A ⊢ C := calc

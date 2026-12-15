@@ -14,6 +14,8 @@ public meta section
 namespace Iris.ProofMode
 open Lean Elab Tactic Meta Qq BI Iris.Std
 
+variable {w : Level} {si : Q(Type w)} {sidx : Q(SIdx $si)}
+
 structure ProofModeM.Context where
   tacName : Name := .anonymous
 
@@ -80,7 +82,7 @@ instance : Inhabited (ProofModeM α) where
   default := throw default
 
 /-- Create a new BI goal without registering it in the proof mode state. -/
-def mkBIGoal {prop : Q(Type u)} {bi : Q(BI $prop)}
+def mkBIGoal {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     {e} (hyps : Hyps bi e) (goal : Q($prop)) (name : Name := .anonymous) :
     ProofModeM Q($e ⊢ $goal) := do
   let m : Q($e ⊢ $goal) ← mkFreshExprSyntheticOpaqueMVar <|
@@ -89,7 +91,7 @@ def mkBIGoal {prop : Q(Type u)} {bi : Q(BI $prop)}
   pure m
 
 /-- Create a new BI goal with the given hypotheses and goal, and add it to the proof mode state. -/
-def addBIGoal {prop : Q(Type u)} {bi : Q(BI $prop)}
+def addBIGoal {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     {e} (hyps : Hyps bi e) (goal : Q($prop)) (name : Name := .anonymous) :
     ProofModeM Q($e ⊢ $goal) := do
   let m ← mkBIGoal hyps goal name
@@ -121,7 +123,7 @@ def withoutFVars {α : Q(Sort u)} (fvarIds : Array FVarId) (k : ProofModeM Q($α
   user of this function to check that the variables to clear can actually be
   cleared (e.g. using `Hyps.checkRemovableFVar`).
 -/
-def addBIGoalWithoutFVars {prop : Q(Type u)} {bi : Q(BI $prop)}
+def addBIGoalWithoutFVars {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     {e} (hyps : Hyps bi e) (goal : Q($prop)) (toClear : Array FVarId)
     (name : Name := .anonymous) : ProofModeM Q($e ⊢ $goal) := do
   withoutFVars (u:=0) toClear (addBIGoal hyps goal name)
@@ -147,7 +149,7 @@ def addMVarGoal (m : MVarId) (name : Name := .anonymous) : ProofModeM Unit := do
   2. a Boolean value indicating whether the `firstTactic` solves all goals,
      `false` if `firstTactic` is `none`.
 -/
-def addBIGoalRunTactics {prop : Q(Type u)} {bi : Q(BI $prop)}
+def addBIGoalRunTactics {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     {e} (hyps : Hyps bi e) (goal : Q($prop)) (name : Name := .anonymous)
     (firstTactic : Option <| TSyntax `tactic)
     (tacticSeq : TSyntax `Lean.Parser.Tactic.tacticSeq) :
@@ -197,14 +199,19 @@ def startProofMode (mvar : MVarId) (customProp : Option Expr := none)
       throwError "{tacName}: {customProp} is not a valid BI instance type"
 
   let P ← mkFreshExprMVarQ q($prop)
-  let bi ← mkFreshExprMVarQ q(BI $prop)
+  let w ← mkFreshLevelMVar
+  let si ← mkFreshExprMVarQ q(Type w)
+  let sidx ← mkFreshExprMVarQ q(SIdx $si)
+  let bi ← mkFreshExprMVarQ q(BI (SI := $si) $prop)
+  if customProp.isSome then
+    if let .some inst ← trySynthInstanceQ q(BI (SI := $si) $prop) then bi.mvarId!.assign inst
   let io : Q(InOut) := if customProp.isSome then q(.in) else q(.out)
   let synthResult ← ProofMode.trySynthInstanceQ q(AsEmpValid .from $goal $io $prop $bi $P)
 
   match synthResult, customProp with
   | .some (inst, mvars), _ =>
     if !mvars.isEmpty then throwError "{tacName} does not support creating mvars"
-    let irisGoal := { u, prop, bi, hyps := .mkEmp bi, goal := P, .. }
+    let irisGoal := { u, w, si, sidx, prop, bi, hyps := .mkEmp bi, goal := P, .. }
     let subgoal : Quoted q(⊢ $P) ←
       mkFreshExprSyntheticOpaqueMVar (IrisGoal.toExpr irisGoal) (← mvar.getTag)
     mvar.assign q(asEmpValid_2 $goal $inst $subgoal)

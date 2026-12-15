@@ -11,10 +11,11 @@ public import Iris.ProofMode.NatCancel
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris.ProofMode
 open Iris.BI Iris.Std
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 section InternalEq
 
@@ -45,7 +46,7 @@ instance (priority := default + 10) intoPure_internalEq_leibniz [Sbi PROP] [OFE 
 /-! ### FromModal -/
 
 @[rocq_alias from_modal_Next]
-instance fromModal_internalEq_next [Sbi PROP] [OFE A] io (x y : A) :
+instance fromModal_internalEq_next [SIdxSucc SI] [Sbi PROP] [OFE A] io (x y : A) :
     FromModal (PROP1 := PROP) (PROP2 := PROP) io (modality_laterN 1) True
       iprop(▷ (x ≡ y) : PROP) iprop(Later.next x ≡ Later.next y) iprop(x ≡ y) where
   from_modal _ := later_equivI_mpr x y
@@ -53,7 +54,7 @@ instance fromModal_internalEq_next [Sbi PROP] [OFE A] io (x y : A) :
 /-! ### IntoLaterN -/
 
 @[ipm_backtrack, rocq_alias into_laterN_Next]
-instance intoLaterN_internalEq_next [Sbi PROP] [OFE A] (x y : A)
+instance intoLaterN_internalEq_next [SIdxSucc SI] [Sbi PROP] [OFE A] (x y : A)
     progress stuck only_head n n' [h : NatCancel n 1 n' 0 stuck] :
     IntoLaterN progress (PROP := PROP) only_head n
       iprop(Later.next x ≡ Later.next y) iprop(x ≡ y) where

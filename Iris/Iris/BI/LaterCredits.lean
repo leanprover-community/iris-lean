@@ -17,6 +17,10 @@ public import Iris.BI.Updates
 
 namespace Iris
 open BI
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 local bi PROP
 
 /-- Later credits: `£ n` denotes ownership of `n` later credits. -/
@@ -90,7 +94,7 @@ theorem lc_fupd_add_laterN (n : Nat) {E1 E2 : CoPset} {P : PROP} :
     calc
       _ ⊢ £ 1 ∗ £ n ∗ ▷ ▷^[n] |={E1,E2}=> P := (sep_mono_left lc_succ.mp).trans sep_assoc.mp
       _ ⊢ £ 1 ∗ ▷ (£ n ∗ ▷^[n] |={E1,E2}=> P) :=
-        sep_mono_right <| (sep_mono_left later_intro).trans later_sep.mpr
+        sep_mono_right <| (sep_mono_left later_intro).trans later_sep_2
       _ ⊢ £ 1 ∗ ▷ |={E1,E2}=> P := sep_mono_right <| later_mono IH
       _ ⊢ |={E1,E2}=> P := wand_elim (wand_entails lc_fupd_add_later)
 

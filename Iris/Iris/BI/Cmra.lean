@@ -12,8 +12,6 @@ public import Iris.BI.InternalEq
 
 @[expose] public section
 
-local stepindex Nat
-
 /-!
 # Generic ORA validity in a BI logic
 
@@ -23,6 +21,9 @@ as `<si_pure> cmraValid a`.
 
 namespace Iris
 open BI OFE SiProp ORA Sbi
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 section CmraValid
 local bi PROP
@@ -153,7 +154,7 @@ theorem internalCmraIncluded_intro {P : PROP} {a b : A} (h : a ≼ b) :
     _ ⊢ a ≼ b := siPure_mono (BI.exists_intro_trans c (internalEq.of_equiv hc))
 
 /-- The `SiProp` underlying the internal `≼` holds at `n` exactly when `a ≼{n} b`. -/
-private theorem inc_holds {a b : A} {n : Nat} :
+private theorem inc_holds {a b : A} {n : SI} :
     ((∃ c, iprop(b ≡ (a • c))) : SiProp).holds n ↔ a ≼{n} b := SiProp.exists_holds
 
 /-- Two internal extension inclusions agree when they agree at every step index. -/
@@ -255,10 +256,7 @@ def _root_.SiProp.cmraOrder (a b : A) : SiProp where
 
 instance _root_.SiProp.cmraOrder_timeless [ORA.Discrete A] {a b : A} :
     Timeless (SiProp.cmraOrder a b) where
-  timeless := fun n h => by
-    rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-    · exact .inl SiProp.later_zero
-    · exact .inr (ordN_of_ord _ (discrete_ord (ord0_of_ordN ((SiProp.later_isSucc hk).mp h))))
+  timeless := fun _ h => ordN_of_ord _ (discrete_ord (h 0 SIdx.le_0_l SiProp.later_zero))
 
 /-- The internal order `a ≼ₒ b`, holding at step index `n` when `a ≼ₒ{n} b`; ownership is
 monotone along it (`ownM_mono`). -/
