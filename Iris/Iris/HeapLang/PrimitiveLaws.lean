@@ -110,30 +110,30 @@ instance instPersistentStepsLb (n : Nat) : BI.Persistent (steps_lb (GF := GF) n)
   inferInstanceAs (BI.Persistent (HeapLangGS.stepName GF ↪◯MN MaxNat.ofNat n))
 
 @[rocq_alias heap_lang.steps_lb_0]
-theorem steps_lb_0 : ⊢ |==> steps_lb (GF := GF) 0 := lb_own_0 _
+theorem steps_lb_0 : ⊢ |==> steps_lb 0 := lb_own_0 _
 
 @[rocq_alias heap_lang.steps_lb_valid]
-theorem steps_lb_valid (n m : Nat) : steps_auth (GF := GF) n -∗ steps_lb m -∗ ⌜m ≤ n⌝ := by
+theorem steps_lb_valid (n m : Nat) : steps_auth n -∗ steps_lb m -∗ ⌜m ≤ n⌝ := by
   unfold steps_auth steps_lb
   iintro Ha Hl
   icases auth_lb_own_valid _ _ _ _ $$ Ha Hl with %⟨-, H⟩
   itrivial
 
 @[rocq_alias heap_lang.steps_lb_get]
-theorem steps_lb_get (n : Nat) : steps_auth (GF := GF) n -∗ steps_lb n := lb_own_get _ _ _
+theorem steps_lb_get (n : Nat) : steps_auth n -∗ steps_lb n := lb_own_get _ _ _
 
 @[rocq_alias heap_lang.steps_auth_update]
 theorem steps_auth_update (n n' : Nat) (h : n ≤ n') :
-    steps_auth (GF := GF) n ==∗ steps_auth n' ∗ steps_lb n' :=
+    steps_auth n ==∗ steps_auth n' ∗ steps_lb n' :=
   own_update _ _ _ h
 
 @[rocq_alias heap_lang.steps_auth_update_S]
-theorem steps_auth_update_S (n : Nat) : steps_auth (GF := GF) n ==∗ steps_auth (n + 1) := by
+theorem steps_auth_update_S (n : Nat) : steps_auth n ==∗ steps_auth (n + 1) := by
   iintro H
   imod steps_auth_update n (n + 1) (Nat.le_succ n) $$ H with ⟨$, -⟩
 
 @[rocq_alias heap_lang.steps_lb_le]
-theorem steps_lb_le (n n' : Nat) (h : n' ≤ n) : steps_lb (GF := GF) n -∗ steps_lb n' :=
+theorem steps_lb_le (n n' : Nat) (h : n' ≤ n) : steps_lb n -∗ steps_lb n' :=
   lb_own_le _ _ _ h
 
 end steps
