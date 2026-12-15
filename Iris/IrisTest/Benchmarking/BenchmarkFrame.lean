@@ -6,6 +6,9 @@ import IrisTest.Benchmarking.Timing
 namespace IrisTest.Benchmarking
 open Iris BI ProofMode
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 set_option maxHeartbeats 0
 set_option maxRecDepth 1000000
 set_option Elab.async false

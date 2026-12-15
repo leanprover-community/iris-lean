@@ -11,10 +11,11 @@ public import Iris.ProofMode
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 open Iris.Std BI
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 /-! This file contains an alternative version of basic updates.
 

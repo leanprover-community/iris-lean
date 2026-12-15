@@ -14,6 +14,8 @@ namespace Iris.ProgramLogic
 
 open Language.Notation EctxLanguage EctxLanguage.Notation
 
+local stepindex Nat
+
 variable {hlc : outParam HasLC} {Expr Ectx State Obs Val}
 variable [Λ : EctxLanguage Expr Ectx State Obs Val]
 variable {GF : BundledGFunctors}

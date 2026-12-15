@@ -357,9 +357,9 @@ theorem increasing_mk {v : DynReservationMap A H}
     increasing_mk
       (increasing_closed (increasing_data h) (Or.imp (·.1) (·.1) h'))
       (increasing_closed (increasing_token h) (Or.imp (·.2) (·.2) h'))
-  ordN_extend {n sn x y} hs v h := by
-    obtain ⟨zd, hzd, ed⟩ := ordN_extend hs (validN_data_of_validN v) h.1
-    obtain ⟨zt, hzt, et⟩ := ordN_extend hs (validN_token_of_validN v) h.2
+  ordN_extend {n m x y} hle v h := by
+    obtain ⟨zd, hzd, ed⟩ := ordN_extend hle (validN_data_of_validN v) h.1
+    obtain ⟨zt, hzt, et⟩ := ordN_extend hle (validN_token_of_validN v) h.2
     exact ⟨mk zd zt, ⟨hzd, hzt⟩, ed, et⟩
 
 instance instORADynReservationMap : ORA (DynReservationMap A H) := ORA.ofORAMixin oraMixin

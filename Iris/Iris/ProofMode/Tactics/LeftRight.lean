@@ -15,6 +15,9 @@ public section
 
 open BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias tac_or_l]
 theorem from_or_left [BI PROP] {P Q A1 A2 : PROP} [inst : FromOr Q A1 A2]
     (h1 : P ⊢ A1) : P ⊢ Q :=

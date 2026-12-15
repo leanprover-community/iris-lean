@@ -20,6 +20,7 @@ namespace Iris
 
 open ProgramLogic Language Language.Notation Iris.Std
 
+local stepindex Nat
 local bi (IProp GF)
 
 @[expose] public section

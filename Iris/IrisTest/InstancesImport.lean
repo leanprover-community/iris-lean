@@ -14,6 +14,9 @@ import IrisTest.Instances
 namespace IrisTest
 open Lean Iris Qq BI ProofMode
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 variable {PROP} [BI PROP] (P : PROP)
 
 /--

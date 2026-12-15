@@ -9,6 +9,8 @@ public import Iris.ProgramLogic.Atomic
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace IrisTest
 open Iris ProgramLogic BI ProofMode Std
 
@@ -182,6 +184,9 @@ example : (<<{ ∀∀ x, α x }>> e @ E <<{ ∃∃ y, β x y | RET w }>>) ⊢
 
 end atomicWpNotation
 section ProofModeTactics
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 variable {PROP : Type u} [instBI : BI PROP] [instBIFUpd : BIFUpdate PROP] {TA TB : Tele}
 variable {Eo Ei : CoPset} {α : TA.Arg → PROP} {β Φ : TA.Arg → TB.Arg → PROP}

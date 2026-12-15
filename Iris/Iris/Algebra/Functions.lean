@@ -9,10 +9,11 @@ public import Iris.Algebra.Updates
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 open OFE ORA
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 /-!
 # Dependent Function Resources
@@ -131,7 +132,7 @@ instance instDiscreteFunSingletonDiscrete {x : ι} (y : β x)
   instDiscreteFunInsertDiscrete (fun _ => unit) x y
 
 @[rocq_alias discrete_fun_singleton_validN]
-theorem discreteFunSingleton_validN_iff (n : Nat) {x : ι} (y : β x) :
+theorem discreteFunSingleton_validN_iff (n : SI) {x : ι} (y : β x) :
     ✓{n} discreteFunSingleton x y ↔ ✓{n} y := by
   constructor
   · exact fun h => discreteFunSingleton_self y ▸ h x

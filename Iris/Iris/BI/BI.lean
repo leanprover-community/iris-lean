@@ -1,7 +1,7 @@
 /-
 Copyright (c) The Iris-Lean Contributors
 Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Lars König, Mario Carneiro
+Authors: Lars König, Mario Carneiro, Sergei Stepanenko
 -/
 module
 
@@ -9,8 +9,6 @@ public import Iris.Algebra.StepIndexFinite
 public import Iris.BI.BIBase
 
 @[expose] public section
-
-local stepindex Nat
 
 namespace Iris
 open Iris.Std OFE
@@ -25,19 +23,20 @@ theorem liftRel_eq : liftRel (@Eq α) A B ↔ A = B := by
 /-- Require that a separation logic with carrier type `PROP` fulfills all necessary axioms. -/
 @[rocq_alias bi, rocq_alias BiMixin,
   rocq_alias BiPersistentlyMixin, rocq_alias BiLaterMixin]
-class BI (PROP : Type _) extends COFE PROP, BI.BIBase PROP where
+class BI (PROP : Type _) {SI : outParam (Type _)} [SIdx SI]
+    extends COFE (SI := SI) PROP, BI.BIBase PROP where
   entails_refl {P : PROP} : P ⊢ P
   entails_trans {P Q R : PROP} : (P ⊢ Q) → (Q ⊢ R) → P ⊢ R
   equiv_iff {P Q : PROP} : (P = Q) ↔ P ⊣⊢ Q := by rw [OFE.eq_dist]; simp
-  and_ne : OFE.NonExpansive₂ and
-  or_ne : OFE.NonExpansive₂ or
-  imp_ne : OFE.NonExpansive₂ imp
-  sForall_ne {P₁ P₂} : liftRel (· ≡{n}≡ ·) P₁ P₂ → sForall P₁ ≡{n}≡ sForall P₂
-  sExists_ne {P₁ P₂} : liftRel (· ≡{n}≡ ·) P₁ P₂ → sExists P₁ ≡{n}≡ sExists P₂
-  sep_ne : OFE.NonExpansive₂ sep
-  wand_ne : OFE.NonExpansive₂ wand
-  persistently_ne : OFE.NonExpansive persistently
-  later_ne : OFE.NonExpansive later
+  and_ne : OFE.NonExpansive₂ (SI := SI) and
+  or_ne : OFE.NonExpansive₂ (SI := SI) or
+  imp_ne : OFE.NonExpansive₂ (SI := SI) imp
+  sForall_ne {n : SI} {P₁ P₂} : liftRel (· ≡{n}≡ ·) P₁ P₂ → sForall P₁ ≡{n}≡ sForall P₂
+  sExists_ne {n : SI} {P₁ P₂} : liftRel (· ≡{n}≡ ·) P₁ P₂ → sExists P₁ ≡{n}≡ sExists P₂
+  sep_ne : OFE.NonExpansive₂ (SI := SI) sep
+  wand_ne : OFE.NonExpansive₂ (SI := SI) wand
+  persistently_ne : OFE.NonExpansive (SI := SI) persistently
+  later_ne : OFE.NonExpansive (SI := SI) later
 
   pure_intro {φ : Prop} {P : PROP} : φ → P ⊢ ⌜φ⌝
   pure_elim' {φ : Prop} {P : PROP} : (φ → True ⊢ P) → ⌜φ⌝ ⊢ P
@@ -78,10 +77,17 @@ class BI (PROP : Type _) extends COFE PROP, BI.BIBase PROP where
   later_intro {P : PROP} : P ⊢ ▷ P
 
   later_sForall_2 {Φ : PROP → Prop} : (∀ p, ⌜Φ p⌝ → ▷ p) ⊢ ▷ sForall Φ
-  later_sExists_false {Φ : PROP → Prop} : (▷ sExists Φ) ⊢ ▷ False ∨ ∃ p, ⌜Φ p⌝ ∧ ▷ p
-  later_sep {P Q : PROP} : ▷ (P ∗ Q) ⊣⊢ ▷ P ∗ ▷ Q
+  later_sExists_false {Φ : PROP → Prop} [SIdxFinite SI] :
+    (▷ sExists Φ) ⊢ ▷ False ∨ ∃ p, ⌜Φ p⌝ ∧ ▷ p
+  later_false_sExists {Φ : PROP → Prop} : (▷ False → sExists Φ) ⊢ ∃ p, ⌜Φ p⌝ ∧ (▷ False → p)
+  later_sep_1 {P Q : PROP} [SIdxFinite SI] : ▷ (P ∗ Q) ⊢ ▷ P ∗ ▷ Q
+  later_sep_2 {P Q : PROP} : ▷ P ∗ ▷ Q ⊢ ▷ (P ∗ Q)
+  later_false_sep {P Q : PROP} : (▷ False → P ∗ Q) ⊢ (▷ False → P) ∗ (▷ False → Q)
   later_persistently {P : PROP} : ▷ <pers> P ⊣⊢ <pers> ▷ P
   later_false_em {P : PROP} : ▷ P ⊢ ▷ False ∨ (▷ False → P)
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 namespace BI
 
@@ -176,10 +182,15 @@ attribute [rocq_alias bi.persistently_and_sep_elim] BI.persistently_and_l
 attribute [rocq_alias bi.later_mono] BI.later_mono
 attribute [rocq_alias bi.later_intro] BI.later_intro
 
-attribute [rocq_alias bi.later_sep_1, rocq_alias bi.later_sep_2] BI.later_sep
+attribute [rocq_alias bi.later_sep_1] BI.later_sep_1
+attribute [rocq_alias bi.later_sep_2] BI.later_sep_2
 attribute [rocq_alias bi.later_persistently_1,
            rocq_alias bi.later_persistently_2] BI.later_persistently
 attribute [rocq_alias bi.later_false_em] BI.later_false_em
+
+@[rocq_alias bi.later_sep]
+theorem later_sep [SIdxFinite SI] [BI PROP] {P Q : PROP} : ▷ (P ∗ Q) ⊣⊢ ▷ P ∗ ▷ Q :=
+  ⟨later_sep_1, later_sep_2⟩
 
 attribute [rocq_alias bi_cofe] BI.toCOFE
 
@@ -216,9 +227,13 @@ variable {PROP : Type _} [BIBase PROP] [COFE PROP]
   (later_mono : ∀ {P Q : PROP}, (P ⊢ Q) → ▷ P ⊢ ▷ Q)
   (later_intro : ∀ {P : PROP}, P ⊢ ▷ P)
   (later_sForall_2 : ∀ {Φ : PROP → Prop}, (∀ p, ⌜Φ p⌝ → ▷ p) ⊢ ▷ sForall Φ)
-  (later_sExists_false : ∀ {Φ : PROP → Prop},
+  (later_sExists_false : ∀ {Φ : PROP → Prop} [SIdxFinite SI],
     (▷ sExists Φ) ⊢ ▷ False ∨ ∃ p, ⌜Φ p⌝ ∧ ▷ p)
-  (later_sep : ∀ {P Q : PROP}, ▷ (P ∗ Q) ⊣⊢ ▷ P ∗ ▷ Q)
+  (later_false_sExists : ∀ {Φ : PROP → Prop},
+    (▷ False → sExists Φ) ⊢ ∃ p, ⌜Φ p⌝ ∧ (▷ False → p))
+  (later_sep_1 : ∀ {P Q : PROP} [SIdxFinite SI], ▷ (P ∗ Q) ⊢ ▷ P ∗ ▷ Q)
+  (later_sep_2 : ∀ {P Q : PROP}, ▷ P ∗ ▷ Q ⊢ ▷ (P ∗ Q))
+  (later_false_sep : ∀ {P Q : PROP}, (▷ False → P ∗ Q) ⊢ (▷ False → P) ∗ (▷ False → Q))
   (later_persistently : ∀ {P : PROP}, ▷ <pers> P ⊣⊢ <pers> ▷ P)
   (later_false_em : ∀ {P : PROP}, ▷ P ⊢ ▷ False ∨ (▷ False → P))
   (discrete : ∀ {n} {P Q : PROP}, P ≡{n}≡ Q → P = Q)
@@ -265,7 +280,10 @@ def ofPersistentlyDiscrete : BI PROP where
   later_intro := later_intro
   later_sForall_2 := later_sForall_2
   later_sExists_false := later_sExists_false
-  later_sep := later_sep
+  later_false_sExists := later_false_sExists
+  later_sep_1 := later_sep_1
+  later_sep_2 := later_sep_2
+  later_false_sep := later_false_sep
   later_persistently := later_persistently
   later_false_em := later_false_em
   persistently_ne := ⟨fun {_ _ _} h => .of_eq (congrArg _ (discrete h))⟩
@@ -311,13 +329,27 @@ def ofPersistentlyDiscreteLaterTrue : BI PROP :=
       intro _
       simp only [later_eq]; exact pure_intro trivial)
     (later_sExists_false := by
-      intro _
+      intro _ _
       simp only [later_eq]; exact or_intro_l)
-    (later_sep := by
+    (later_false_sExists := by
+      intro _
+      simp only [later_eq]
+      refine entails_trans (entails_trans (and_intro entails_refl (pure_intro trivial))
+        (imp_elim entails_refl)) (sExists_elim fun p hp => ?_)
+      exact entails_trans (and_intro (pure_intro hp) (imp_intro and_elim_l))
+        (sExists_intro ⟨p, rfl⟩))
+    (later_sep_1 := by
+      intro _ _ _
+      simp only [later_eq]
+      exact entails_trans emp_sep.mpr (sep_mono (pure_intro trivial) entails_refl))
+    (later_sep_2 := by
+      intro _ _
+      simp only [later_eq]; exact pure_intro trivial)
+    (later_false_sep := by
       intro _ _
       simp only [later_eq]
-      exact ⟨entails_trans emp_sep.mpr (sep_mono (pure_intro trivial) entails_refl),
-             pure_intro trivial⟩)
+      exact entails_trans (entails_trans (and_intro entails_refl (pure_intro trivial))
+        (imp_elim entails_refl)) (sep_mono (imp_intro and_elim_l) (imp_intro and_elim_l)))
     (later_persistently := by
       intro _
       simp only [later_eq, persistently_eq]

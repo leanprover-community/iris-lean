@@ -12,6 +12,9 @@ public import Iris.BI
 namespace Iris.ProofMode
 open Iris.BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 /-- Aliases for `Affine` and `Absorbing`, but the instances are severely
 restricted. They only inspect the top-level symbol or check if the whole BI
 is affine. -/

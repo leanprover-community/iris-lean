@@ -13,6 +13,9 @@ public import Iris.ProofMode
 namespace IrisTest
 open Iris BI ProofMode Std
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 section Tests
 open OFE BIBase
 
@@ -61,6 +64,11 @@ variable [BI PROP] (P : Nat → PROP) (Q : Nat → Nat → PROP) (l l1 l2 : List
 #guard_msgs in
 #check [∗list] k ↦ x;y ∈ l1;l2, Q' k x y
 
+-- bigOpL applied to sep
+/-- info: [∗list] k ↦ x ∈ l, Q k x : PROP -/
+#guard_msgs in
+#check Iris.Algebra.bigOpL sep (fun k x => Q k x) l
+
 end Tests
 
 section MapTests
@@ -99,17 +107,32 @@ variable [BI PROP] {K : Type _} {M : Type _ → Type _} [LawfulFiniteMap M K]
 #guard_msgs in
 #check [∗map] k ↦ x1;x2 ∈ m1;m2, Q2' k x1 x2
 
+-- bigOpM applied to sep
+/-- info: [∗map] k ↦ x ∈ m, Q k x : PROP -/
+#guard_msgs in
+#check Iris.Algebra.bigOpM sep (fun k x => Q k x) m
+
 end MapTests
 
 section SetTests
 open Iris.Std OFE BIBase
 variable [BI PROP] {S : Type _} {A : Type _} [FiniteSet S A]
-  (P : A → PROP) (s : S)
+  (P : A → PROP) (s : S) {MS : Type _} [FiniteMultiSet MS A] (X : MS)
 
 -- bigSepS
 /-- info: [∗set] x ∈ s, P x : PROP -/
 #guard_msgs in
 #check [∗set] x ∈ s, P x
+
+-- bigOpS applied to sep
+/-- info: [∗set] x ∈ s, P x : PROP -/
+#guard_msgs in
+#check Iris.Algebra.bigOpS sep (fun x => P x) s
+
+-- bigOpMS applied to sep
+/-- info: [∗mset] x ∈ X, P x : PROP -/
+#guard_msgs in
+#check Iris.Algebra.bigOpMS sep (fun x => P x) X
 
 end SetTests
 

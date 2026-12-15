@@ -15,6 +15,9 @@ public section
 
 open BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias tac_exist]
 theorem from_exists_intro [BI PROP] {Φ : α → PROP} {P Q : PROP} [inst : FromExists P Φ]
     (a : α) (h : P ⊢ Q) : Φ a ⊢ Q := calc

@@ -16,6 +16,7 @@ namespace Iris.ProgramLogic
 open Iris.ProgramLogic.PrimStep
 open Language Language.Notation Relation FromMathlib.Relation.TransGen
 
+local stepindex Nat
 local bi (IProp GF)
 
 @[expose] public section

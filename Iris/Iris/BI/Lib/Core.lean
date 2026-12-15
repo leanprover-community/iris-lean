@@ -11,9 +11,10 @@ public import Iris.ProofMode
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 section Core
 open BI OFE

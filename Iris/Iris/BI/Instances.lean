@@ -17,6 +17,9 @@ namespace Iris.BI
 open Iris.Std
 open BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 
 -- Intuitionistic
 instance emp_intuitionistic [BI PROP] : Intuitionistic iprop(emp : PROP) where

@@ -8,8 +8,6 @@ public import Iris.BI.SbiUnfold
 
 @[expose] public section
 
-local stepindex Nat
-
 /-!
 # Tests for `sbi_unfold`
 
@@ -22,11 +20,8 @@ closure.
 namespace IrisTest
 open Iris BI OFE ORA
 
-/-- The interpretation `sbi_unfold` gives to `▷`. Only used to state the expected
-goals below: writing the `match` under a `∃` binder makes the binder part of it. -/
-private def laterP (φ : Nat → Prop) : Nat → Prop
-  | 0 => True
-  | m + 1 => φ m
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 section RocqTests
 variable [Sbi PROP] {A : Type _} [OFE A] (x y z : A)
@@ -76,8 +71,7 @@ example (h : ∀ n, x ≡{n}≡ z ↔ ∃ y, x ≡{n}≡ y ∧ y ≡{n}≡ z) :
   sbi_unfold; exact h
 
 /- `test_iff_exist_later` -/
-example (h : ∀ n, laterP (fun m => x ≡{m}≡ z) n
-                    ↔ ∃ y, laterP (fun m => x ≡{m}≡ y ∧ y ≡{m}≡ z) n) :
+example (h : ∀ n, (∀ m < n, x ≡{m}≡ z) ↔ ∃ y, ∀ m < n, x ≡{m}≡ y ∧ y ≡{m}≡ z) :
     ⊢ iprop(▷ (x ≡ z) ∗-∗ ∃ y, ▷ (x ≡ y ∧ y ≡ z)) := by
   sbi_unfold; exact h
 
@@ -140,13 +134,23 @@ example (a b c d : B) (h : ∀ n, (a ≡{n}≡ b → c ≡{n}≡ d) ∧ c ≡{n}
 
 /- A `▷` in the hypothesis of an implication needs no closure either. -/
 example (a b c d e f : B)
-    (h : ∀ n, laterP (fun m => a ≡{m}≡ b) n → c ≡{n}≡ d → e ≡{n}≡ f) :
+    (h : ∀ n, (∀ m < n, a ≡{m}≡ b) → c ≡{n}≡ d → e ≡{n}≡ f) :
     ⊢ iprop(▷ (a ≡ b) → (c ≡ d → e ≡ f)) := by
   sbi_unfold; exact h
 
 /- Under `∨` the closure stays: `∨` does not commute with `∀`. -/
 example (a b c d : B) (h : ∀ n, (∀ m ≤ n, a ≡{m}≡ b → c ≡{m}≡ d) ∨ a ≡{n}≡ b) :
     ⊢ iprop((a ≡ b → c ≡ d) ∨ (a ≡ b)) := by
+  sbi_unfold; exact h
+
+/- `◇` holds at index `0`. -/
+example (a b : B) (h : ∀ n : SI, n = 0 ∨ a ≡{n}≡ b → n = 0 ∨ b ≡{n}≡ a) :
+    ◇ (a ≡ b) ⊢ ◇ (b ≡ a) := by
+  sbi_unfold; exact h
+
+/- `<only0>` is read at index `0`. -/
+example (a b : B) (h : ∀ _ : SI, a ≡{0}≡ b → b ≡{0}≡ a) :
+    <only0> (a ≡ b) ⊢ <only0> (b ≡ a) := by
   sbi_unfold; exact h
 
 /- A goal in the model itself: the low-priority `SiProp` instance applies. -/

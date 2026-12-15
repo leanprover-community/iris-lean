@@ -555,7 +555,7 @@ class IsORA (α : Type _) [ORAData α] : Prop extends Op α, PCore α, Valid α,
   pcore_monoN_ord {n} {x y cx : α} : x ≼ₒ{n} y → HasPCore.pcore x = some cx →
     ∃ cy, HasPCore.pcore y = some cy ∧ cx ≼ₒ{n} cy
   increasing_closed {n} {x y : α} : Increasing x → x ≼ₒ*{n} y → Increasing y
-  ordN_extend {n sn} {x y : α} : IsSucc n sn → ✓{n} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{sn} y ∧ z ≡{n}≡ x
+  ordN_extend {n m} {x y : α} : n ≤ m → ✓{m} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{m} y ∧ z ≡{n}≡ x
 
 variable (SI) in
 abbrev IsORAᵢ (α : Type _) [ORAData α] := IsORA α
@@ -608,7 +608,7 @@ class ORAMixin (α : Type _) [OFE α] extends OpData α, PCoreData α, ValidData
   pcore_order_op {x cx : α} : pcore x = some cx → ∀ y, ∃ cxy, pcore (x • y) = some cxy ∧ cx ≼ₒ cxy
   pcore_increasing {x cx : α} : pcore x = some cx → Increasing cx
   increasing_closed {n} {x y : α} : Increasing x → x ≼ₒ*{n} y → Increasing y
-  ordN_extend {n sn} {x y : α} : IsSucc n sn → ✓{n} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{sn} y ∧ z ≡{n}≡ x
+  ordN_extend {n m} {x y : α} : n ≤ m → ✓{m} y → x ≼ₒ{n} y → ∃ z, z ≼ₒ{m} y ∧ z ≡{n}≡ x
 
 variable (SI) in
 abbrev ORAMixinᵢ (α : Type _) [OFE α] := ORAMixin α
@@ -1153,8 +1153,8 @@ instance instOrderRefl [IsTotal α] : OrderRefl α where
     ⟨cx • cy, hcy, inc_op_left cx cy⟩
   pcore_increasing _ := increasing _
   increasing_closed _ _ := increasing _
-  ordN_extend _ v h :=
-    let ⟨z, hz, e⟩ := incN_extend v h
+  ordN_extend hle v h :=
+    let ⟨z, hz, e⟩ := incN_extend ((SIdx.le_lteq.mp hle).elim (validN_lt v) (· ▸ v)) h
     ⟨z, incN_of_inc _ hz, e⟩
 
 theorem isInc : IsInc α :=
@@ -1455,10 +1455,10 @@ theorem _root_.Iris.Ordered.OrderR.validN {n} {x y : α} : x ≼ₒ* y → ✓{n
   | .inl e, v => e ▸ v
   | .inr h, v => validN_of_ord h v
 
-theorem op_extend_ord {n sn} {x y₁ y₂ : α} (hs : IsSucc n sn) (v : ✓{n} x) (h : y₁ • y₂ ≼ₒ{n} x) :
-    ∃ z₁ z₂ : α, z₁ • z₂ ≼ₒ{sn} x ∧ z₁ ≡{n}≡ y₁ ∧ z₂ ≡{n}≡ y₂ :=
-  let ⟨_, hx', e⟩ := ordN_extend hs v h
-  let ⟨z₁, z₂, hz, hz₁, hz₂⟩ := extend (validN_of_ordN (ordN_lt hx' hs.1) v) e
+theorem op_extend_ord {n m} {x y₁ y₂ : α} (hle : n ≤ m) (v : ✓{m} x) (h : y₁ • y₂ ≼ₒ{n} x) :
+    ∃ z₁ z₂ : α, z₁ • z₂ ≼ₒ{m} x ∧ z₁ ≡{n}≡ y₁ ∧ z₂ ≡{n}≡ y₂ :=
+  let ⟨_, hx', e⟩ := ordN_extend hle v h
+  let ⟨z₁, z₂, hz, hz₁, hz₂⟩ := extend (validN_of_le hle (validN_of_ordN hx' v)) e
   ⟨z₁, z₂, hz ▸ hx', hz₁, hz₂⟩
 
 end ORA
@@ -2277,8 +2277,8 @@ instance cmraDiscreteFunO : ORA (∀ x, β x) where
   pcore_increasing := by rintro f _ ⟨⟩; exact increasing_iff.mpr fun x => inferInstance
   increasing_closed H₁ H₂ :=
     increasing_iff.mpr fun x => increasing_closed (increasing_apply H₁ x) (ordNR_apply H₂ x)
-  ordN_extend hs V H :=
-    let ⟨z, hz⟩ := Classical.skolem.mp fun x => ordN_extend hs (V x) (H x)
+  ordN_extend hle V H :=
+    let ⟨z, hz⟩ := Classical.skolem.mp fun x => ordN_extend hle (V x) (H x)
     ⟨z, fun x => (hz x).1, fun x => (hz x).2⟩
 
 end
@@ -2696,13 +2696,13 @@ instance cmraOption : ORA (Option α) where
     | some _, none, .inr i => False.elim i
     | some _, some _, h' =>
       increasing_some_iff.mpr ((increasing_some_iff.mp h).of_ordNR (h'.elim .inl id))
-  ordN_extend {n sn x y} hs v h := match x, y, h with
+  ordN_extend {n m x y} hle v h := match x, y, h with
     | none, none, _ => ⟨none, trivial, .rfl⟩
     | none, some _, h => ⟨none, h, .rfl⟩
     | some _, none, h => False.elim h
     | some _, some y, .inl e => ⟨some y, Or.inl .rfl, e.symm⟩
     | some _, some _, .inr i =>
-      let ⟨z, hz, ez⟩ := ordN_extend hs v i
+      let ⟨z, hz, ez⟩ := ordN_extend hle v i
       ⟨some z, Or.inr hz, ez⟩
 
 #rocq_ignore option_unit_instance "Use UCMRA instance"
@@ -3522,9 +3522,9 @@ instance cmraProd : ORA (α × β) where
   increasing_closed h h' :=
     let ⟨h₁, h₂⟩ := increasing_iff.mp h
     increasing_iff.mpr ⟨increasing_closed h₁ (ordNR_fst h'), increasing_closed h₂ (ordNR_snd h')⟩
-  ordN_extend hs v h :=
-    let ⟨z₁, h₁, e₁⟩ := ordN_extend hs v.1 h.1
-    let ⟨z₂, h₂, e₂⟩ := ordN_extend hs v.2 h.2
+  ordN_extend hle v h :=
+    let ⟨z₁, h₁, e₁⟩ := ordN_extend hle v.1 h.1
+    let ⟨z₂, h₂, e₂⟩ := ordN_extend hle v.2 h.2
     ⟨(z₁, z₂), ⟨h₁, h₂⟩, dist_prod_ext e₁ e₂⟩
 
 end

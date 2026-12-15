@@ -13,6 +13,8 @@ public import Iris.Std.Namespaces
 
 @[expose] public section
 
+local stepindex Nat
+
 namespace Iris
 
 open Iris.Std Iris.Algebra ORA BI ProofMode
@@ -228,7 +230,7 @@ instance (priority := high) instFramePointsTo (p : Bool) (l : L) (v : V) (q₁ q
 instance instTimelessMetaToken (l : L) (E : CoPset) :
     BI.Timeless (metaToken l E) := by
   unfold metaToken
-  refine @BI.exists_timeless _ _ _ _ ?_
+  refine @BI.exists_timeless _ _ _ _ _ _ ?_
   intro γm
   infer_instance
 
@@ -236,7 +238,7 @@ instance instTimelessMetaToken (l : L) (E : CoPset) :
 instance instTimelessMeta {A : Type _} [Pos.Countable A] (l : L) (N : Namespace) (x : A) :
     BI.Timeless (metaInfo l N x) := by
   unfold metaInfo
-  refine @BI.exists_timeless _ _ _ _ ?_
+  refine @BI.exists_timeless _ _ _ _ _ _ ?_
   intro γm
   infer_instance
 
@@ -244,7 +246,7 @@ instance instTimelessMeta {A : Type _} [Pos.Countable A] (l : L) (N : Namespace)
 instance instPersistentMeta {A : Type _} [Pos.Countable A] (l : L) (N : Namespace) (x : A) :
     BI.Persistent (metaInfo l N x) := by
   unfold metaInfo
-  refine @BI.exists_persistent _ _ _ _ ?_
+  refine @BI.exists_persistent _ _ _ _ _ _ ?_
   intro γm
   infer_instance
 

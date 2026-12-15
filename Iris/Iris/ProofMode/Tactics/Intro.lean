@@ -17,6 +17,9 @@ public section
 
 open BI Iris.Std
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias tac_impl_intro_drop]
 theorem imp_intro_drop [BI PROP] {P Q A1 A2 : PROP}
     [inst : FromImp Q A1 A2] (h : P ⊢ A2) : P ⊢ Q :=
@@ -85,7 +88,8 @@ open Lean Elab Tactic Meta Qq BI Iris.Std
   using `FromForall` fails. The fallback option is applicable only for
   `.all` and `.allwand`.
 -/
-private def iIntroCoreForallIntro {u} {prop : Q(Type u)} {bi : Q(BI $prop)}
+private def iIntroCoreForallIntro {w u} {si : Q(Type w)} {sidx : Q(SIdx $si)} {prop : Q(Type u)}
+    {bi : Q(BI (SI := $si) $prop)}
     {P : Q($prop)} (hyps : Hyps bi P) (pat : TSyntax `rcasesPat)
     (Q : Q($prop)) (k' : Option <| ProofModeM Q($P ⊢ $Q))
     (k : MVarId → ∀ {P' : Q($prop)}, Hyps bi P' → (B : Q($prop)) → ProofModeM Q($P' ⊢ $B)) :
@@ -108,7 +112,8 @@ private def iIntroCoreForallIntro {u} {prop : Q(Type u)} {bi : Q(BI $prop)}
     return q(from_forall_intro (Q := $Q) $pf)
 
 /-- Return `true` if there is a premise to introduce using `.allwand` (`**`). -/
-private def iIntroCoreAllWandCheck {u} {prop : Q(Type u)} {bi : Q(BI $prop)}
+private def iIntroCoreAllWandCheck {w u} {si : Q(Type w)} {sidx : Q(SIdx $si)} {prop : Q(Type u)}
+    {bi : Q(BI (SI := $si) $prop)}
     (P Q : Q($prop)) : ProofModeM Bool := do
   let A1 ← mkFreshExprMVarQ q($prop)
   let A2 ← mkFreshExprMVarQ q($prop)
@@ -130,9 +135,11 @@ The type of the current goal is given by `Q`.
 This function returns the proof of `P ⊢ Q` to be assigned. The new context is included in the
 `goals` directly by the tactic.
 -/
-partial def iIntroCore {u} {prop : Q(Type u)} {bi : Q(BI $prop)}
+partial def iIntroCore {w u} {si : Q(Type w)} {sidx : Q(SIdx $si)} {prop : Q(Type u)}
+    {bi : Q(BI (SI := $si) $prop)}
     {P} (hyps : Hyps bi P) (Q : Q($prop)) (pats : List (Syntax × IntroPat))
-    (k : ∀ {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e : Q($prop)},
+    (k : ∀ {w u} {si : Q(Type w)} {_sidx : Q(SIdx $si)} {prop : Q(Type u)}
+      {bi : Q(BI (SI := $si) $prop)} {e : Q($prop)},
       Hyps bi e → (goal: Q($prop)) → ProofModeM Q($e ⊢ $goal) := addBIGoal) :
     ProofModeM (Q($P ⊢ $Q)) := do
   match pats with

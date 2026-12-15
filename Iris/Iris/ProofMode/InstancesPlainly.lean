@@ -15,6 +15,9 @@ public import Iris.Std.TC
 namespace Iris.ProofMode
 open Iris.BI Iris.Std
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 /-! ### FromAssumption -/
 
 @[rocq_alias from_assumption_plainly_l_true]

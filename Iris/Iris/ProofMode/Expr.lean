@@ -16,6 +16,10 @@ namespace Iris.ProofMode
 open Iris.BI Iris.Std
 open Lean Lean.Expr Lean.Meta Qq
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+variable {w : Level} {si : Q(Type w)} {sidx : Q(SIdx $si)}
+
 @[expose, match_pattern] def nameAnnotation := `name
 @[expose, match_pattern] def ivarAnnotation := `ivar
 
@@ -127,7 +131,7 @@ See https://leanprover.zulipchat.com/#narrow/channel/490604-iris-lean/topic/What
 
 This means that the ivar correctly caches whether it refers to a persistent hypothesis or not.
 -/
-inductive Hyps {prop : Q(Type u)} (bi : Q(BI $prop)) : (e : Q($prop)) → Type where
+inductive Hyps {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) : (e : Q($prop)) → Type where
   | emp (_ : $e =Q emp) : Hyps bi e
   | sep (tm elhs erhs : Q($prop)) (_ : $e =Q iprop($elhs ∗ $erhs))
         (lhs : Hyps bi elhs) (rhs : Hyps bi erhs) : Hyps bi e
@@ -137,29 +141,30 @@ deriving Repr
 
 instance : Inhabited (Hyps bi s) := ⟨.emp ⟨⟩⟩
 
-def Hyps.tm : @Hyps _ prop bi s → Q($prop)
+def Hyps.tm {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {s : Q($prop)} : Hyps bi s → Q($prop)
   | .emp _ => s
   | .sep tm .. | .hyp tm .. => tm
 
-def Hyps.mkEmp {prop : Q(Type u)} (bi : Q(BI $prop)) (e := q(BI.emp : $prop)) : Hyps bi e :=
+def Hyps.mkEmp {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (e := q(BI.emp : $prop)) :
+    Hyps bi e :=
   .emp ⟨⟩
 
-def Hyps.mkSep {prop : Q(Type u)} {bi : Q(BI $prop)} {elhs erhs}
+def Hyps.mkSep {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {elhs erhs}
     (lhs : Hyps bi elhs) (rhs : Hyps bi erhs) (e := q(BI.sep $elhs $erhs)) : Hyps bi e :=
   .sep q(BI.sep $(lhs.tm) $(rhs.tm) : $prop) elhs erhs ⟨⟩ lhs rhs
 
-def mkIntuitionisticIf {prop : Q(Type u)} (_bi : Q(BI $prop))
+def mkIntuitionisticIf {prop : Q(Type u)} (_bi : Q(BI (SI := $si) $prop))
     (p : Q(Bool)) (e : Q($prop)) : {A : Q($prop) // $A =Q iprop(□?$p $e)} :=
   match matchBool p with
   | .inl _ => ⟨q(iprop(□ $e)), ⟨⟩⟩
   | .inr _ => ⟨e, ⟨⟩⟩
 
-def Hyps.mkHyp {prop : Q(Type u)} (bi : Q(BI $prop))
+def Hyps.mkHyp {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop))
     (name : Name) (ivar : IVarId) (p : Q(Bool)) (ty : Q($prop)) (e := q(iprop(□?$p $ty))) :
     Hyps bi e :=
   .hyp (mkIntuitionisticIf bi p (mkNameAnnotation name ivar ty)) name ivar p ty ⟨⟩
 
-def Hyps.add {prop : Q(Type u)} (bi : Q(BI $prop))
+def Hyps.add {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop))
     (name : Name) (ivar : IVarId) (p : Q(Bool)) (ty : Q($prop)) {e} (h : Hyps bi e)
     : (e' : Q($prop)) × Hyps bi e' × Q(iprop($e ∗ □?$p $ty ⊣⊢ $e')) :=
   match h with
@@ -167,7 +172,7 @@ def Hyps.add {prop : Q(Type u)} (bi : Q(BI $prop))
   | .emp _ => ⟨_, .mkHyp bi name ivar p ty, q(emp_sep)⟩
   | _ => ⟨_, .mkSep h (.mkHyp bi name ivar p ty), q(.rfl)⟩
 
-partial def parseHyps? {prop : Q(Type u)} (bi : Q(BI $prop)) (expr : Expr) :
+partial def parseHyps? {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (expr : Expr) :
     Option ((s : Q($prop)) × Hyps bi s) := do
   if let some #[_, _, P, Q] := appM? expr ``sep then
     let ⟨elhs, lhs⟩ ← parseHyps? bi P
@@ -182,13 +187,13 @@ partial def parseHyps? {prop : Q(Type u)} (bi : Q(BI $prop)) (expr : Expr) :
     let (name, ivar, ty) ← parseName? expr
     some ⟨ty, .hyp expr name ⟨ivar, false⟩ q(false) ty ⟨⟩⟩
 
-partial def Hyps.find? {u prop bi} (name : Name) :
-    ∀ {s}, @Hyps u prop bi s → Option (IVarId × Q($prop))
+partial def Hyps.find? {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} (name : Name) :
+    ∀ {s}, Hyps bi s → Option (IVarId × Q($prop))
   | _, .emp _ => none
   | _, .hyp _ name' ivar _ ty _ => if name == name' then (ivar, ty) else none
   | _, .sep _ _ _ _ lhs rhs => rhs.find? name <|> lhs.find? name
 
-partial def Hyps.findM? [Monad m] {prop : Q(Type u)} {bi : Q(BI $prop)}
+partial def Hyps.findM? [Monad m] {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     (p : Name → IVarId → Q(Bool) → Q($prop) → m Bool) :
     ∀ {e}, Hyps bi e → m (Option (Name × IVarId × Q(Bool) × Q($prop)))
   | _, .emp _ => return none
@@ -202,13 +207,14 @@ partial def Hyps.findM? [Monad m] {prop : Q(Type u)} {bi : Q(BI $prop)}
     | some res => return some res
     | none => lhs.findM? p
 
-partial def Hyps.getDecl? {u prop bi} (ivar : IVarId) {s} :
-    @Hyps u prop bi s → Option (Name × IVarId × Q(Bool) × Q($prop))
+partial def Hyps.getDecl? {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} (ivar : IVarId) {s} :
+    Hyps bi s → Option (Name × IVarId × Q(Bool) × Q($prop))
   | .emp _ => none
   | .hyp _ name ivar' p ty _ => if ivar == ivar' then (name, ivar, p, ty) else none
   | .sep _ _ _ _ lhs rhs => rhs.getDecl? ivar <|> lhs.getDecl? ivar
 
-def Hyps.getUserName? {u prop bi} (ivar : IVarId) (h : @Hyps u prop bi s) : Option Name :=
+def Hyps.getUserName? {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {s} (ivar : IVarId)
+    (h : Hyps bi s) : Option Name :=
   h.getDecl? ivar |>.map (·.1)
 
 /-- Indicates whether hypotheses should be in the same order as in the context or in reverse. -/
@@ -216,11 +222,11 @@ inductive HypsOrder where
   | topToBottom
   | bottomToTop
 
-partial def Hyps.spatialIVarIds {u prop bi} {s} (hyps : @Hyps u prop bi s) (le : HypsOrder) :
-    List IVarId :=
+partial def Hyps.spatialIVarIds {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {s}
+    (hyps : Hyps bi s) (le : HypsOrder) : List IVarId :=
   spatialIVarIdsAux hyps le []
 where
-  spatialIVarIdsAux : ∀ {s}, @Hyps u prop bi s → HypsOrder → List IVarId → List IVarId
+  spatialIVarIdsAux : ∀ {s}, Hyps bi s → HypsOrder → List IVarId → List IVarId
   | _, .emp _, _, acc => acc
   | _, .hyp _ _ ivar p _ _, _, acc => if isTrue p then acc else ivar :: acc
   | _, .sep _ _ _ _ lhs rhs, .topToBottom, acc =>
@@ -228,11 +234,11 @@ where
   | _, .sep _ _ _ _ lhs rhs, .bottomToTop, acc =>
     spatialIVarIdsAux rhs .bottomToTop (spatialIVarIdsAux lhs .bottomToTop acc)
 
-partial def Hyps.intuitionisticIVarIds {u prop bi} {s} (hyps : @Hyps u prop bi s)
-    (le : HypsOrder) : List IVarId :=
+partial def Hyps.intuitionisticIVarIds {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {s}
+    (hyps : Hyps bi s) (le : HypsOrder) : List IVarId :=
   intuitionisticIVarIdsAux hyps le []
 where
-  intuitionisticIVarIdsAux : ∀ {s}, @Hyps u prop bi s → HypsOrder → List IVarId → List IVarId
+  intuitionisticIVarIdsAux : ∀ {s}, Hyps bi s → HypsOrder → List IVarId → List IVarId
   | _, .emp _, _, acc => acc
   | _, .hyp _ _ ivar p _ _, _, acc => if isTrue p then ivar :: acc else acc
   | _, .sep _ _ _ _ lhs rhs, .topToBottom, acc =>
@@ -244,13 +250,13 @@ where
   Given any hypotheses `hyps` representing `e`, filter in all spatial hypotheses
   and prove that `e` implies the set of spatial hypotheses.
 -/
-def Hyps.buildAccuProof {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
+def Hyps.buildAccuProof {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e}
     (hyps : Hyps bi e) : (spatialProps : Q($prop)) × Q($e ⊢ $spatialProps) :=
   let ⟨spatialProps, pf⟩ := buildAccuProofAux hyps (e' := q(iprop(emp))) q(iprop(emp)) q(.rfl)
   let pf : Q($e ⊢ $spatialProps) := q(sep_emp.mpr.trans $pf)
   ⟨spatialProps, pf⟩
   where
-    buildAccuProofAux {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e e' : Q($prop)}
+    buildAccuProofAux {u} {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e e' : Q($prop)}
       (hyps : Hyps bi e) (spatialProps : Q($prop)) (pf : Q($e' ⊢ $spatialProps)) :
       (newSpatialProps : Q($prop)) × Q($e ∗ $e' ⊢ $newSpatialProps) :=
     match hyps with
@@ -269,7 +275,7 @@ def Hyps.buildAccuProof {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
       let ⟨spatialPropsLR, pfLR⟩ := buildAccuProofAux lhs spatialPropsR pfR
       ⟨q($spatialPropsLR), q(sep_assoc.mp.trans $pfLR)⟩
 
-variable (oldIVar : IVarId) (new : Name) {prop : Q(Type u)} {bi : Q(BI $prop)} in
+variable (oldIVar : IVarId) (new : Name) {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} in
 def Hyps.rename : ∀ {e}, Hyps bi e → Option (Hyps bi e)
   | _, .emp _ => none
   | _, .sep _ _ _ _ lhs rhs =>
@@ -281,8 +287,8 @@ def Hyps.rename : ∀ {e}, Hyps bi e → Option (Hyps bi e)
   | _, .hyp _ _ ivar p ty _ =>
     if oldIVar == ivar then some (Hyps.mkHyp bi new ivar p ty _) else none
 
-def Hyps.select (ty : Expr) :
-    ∀ {s}, @Hyps u prop bi s → MetaM (IVarId × Q(Bool) × Q($prop))
+def Hyps.select {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} (ty : Expr) :
+    ∀ {s}, Hyps bi s → MetaM (IVarId × Q(Bool) × Q($prop))
   | _, .emp _ => failure
   | _, .hyp _ _ ivar p ty' _ => do
     let .true ← isDefEq ty ty' | failure
@@ -314,14 +320,14 @@ theorem split_ss [BI PROP] {P Q P1 P2 Q1 Q2 : PROP}
     (h1 : P ⊣⊢ P1 ∗ P2) (h2 : Q ⊣⊢ Q1 ∗ Q2) : P ∗ Q ⊣⊢ (P1 ∗ Q1) ∗ (P2 ∗ Q2) :=
   (sep_congr h1 h2).trans sep_sep_sep_comm
 
-inductive SplitResult {prop : Q(Type u)} (bi : Q(BI $prop)) (e : Q($prop)) where
+inductive SplitResult {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (e : Q($prop)) where
   | emp (_ : $e =Q BI.emp)
   | left
   | right
   | split {elhs erhs : Q($prop)} (lhs : Hyps bi elhs) (rhs : Hyps bi erhs)
           (pf : Q($e ⊣⊢ $elhs ∗ $erhs))
 
-variable {prop : Q(Type u)} (bi : Q(BI $prop)) (toRight : Name → IVarId → Bool) in
+variable {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (toRight : Name → IVarId → Bool) in
 def Hyps.splitCore : ∀ {e}, Hyps bi e → SplitResult bi e
   | _, .emp _ => .emp ⟨⟩
   | ehyp, h@(.hyp _ name ivar b ty _) =>
@@ -346,7 +352,7 @@ def Hyps.splitCore : ∀ {e}, Hyps bi e → SplitResult bi e
     | .split l1 l2 lpf, .right => .split l1 (l2.mkSep rhs) q(split_sr $lpf)
     | .split l1 l2 lpf, .split r1 r2 rpf => .split (l1.mkSep r1) (l2.mkSep r2) q(split_ss $lpf $rpf)
 
-def Hyps.split {prop : Q(Type u)} (bi : Q(BI $prop)) (toRight : Name → IVarId → Bool)
+def Hyps.split {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (toRight : Name → IVarId → Bool)
     {e} (hyps : Hyps bi e) :
     (elhs erhs : Q($prop)) × Hyps bi elhs × Hyps bi erhs × Q($e ⊣⊢ $elhs ∗ $erhs) :=
   match hyps.splitCore bi toRight with
@@ -360,7 +366,7 @@ def Hyps.split {prop : Q(Type u)} (bi : Q(BI $prop)) (toRight : Name → IVarId 
   and another with all intuitionistic hypotheses representing `eI`.
   A proof of `eI ⊢ □ eI` asserts that `eI` is indeed intuitionistic.
 -/
-def Hyps.splitIntuitionisticSpatial {prop : Q(Type u)} {bi : Q(BI $prop)} :
+def Hyps.splitIntuitionisticSpatial {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} :
     ∀ {e : Q($prop)}, Hyps bi e →
       (eI : Q($prop)) × (eS : Q($prop)) × Q($e ⊣⊢ $eI ∗ $eS) × Q($eI ⊢ □ $eI)
   | _, .emp _ =>
@@ -397,13 +403,14 @@ end split
 
 section remove
 
-structure RemoveHyp {prop : Q(Type u)} (bi : Q(BI $prop)) (e : Q($prop)) where
+structure RemoveHyp {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (e : Q($prop)) where
   (e' : Q($prop)) (hyps' : Hyps bi e') (out out' : Q($prop)) (p : Q(Bool))
   (eq : $out =Q iprop(□?$p $out'))
   (pf : Q($e ⊣⊢ $e' ∗ $out))
   deriving Inhabited
 
-inductive RemoveHypCore {prop : Q(Type u)} (bi : Q(BI $prop)) (e : Q($prop)) (α : Type) where
+inductive RemoveHypCore {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (e : Q($prop))
+    (α : Type) where
   | none
   | one (a : α) (out' : Q($prop)) (p : Q(Bool)) (eq : $e =Q iprop(□?$p $out'))
   | main (a : α) (_ : RemoveHyp bi e)
@@ -416,7 +423,7 @@ theorem remove_right [BI PROP] {P Q Q' R : PROP} (h : Q ⊣⊢ Q' ∗ R) :
     P ∗ Q ⊣⊢ (P ∗ Q') ∗ R :=
   (sep_congr_right h).trans sep_assoc.symm
 
-variable [Monad m] {prop : Q(Type u)} (bi : Q(BI $prop)) (rp : Bool)
+variable [Monad m] {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop)) (rp : Bool)
   (check : Name → IVarId → Q(Bool) → Q($prop) → m (Option α)) in
 /-- If `rp` is true, the hyp will be removed even if it is in the intuitionistic context. -/
 def Hyps.removeCore : ∀ {e}, Hyps bi e → m (RemoveHypCore bi e α)
@@ -445,7 +452,7 @@ def Hyps.removeCore : ∀ {e}, Hyps bi e → m (RemoveHypCore bi e α)
         return .main a ⟨_, hyps', out, out', p, h, q(remove_left $pf)⟩
       | .none => pure .none
 
-def Hyps.removeG [Monad m] {prop : Q(Type u)} {bi : Q(BI $prop)} {e : Q($prop)}
+def Hyps.removeG [Monad m] {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e : Q($prop)}
     (rp : Bool) (hyps : Hyps bi e)
     (check : Name → IVarId → Q(Bool) → Q($prop) → m (Option α)) :
     m (Option (α × RemoveHyp bi e)) := do
@@ -454,7 +461,7 @@ def Hyps.removeG [Monad m] {prop : Q(Type u)} {bi : Q(BI $prop)} {e : Q($prop)}
   | .one a out' p h => return some ⟨a, _, .mkEmp bi, e, out', p, h, q(emp_sep_rev)⟩
   | .main a res => return some (a, res)
 
-def Hyps.remove {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
+def Hyps.remove {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e}
     (rp : Bool) (hyps : Hyps bi e) (ivar : IVarId) : RemoveHyp bi e :=
   match Id.run (hyps.removeG rp fun _ ivar' _ _ => if ivar == ivar' then some () else none) with
   | some (_, r) => r
@@ -530,8 +537,8 @@ theorem replace_finish {PROP} [BI PROP] {e e' : PROP}
       _ ⊢ e' ∗ emp := h _
       _ ⊢ e' := sep_emp.1
 
-variable [Monad m] [MonadLiftT MetaM m] {prop : Q(Type u)} (bi : Q(BI $prop)) (e0 : Q($prop))
-  (ivar : IVarId)
+variable [Monad m] [MonadLiftT MetaM m] {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop))
+  (e0 : Q($prop)) (ivar : IVarId)
   (repl : Name → Q(Bool) → (ty : Q($prop)) →
           m ((ty' : Q($prop)) × Q($e0 ⊢ <pers> ($ty -∗ $ty')))) in
 def Hyps.replaceCore : ∀ {e}, Hyps bi e →
@@ -550,7 +557,7 @@ def Hyps.replaceCore : ∀ {e}, Hyps bi e →
     return none
 
 variable [Monad m] [MonadLiftT MetaM m] {prop : Q(Type u)}
-  {bi : Q(BI $prop)} {e : Q($prop)} (hyps : Hyps bi e) (ivar : IVarId)
+  {bi : Q(BI (SI := $si) $prop)} {e : Q($prop)} (hyps : Hyps bi e) (ivar : IVarId)
   (repl : Name → Q(Bool) → (ty : Q($prop)) → m ((ty' : Q($prop)) × Q($e ⊢ <pers> ($ty -∗ $ty')))) in
 def Hyps.replace : m (Option ((e' : Q($prop)) × Hyps bi e' × Q($e ⊢ $e'))) := do
   let some ⟨_, hyps', pf⟩ ← hyps.replaceCore bi e ivar repl | return none
@@ -560,7 +567,7 @@ end replace
 
 section dependency
 
-partial def Hyps.findDependencyOnFVar {prop : Q(Type u)} {bi : Q(BI $prop)}
+partial def Hyps.findDependencyOnFVar {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     (fvarId : FVarId) : ∀ {e}, Hyps bi e → Option (Name × IVarId × Q(Bool) × Q($prop))
   | _, .emp _ => none
   | _, .sep _ _ _ _ lhs rhs =>
@@ -571,7 +578,7 @@ partial def Hyps.findDependencyOnFVar {prop : Q(Type u)} {bi : Q(BI $prop)}
 
 /-- Check that removing the Lean local `fvarId` leaves no dangling dependencies in the
 proofmode context, an optional goal, or remaining Lean locals not accepted by `allowedDep`. -/
-def Hyps.checkRemovableFVar {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
+def Hyps.checkRemovableFVar {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e}
     (hyps : Hyps bi e) (tac : String) (fvarId : FVarId)
     (goal? : Option Expr := none) (allowedDep : FVarId → Bool := fun _ => false) :
     MetaM LocalDecl := do
@@ -595,25 +602,48 @@ end hyps
 /-- This is the same as `Entails`, but it takes a `BI` instead.
 This constant is used to detect iris proof goals. -/
 @[expose]
-def Entails' [BI PROP] : PROP → PROP → Prop := Entails
+def Entails'.{w, u} {SI : Type w} [SIdx SI] {PROP : Type u} [BI PROP] : PROP → PROP → Prop :=
+  Entails
 
 structure IrisGoal where
   u : Level
+  w : Level
+  si : Q(Type w)
+  sidx : Q(SIdx $si)
   prop : Q(Type u)
-  bi : Q(BI $prop)
+  bi : Q(BI (SI := $si) $prop)
   e : Q($prop)
   hyps : Hyps bi e
   goal : Q($prop)
 
-def isIrisGoal (expr : Expr) : Bool := isAppOfArity expr ``Entails' 4
+/-- The step index, carrier and `BI` instance arguments of a proof mode class. -/
+structure BIArgs where
+  u : Level
+  w : Level
+  si : Q(Type w)
+  sidx : Q(SIdx $si)
+  prop : Q(Type u)
+  bi : Q(BI (SI := $si) $prop)
+
+/-- Build `BIArgs` from the arguments of a class application. -/
+def BIArgs.of? (si sidx prop bi : Expr) : MetaM (Option BIArgs) := do
+  let some w := (← instantiateLevelMVars (← getLevel si)).dec | return none
+  let some u := (← instantiateLevelMVars (← getLevel prop)).dec | return none
+  return some { u, w, si, sidx, prop, bi }
+
+/-- `mkAppOptM` with every argument given. -/
+def mkAppAllM (c : Name) (args : Array Expr) : MetaM Expr :=
+  mkAppOptM c (args.map some)
+
+def isIrisGoal (expr : Expr) : Bool := isAppOfArity expr ``Entails' 6
 
 def parseIrisGoal? (expr : Expr) : Option IrisGoal := do
   -- remove top-level metadata when matching on the goal
   let expr := expr.consumeMData
-  let some #[prop, bi, P, goal] := expr.appM? ``Entails' | none
-  let u := expr.getAppFn.constLevels![0]!
+  let some #[si, sidx, prop, bi, P, goal] := expr.appM? ``Entails' | none
+  let [w, u] := expr.getAppFn.constLevels! | none
   let ⟨e, hyps⟩ ← parseHyps? bi P
-  some { u, prop, bi, e, hyps, goal }
+  some { u, w, si, sidx, prop, bi, e, hyps, goal }
 
 /--
   Parse an Iris entailment (`Entails` rather than `Entails'`).
@@ -656,14 +686,15 @@ def addHypInfo (stx : Syntax) (name : Name) (ivar : IVarId) (prop : Q(Type u)) (
 
 /-- Hyps.findWithInfo should be used on names obtained from the syntax of a tactic to
 highlight them correctly. -/
-def Hyps.findWithInfo {u prop bi} (hyps : @Hyps u prop bi s) (name : Ident) : MetaM IVarId := do
+def Hyps.findWithInfo {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {s}
+    (hyps : Hyps bi s) (name : Ident) : MetaM IVarId := do
   let some (ivar, ty) := hyps.find? name.getId | throwError "unknown hypothesis {name}"
   addHypInfo name name.getId ivar prop ty
   pure (ivar)
 
 /-- Hyps.addWithInfo should be used by tactics that introduce a hypothesis based on the name
 given by the user. -/
-def Hyps.addWithInfo {prop : Q(Type u)} (bi : Q(BI $prop))
+def Hyps.addWithInfo {prop : Q(Type u)} (bi : Q(BI (SI := $si) $prop))
     (name : TSyntax ``binderIdent) (p : Q(Bool)) (ty : Q($prop)) {e} (h : Hyps bi e)
     : MetaM (IVarId × (e' : Q($prop)) × Hyps bi e' × Q(iprop($e ∗ □?$p $ty ⊣⊢ $e'))) := do
   let ivar' ← mkFreshIVarId (isTrue p)
@@ -677,7 +708,7 @@ def Hyps.addWithInfo {prop : Q(Type u)} (bi : Q(BI $prop))
   intuitionistic context, return the proof of `e ⊢ □ e`. Return `none` if
   `hyps` contains hypotheses in the spatial context.
 -/
-def Hyps.buildIntuitionisticProof {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
+def Hyps.buildIntuitionisticProof {u} {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e}
     (hyps : Hyps bi e) : Option Q($e ⊢ □ $e) :=
   match hyps with
   | .emp _ => some q(intuitionistically_emp.mpr)

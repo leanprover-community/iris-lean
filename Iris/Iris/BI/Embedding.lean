@@ -21,10 +21,11 @@ public import Iris.Algebra.Monoid
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris.BI
 open Iris Iris.Std OFE Iris.Algebra Iris.Algebra.BigOpL Iris.Algebra.BigOpM
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 /-! ## The `Embed` operation `⎡·⎤` -/
 
@@ -323,13 +324,15 @@ theorem embed_except_0 [BiEmbedLater PROP1 PROP2] (P : PROP1) :
   (embed_or _ P).trans
     (or_congr ((BiEmbedLater.embed_later _).trans (later_congr (embed_pure False))) .rfl)
 
+theorem embed_only0 [BiEmbedLater PROP1 PROP2] (P : PROP1) :
+    ⎡<only0> P⎤ ⊣⊢ <only0> ⎡P⎤ :=
+  (embed_impl _ P).trans
+    (imp_congr ((BiEmbedLater.embed_later _).trans (later_congr (embed_pure False))) .rfl)
+
 @[rocq_alias embed_timeless]
 instance embed_timeless [BiEmbedLater PROP1 PROP2] (P : PROP1) [Timeless P] :
     Timeless (embed P : PROP2) where
-  timeless := calc
-    _ ⊢ ⎡▷ P⎤ := (BiEmbedLater.embed_later P).mpr
-    _ ⊢ ⎡◇ P⎤ := embed_mono Timeless.timeless
-    _ ⊢ ◇ ⎡P⎤ := (embed_except_0 P).mp
+  timeless := (embed_only0 P).mpr.trans (embed_mono Timeless.timeless)
 
 /-! ### Monoid homomorphisms -/
 
@@ -543,7 +546,7 @@ def embedBiEmbed : BiEmbed PA PC :=
 /-- `BiEmbedEmp` transfers along composition. -/
 @[rocq_alias embed_embed_emp]
 theorem embed_embed_emp [BiEmbedEmp PA PB] [BiEmbedEmp PB PC] :
-    @BiEmbedEmp PA PC _ _ (embedBiEmbed PB) :=
+    @BiEmbedEmp _ _ PA PC _ _ (embedBiEmbed PB) :=
   letI : BiEmbed PA PC := embedBiEmbed PB
   { embed_emp_1 := (embed_mono (PROP1 := PB) (PROP2 := PC)
       (BiEmbedEmp.embed_emp_1 (PROP1 := PA) (PROP2 := PB))).trans
@@ -552,7 +555,7 @@ theorem embed_embed_emp [BiEmbedEmp PA PB] [BiEmbedEmp PB PC] :
 /-- `BiEmbedLater` transfers along composition. -/
 @[rocq_alias embed_embed_later]
 theorem embed_embed_later [BiEmbedLater PA PB] [BiEmbedLater PB PC] :
-    @BiEmbedLater PA PC _ _ (embedBiEmbed PB) :=
+    @BiEmbedLater _ _ PA PC _ _ (embedBiEmbed PB) :=
   letI : BiEmbed PA PC := embedBiEmbed PB
   { embed_later := fun P => (embed_congr (PROP1 := PB) (PROP2 := PC)
       (BiEmbedLater.embed_later (PROP1 := PA) (PROP2 := PB) P)).trans
@@ -562,7 +565,7 @@ theorem embed_embed_later [BiEmbedLater PA PB] [BiEmbedLater PB PC] :
 @[rocq_alias embed_embed_bupd]
 theorem embed_embed_bupd [BIUpdate PA] [BIUpdate PB] [BIUpdate PC]
     [BiEmbedBUpd PA PB] [BiEmbedBUpd PB PC] :
-    @BiEmbedBUpd PA PC _ _ (embedBiEmbed PB) _ _ :=
+    @BiEmbedBUpd _ _ PA PC _ _ (embedBiEmbed PB) _ _ :=
   letI : BiEmbed PA PC := embedBiEmbed PB
   { embed_bupd := fun P => (embed_congr (PROP1 := PB) (PROP2 := PC)
       (BiEmbedBUpd.embed_bupd (PROP1 := PA) (PROP2 := PB) P)).trans
@@ -572,7 +575,7 @@ theorem embed_embed_bupd [BIUpdate PA] [BIUpdate PB] [BIUpdate PC]
 @[rocq_alias embed_embed_fupd]
 theorem embed_embed_fupd [BIFUpdate PA] [BIFUpdate PB] [BIFUpdate PC]
     [BiEmbedFUpd PA PB] [BiEmbedFUpd PB PC] :
-    @BiEmbedFUpd PA PC _ _ (embedBiEmbed PB) _ _ :=
+    @BiEmbedFUpd _ _ PA PC _ _ (embedBiEmbed PB) _ _ :=
   letI : BiEmbed PA PC := embedBiEmbed PB
   { embed_fupd := fun E1 E2 P => (embed_congr (PROP1 := PB) (PROP2 := PC)
       (BiEmbedFUpd.embed_fupd (PROP1 := PA) (PROP2 := PB) E1 E2 P)).trans
@@ -588,7 +591,7 @@ variable {QA QB QC : Type _} [Sbi QA] [Sbi QB] [Sbi QC]
 local bi QC
 
 @[rocq_alias embed_embed_sbi]
-theorem embed_embed_sbi : @BiEmbedSbi QA QC _ _ (embedBiEmbed QB) _ _ :=
+theorem embed_embed_sbi : @BiEmbedSbi _ _ QA QC _ _ (embedBiEmbed QB) _ _ :=
   letI : BiEmbed QA QC := embedBiEmbed QB
   { embed_siEmpValid := fun P =>
       (BiEmbedSbi.embed_siEmpValid (PROP1 := QB) (PROP2 := QC) (embed (A := QA) (B := QB) P)).trans

@@ -9,6 +9,9 @@ public import Iris.BI.Updates
 
 open Iris
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 variable [BI PROP] [BUpd PROP] [FUpd PROP] (P Q : PROP) (E₁ E₂ : CoPset)
 
 /-- info: iprop(P ==∗ Q) : PROP -/

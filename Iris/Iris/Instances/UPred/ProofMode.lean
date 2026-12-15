@@ -10,11 +10,12 @@ public import Iris.ProofMode.Classes
 
 @[expose] public section
 
-local stepindex Nat
-
 open Iris BI ORA ProofMode Std
 
 namespace UPred
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 variable [UORA M]
 

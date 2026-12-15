@@ -11,6 +11,9 @@ public import IrisITree.Effects
 public import IrisITree.HeapLang.Semantics
 
 @[expose] public section
+
+local stepindex Nat
+
 namespace IrisITree
 
 open Iris Iris.HeapLang ITree ITree.Effects

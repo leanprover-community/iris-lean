@@ -10,10 +10,11 @@ public import Iris.ProofMode.Classes
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris.ProofMode
 open Iris
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 section cmra
 open ORA

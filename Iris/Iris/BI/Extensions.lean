@@ -10,9 +10,10 @@ public import Iris.BI.BI
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris.BI
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 /-- Require that a separation logic with the carrier type `PROP` is an affine separation logic. -/
 @[rocq_alias BiAffine]

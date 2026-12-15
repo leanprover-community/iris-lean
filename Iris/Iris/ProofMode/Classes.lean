@@ -10,10 +10,11 @@ public import Iris.ProofMode.Modalities
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris.ProofMode
 open Iris.BI Iris.Std
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 /--
 [PMError] is used as precondition on "failing" instances of typeclasses that
@@ -38,8 +39,9 @@ end
 
 @[ipm_class, rocq_alias AsEmpValid]
 class AsEmpValid (d : AsEmpValid.Direction) (φ : Prop) io
+    {SI : semiOutParamIPM io (Type _)} [semiOutParamIPM io (SIdx SI)]
     (PROP : semiOutParamIPM io (Type _))
-    (bi : semiOutParamIPM io (BI PROP))
+    (bi : semiOutParamIPM io (BI (SI := SI) PROP))
     (P : outParam PROP) where
   as_emp_valid : (d = .into → φ → ⊢ P) ∧ (d = .from → (⊢ P) → φ)
 
@@ -55,8 +57,9 @@ theorem asEmpValid_2 {PROP} [bi : BI PROP] {P : PROP} (φ : Prop) {io}
 
 @[ipm_class, rocq_alias AsEmpValid0]
 class AsEmpValid0 (d : AsEmpValid.Direction) (φ : Prop) (io : InOut)
+    {SI : semiOutParamIPM io (Type _)} [semiOutParamIPM io (SIdx SI)]
     (PROP : semiOutParamIPM io (Type _))
-    (bi : semiOutParamIPM io (BI PROP))
+    (bi : semiOutParamIPM io (BI (SI := SI) PROP))
     ioP (P : semiOutParamIPM ioP PROP) where
   as_emp_valid_0 : AsEmpValid d φ io PROP bi P
 

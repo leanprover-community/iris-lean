@@ -9,12 +9,13 @@ public import Iris.BI.Lib.Fixpoint
 
 @[expose] public section
 
-local stepindex Nat
-
 /-!  # Logical Relation Closures -/
 
 namespace Iris
 open Iris.Std BI OFE
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 @[rocq_alias bi_rtc_pre]
 def biRtcPre [Sbi PROP] [OFE A] (R : A → A → PROP) (x₂ : A) (rec : A → PROP) (x₁ : A) : PROP :=
@@ -331,7 +332,7 @@ instance bi_tc_affine [∀ x y, Affine (R x y)] (x y : A) :
 @[rocq_alias bi_tc_absorbing]
 instance bi_tc_absorbing [∀ x y, Absorbing (R x y)] (x y : A) :
     Absorbing (biTc R x y) :=
-    @least_fixpoint_absorbing PROP A _ _ (biTcPre R y) inferInstance
+    @least_fixpoint_absorbing PROP A _ _ _ _ (biTcPre R y) inferInstance
       (fun _ _ _ => by unfold biTcPre; infer_instance) x
 
 @[rocq_alias bi_tc_persistent]

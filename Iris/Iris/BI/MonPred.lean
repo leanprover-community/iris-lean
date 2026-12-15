@@ -390,6 +390,12 @@ theorem dist_at {n : Nat} {P Q : MonPred I PROP} :
 #rocq_ignore monPred_equiv "Covered by equiv_at."
 #rocq_ignore monPred_equiv' "Covered by equiv_at."
 
+theorem MonPred.monPred_at_only0 (i : I.car) (P : MonPred I PROP) :
+    iprop(<only0> P).monPred_at i ⊣⊢ <only0> P.monPred_at i :=
+  ⟨(forall_elim i).trans (pure_imp_elim (Std.Refl.refl i : I.rel.le i i)),
+    forall_intro fun j => imp_intro <| pure_elim_right fun (hij : I.rel.le i j) =>
+      imp_mono_right (P.monPred_mono hij)⟩
+
 /-- BI instance on monotone predicates (Rocq `monPred_bi_mixin` + persistently/later
 mixins, packaged into `monPredI : bi`). -/
 @[rocq_alias monPredI]
@@ -479,15 +485,22 @@ instance : BI (MonPred I PROP) where
     subst hq
     exact (and_intro (pure_intro hΦ) BIBase.Entails.rfl).trans
       (MonPred.sExists_at_intro (q := iprop(⌜Φ q⌝ ∧ ▷ q)) i ⟨q, rfl⟩)
-  later_sep := ⟨entails_at.mpr fun i => later_sep.mp, entails_at.mpr fun i => later_sep.mpr⟩
+  later_false_sExists := fun {Φ} => entails_at.mpr fun i => by
+    refine (MonPred.monPred_at_only0 i _).mp.trans ?_
+    refine later_false_sExists.trans (exists_elim fun p => pure_elim_left fun ⟨q, hΦ, hq⟩ => ?_)
+    subst hq
+    exact (and_intro (pure_intro hΦ) (MonPred.monPred_at_only0 i q).mpr).trans
+      (MonPred.sExists_at_intro (q := iprop(⌜Φ q⌝ ∧ (▷ False → q))) i ⟨q, rfl⟩)
+  later_sep_1 := entails_at.mpr fun i => later_sep_1
+  later_sep_2 := entails_at.mpr fun i => later_sep_2
+  later_false_sep {P Q} := entails_at.mpr fun i =>
+    (MonPred.monPred_at_only0 i _).mp.trans <| later_false_sep.trans <|
+      sep_mono (MonPred.monPred_at_only0 i P).mpr (MonPred.monPred_at_only0 i Q).mpr
   later_persistently :=
     ⟨entails_at.mpr fun i => later_persistently.mp,
      entails_at.mpr fun i => later_persistently.mpr⟩
-  later_false_em {P} := entails_at.mpr fun i => by
-    refine later_false_em.trans (or_mono_right ?_)
-    refine forall_intro fun j => imp_intro ?_
-    refine pure_elim_right fun (hij : I.rel.le i j) => ?_
-    exact imp_mono_right (P.monPred_mono hij)
+  later_false_em {P} := entails_at.mpr fun i =>
+    later_false_em.trans (or_mono_right (MonPred.monPred_at_only0 i P).mpr)
 
 #rocq_ignore monPred_unseal "Rocq unsealing command."
 #rocq_ignore monPred_unseal_bi "Rocq unsealing command."
@@ -833,7 +846,7 @@ instance monPred_at_affine (P : MonPred I PROP) [Affine P] (i : I.car) :
 @[rocq_alias monPred_at_timeless]
 instance monPred_at_timeless (P : MonPred I PROP) [Timeless P] (i : I.car) :
     Timeless (P.monPred_at i) where
-  timeless := (entails_at.mp Timeless.timeless i).trans (monPred_at_except_0 i P).mp
+  timeless := (monPred_at_only0 i P).mpr.trans (entails_at.mp Timeless.timeless i)
 
 @[rocq_alias monPred_persistent]
 instance monPred_persistent (P : MonPred I PROP) [∀ i, Persistent (P.monPred_at i)] :
@@ -904,7 +917,8 @@ instance monPred_in_absorbing (i : I.car) :
 @[rocq_alias monPred_in_timeless]
 instance monPred_in_timeless (i : I.car) :
     Timeless (monPred_in i : MonPred I PROP) where
-  timeless := entails_at.mpr fun j => (pure_timeless (I.rel.le i j)).timeless
+  timeless := entails_at.mpr fun j =>
+    (monPred_at_only0 j _).mp.trans (pure_timeless (I.rel.le i j)).timeless
 
 /-! ### Objective predicates -/
 
@@ -1071,7 +1085,8 @@ def lc (n : Nat) : MonPred I PROP := MonPred.mk (fun _ => £ n) fun _ => .rfl
 instance monPred_bi_lc : BILaterCredits (MonPred I PROP) where
   lc := MonPred.lc
   lc_split := ⟨entails_at.mpr fun _ => lc_split.mp, entails_at.mpr fun _ => lc_split.mpr⟩
-  lc_timeless n := ⟨entails_at.mpr fun _ => (lc_timeless n).timeless⟩
+  lc_timeless n :=
+    ⟨entails_at.mpr fun _ => (monPred_at_only0 _ _).mp.trans (lc_timeless n).timeless⟩
   lc_0_persistent := ⟨entails_at.mpr fun _ => lc_0_persistent.persistent⟩
   lc_affine n := ⟨entails_at.mpr fun _ => (lc_affine n).affine⟩
 
@@ -1228,7 +1243,8 @@ instance monPred_objectively_persistent [BIPersistentlyForall PROP] (P : MonPred
 @[rocq_alias monPred_objectively_timeless]
 instance monPred_objectively_timeless (P : MonPred I PROP) [Timeless P] :
     Timeless iprop(<obj> P) where
-  timeless := entails_at.mpr fun _ => Timeless.timeless (P := iprop(∀ j, P.monPred_at j))
+  timeless := entails_at.mpr fun _ =>
+    (monPred_at_only0 _ _).mp.trans (Timeless.timeless (P := iprop(∀ j, P.monPred_at j)))
 
 /-! ### The `subjectively` modality -/
 
@@ -1322,7 +1338,8 @@ instance monPred_subjectively_persistent (P : MonPred I PROP) [Persistent P] :
 @[rocq_alias monPred_subjectively_timeless]
 instance monPred_subjectively_timeless (P : MonPred I PROP) [Timeless P] :
     Timeless iprop(<subj> P) where
-  timeless := entails_at.mpr fun _ => Timeless.timeless (P := iprop(∃ j, P.monPred_at j))
+  timeless := entails_at.mpr fun _ =>
+    (monPred_at_only0 _ _).mp.trans (Timeless.timeless (P := iprop(∃ j, P.monPred_at j)))
 
 @[rocq_alias monPred_subjectively_persistently]
 theorem monPred_subjectively_persistently [BIPersistentlyExist PROP] (P : MonPred I PROP) :
@@ -1414,20 +1431,20 @@ theorem monPred_at_hom {op₁ : MonPred I PROP → MonPred I PROP → MonPred I 
 
 @[rocq_alias monPred_at_monoid_and_homomorphism]
 instance monPred_at_monoid_and_homomorphism (i : I.car) :
-    MonoidHomomorphism (BIBase.and (PROP := MonPred I PROP)) (BIBase.and (PROP := PROP))
-      iprop(True) iprop(True) (· = ·) (fun P => P.monPred_at i) :=
+    MonoidHomomorphism (SI := Nat) (BIBase.and (PROP := MonPred I PROP))
+      (BIBase.and (PROP := PROP)) iprop(True) iprop(True) (· = ·) (fun P => P.monPred_at i) :=
   monPred_at_hom i rfl rfl
 
 @[rocq_alias monPred_at_monoid_or_homomorphism]
 instance monPred_at_monoid_or_homomorphism (i : I.car) :
-    MonoidHomomorphism (BIBase.or (PROP := MonPred I PROP)) (BIBase.or (PROP := PROP))
-      iprop(False) iprop(False) (· = ·) (fun P => P.monPred_at i) :=
+    MonoidHomomorphism (SI := Nat) (BIBase.or (PROP := MonPred I PROP))
+      (BIBase.or (PROP := PROP)) iprop(False) iprop(False) (· = ·) (fun P => P.monPred_at i) :=
   monPred_at_hom i rfl rfl
 
 @[rocq_alias monPred_at_monoid_sep_homomorphism]
 instance monPred_at_monoid_sep_homomorphism (i : I.car) :
-    MonoidHomomorphism (BIBase.sep (PROP := MonPred I PROP)) (BIBase.sep (PROP := PROP))
-      BIBase.emp BIBase.emp (· = ·) (fun P => P.monPred_at i) :=
+    MonoidHomomorphism (SI := Nat) (BIBase.sep (PROP := MonPred I PROP))
+      (BIBase.sep (PROP := PROP)) BIBase.emp BIBase.emp (· = ·) (fun P => P.monPred_at i) :=
   monPred_at_hom i rfl rfl
 
 @[rocq_alias monPred_at_big_sepL]
@@ -1489,16 +1506,16 @@ instance big_sepMS_objective {MS α : Type _} [LawfulFiniteMultiSet MS α]
 
 @[rocq_alias monPred_objectively_monoid_and_homomorphism]
 instance monPred_objectively_monoid_and_homomorphism :
-    MonoidHomomorphism (BIBase.and (PROP := MonPred I PROP)) BIBase.and iprop(True) iprop(True)
-      (· = ·) objectively :=
+    MonoidHomomorphism (SI := Nat) (BIBase.and (PROP := MonPred I PROP)) BIBase.and
+      iprop(True) iprop(True) (· = ·) objectively :=
   MonoidHomomorphism.ofEq monPred_objectively_ne
     (fun {x y} => (monPred_objectively_and x y).to_eq)
     (monPred_objectively_pure True).to_eq
 
 @[rocq_alias monPred_objectively_monoid_sep_entails_homomorphism]
 instance monPred_objectively_monoid_sep_entails_homomorphism :
-    MonoidHomomorphism (BIBase.sep (PROP := MonPred I PROP)) BIBase.sep BIBase.emp BIBase.emp
-      (flip Entails) objectively where
+    MonoidHomomorphism (SI := Nat) (BIBase.sep (PROP := MonPred I PROP)) BIBase.sep
+      BIBase.emp BIBase.emp (flip Entails) objectively where
   rel_refl {a} := show a ⊢ a from .rfl
   rel_trans {a b c} h1 h2 := .trans (show c ⊢ b from h2) (show b ⊢ a from h1)
   op_proper {a a' b b'} h1 h2 := sep_mono (show a' ⊢ a from h1) (show b' ⊢ b from h2)
@@ -1508,8 +1525,8 @@ instance monPred_objectively_monoid_sep_entails_homomorphism :
 
 @[rocq_alias monPred_objectively_monoid_sep_homomorphism]
 theorem monPred_objectively_monoid_sep_homomorphism {bot : I.car} [BiIndexBottom I bot] :
-    MonoidHomomorphism (BIBase.sep (PROP := MonPred I PROP)) BIBase.sep BIBase.emp BIBase.emp
-      (· = ·) objectively :=
+    MonoidHomomorphism (SI := Nat) (BIBase.sep (PROP := MonPred I PROP)) BIBase.sep
+      BIBase.emp BIBase.emp (· = ·) objectively :=
   MonoidHomomorphism.ofEq monPred_objectively_ne
     (fun {x y} => (monPred_objectively_sep (bot := bot) x y).to_eq)
     monPred_objectively_emp.to_eq

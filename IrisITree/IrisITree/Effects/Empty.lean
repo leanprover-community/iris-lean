@@ -11,6 +11,9 @@ public import ITree.Effects.Empty
 public import IrisITree.Core.Wpi
 
 public section
+
+local stepindex Nat
+
 namespace IrisITree
 
 open Iris BI ITree Effects

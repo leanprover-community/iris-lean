@@ -14,18 +14,15 @@ public import Iris.BI.Lib.BUpdPlain
 
 @[expose] public section
 
-local stepindex Nat
-
 section UPredInstance
 
 open Iris BI ORA
 
-namespace UPred
-
-section Generic
-
 variable {SI : Type _} [SIdx SI]
 local stepindex SI
+
+namespace UPred
+
 variable [UORA M]
 
 section bidefs
@@ -150,6 +147,10 @@ protected def later (P : UPred M) : UPred M where
 theorem later_zero {P : UPred M} {x : ValidAt M 0} : UPred.later P 0 x :=
   fun m hm => absurd hm (SIdx.not_lt_zero m)
 
+theorem eq_zero_of_later_false {n : SI} {x : ValidAt M n}
+    (h : UPred.later (UPred.pure False) n x) : n = 0 :=
+  Classical.byContradiction fun h0 => h 0 (SIdx.neq_0_lt_0.mp h0)
+
 theorem later_isSucc {P : UPred M} {n sn : SI} (h : IsSucc n sn) {x : ValidAt M sn} :
     UPred.later P sn x ↔ P n (x.le (SIdx.lt_le_incl h.1)) :=
   ⟨fun H => H n h.1, fun H _ hm => P.mono H .rfl (SIdx.isSucc_lt_r h hm)⟩
@@ -261,10 +262,6 @@ theorem uPred_entails_lim {cP cQ : Chain (UPred M)} (H : ∀ n, cP n ⊢ cQ n) :
   refine H _ _ Hv ?_
   exact uPred_holds_ne IsCOFE.conv_compl.symm SIdx.le_refl _ Hv.property HP
 
-end Generic
-
-variable [UORA M]
-
 @[rocq_alias uPredI]
 instance instBIUPred : BI (UPred M) where
   entails_refl := uPred_entails_preorder.le_refl _
@@ -272,8 +269,8 @@ instance instBIUPred : BI (UPred M) where
   equiv_iff {_ _} := by
     rw [OFE.eq_dist]
     constructor <;> intro HE
-    · exact ⟨fun n ⟨x, Hv⟩ H => (HE n n x .refl Hv).mp H,
-             fun n ⟨x, Hv⟩ H => (HE n n x .refl Hv).mpr H⟩
+    · exact ⟨fun n ⟨x, Hv⟩ H => (HE n n x SIdx.le_refl Hv).mp H,
+             fun n ⟨x, Hv⟩ H => (HE n n x SIdx.le_refl Hv).mpr H⟩
     · intro n n' x _ p
       exact ⟨fun H => HE.1 n' ⟨x, p⟩ H, fun H => HE.2 n' ⟨x, p⟩ H⟩
   and_ne.ne _ _ _ H _ _ H' _ _ Hn' Hv' := by
@@ -292,12 +289,12 @@ instance instBIUPred : BI (UPred M) where
     · right; exact (H'.symm _ _ Hn' Hv).mp H''
   imp_ne.ne _ _ _ H _ _ H' _ _ Hn' Hv := by
     constructor <;> intro Hi n' x' Hle Hn'' H''
-    · refine (H' _ _ (Nat.le_trans Hn'' Hn') x'.property).mp ?_
+    · refine (H' _ _ (SIdx.le_trans Hn'' Hn') x'.property).mp ?_
       refine Hi _ Hle Hn'' ?_
-      exact (H _ _ (Nat.le_trans Hn'' Hn') x'.property).mpr H''
-    · refine (H' _ _ (Nat.le_trans Hn'' Hn') x'.property).mpr ?_
+      exact (H _ _ (SIdx.le_trans Hn'' Hn') x'.property).mpr H''
+    · refine (H' _ _ (SIdx.le_trans Hn'' Hn') x'.property).mpr ?_
       refine Hi _ Hle Hn'' ?_
-      exact (H _ _ (Nat.le_trans Hn'' Hn') x'.property).mp H''
+      exact (H _ _ (SIdx.le_trans Hn'' Hn') x'.property).mp H''
   sep_ne.ne _ _ _ H _ _ H' _ _ Hn' Hv := by
     constructor <;> intro Hi <;> rcases Hi with ⟨z1, z2, H1, H2, H3⟩
     · refine ⟨z1, z2, H1, (H _ _ Hn' ?_).mp H2, (H' _ _ Hn' ?_).mp H3⟩
@@ -308,12 +305,12 @@ instance instBIUPred : BI (UPred M) where
       · exact validN_op_right (validN_of_ordN H1 Hv)
   wand_ne.ne _ _ _ H _ _ H' _ _ Hn' Hv := by
     constructor <;> intro HE n x Hn Hv H''
-    · refine (H' _ _ (Nat.le_trans Hn Hn') Hv).mp ?_
+    · refine (H' _ _ (SIdx.le_trans Hn Hn') Hv).mp ?_
       refine HE _ _ Hn Hv ?_
-      exact (H _ _ (Nat.le_trans Hn Hn') (validN_op_right Hv)).mpr H''
-    · refine (H' _ _ (Nat.le_trans Hn Hn') Hv).mpr ?_
+      exact (H _ _ (SIdx.le_trans Hn Hn') (validN_op_right Hv)).mpr H''
+    · refine (H' _ _ (SIdx.le_trans Hn Hn') Hv).mpr ?_
       refine HE _ _ Hn Hv ?_
-      exact (H _ _ (Nat.le_trans Hn Hn') (validN_op_right Hv)).mp H''
+      exact (H _ _ (SIdx.le_trans Hn Hn') (validN_op_right Hv)).mp H''
   persistently_ne := persistently_ne
   later_ne := inferInstanceAs (OFE.NonExpansive UPred.later)
   sForall_ne := fun ⟨HR1, HR2⟩ n' _ Hn' Hx' => by
@@ -342,7 +339,7 @@ instance instBIUPred : BI (UPred M) where
     | .inr H => H2 _ Hv H
   imp_intro I _ _ HP _ Hv Hin Hle HQ := I _ Hv ⟨UPred.mono _ HP Hin Hle, HQ⟩
   imp_elim H' _ Hv := fun ⟨HP, HQ⟩ =>
-    H' _ Hv HP Hv (ordN_refl _) .refl HQ
+    H' _ Hv HP Hv (ordN_refl _) SIdx.le_refl HQ
   sForall_intro H _ _ Hp _ HΨ := H _ HΨ _ _ Hp
   sForall_elim HΨ _ _ H := H _ HΨ
   sExists_intro H _ _ Hp := ⟨_, H, Hp⟩
@@ -352,7 +349,7 @@ instance instBIUPred : BI (UPred M) where
   emp_sep {P} := by
     constructor
     · intro _ _ ⟨x1, x2, HE, Hx1, H⟩
-      exact P.mono H ((ordN_op_right_of_unit_ordN x2 Hx1).trans HE) .refl
+      exact P.mono H ((ordN_op_right_of_unit_ordN x2 Hx1).trans HE) SIdx.le_refl
     · intro _ x H
       exact ⟨_, _, unit_left_id.dist.to_ordN, ordN_refl unit, H⟩
   sep_symm _ _ := fun ⟨x1, x2, HE, HP, HQ⟩ => ⟨x2, x1, ordN_of_dist_of_ordN op_commN HE, HQ, HP⟩
@@ -365,46 +362,56 @@ instance instBIUPred : BI (UPred M) where
     H _ _ ⟨x, x', .rfl, UPred.mono _ HP .rfl Hn, HQ⟩
   wand_elim H n x := fun ⟨y1, y2, Hy, HP, HQ⟩ => by
     have Hv := validN_of_ordN Hy x.property
-    refine UPred.mono (x1 := ⟨y1 • y2, Hv⟩) _ ?_ Hy .refl
-    exact H n ⟨y1, validN_op_left Hv⟩ HP _ y2 .refl Hv HQ
+    refine UPred.mono (x1 := ⟨y1 • y2, Hv⟩) _ ?_ Hy SIdx.le_refl
+    exact H n ⟨y1, validN_op_left Hv⟩ HP _ y2 SIdx.le_refl Hv HQ
   persistently_mono H _ x H' := H _ ⟨_, validN_core x.property⟩ H'
   persistently_idem_2 {P} _ x H := by
-    refine P.mono H ?_ .refl
+    refine P.mono H ?_ SIdx.le_refl
     refine (ordN_iff_right ?_).mpr (ordN_refl _)
     exact (core_idem x.val).dist
   persistently_emp_2 _ _ _ := unit_ordN_core _
   persistently_and_2 {P Q} := uPred_entails_preorder.le_refl iprop(<pers> P ∧ <pers> Q)
   persistently_absorb_l {P Q} _ _ := fun ⟨x1, x2, H1, H2, _⟩ =>
-    P.mono H2 ((core_op_mono_ord x1 x2).ordN.trans (core_ordN_core H1)) .refl
+    P.mono H2 ((core_op_mono_ord x1 x2).ordN.trans (core_ordN_core H1)) SIdx.le_refl
   persistently_and_l _ x H := ⟨core x, x, (core_op x.val).dist.to_ordN, H⟩
   later_mono H _ _ HP m Hm := H _ _ (HP m Hm)
   later_intro {P} _ _ Hp _ Hm := P.mono Hp (ordN_refl _) (SIdx.lt_le_incl Hm)
-  later_sForall_2 _ x H m Hm p Hp := H _ ⟨p, rfl⟩ x (ordN_refl _) .refl Hp m Hm
+  later_sForall_2 _ x H m Hm p Hp := H _ ⟨p, rfl⟩ x (ordN_refl _) SIdx.le_refl Hp m Hm
   later_sExists_false n x H := by
     rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
     · exact .inl later_zero
     · obtain ⟨p', Hp', H'⟩ := (later_isSucc hk).mp H
       refine .inr ⟨later p', ⟨p', ?_⟩, (later_isSucc hk).mpr H'⟩
       ext n x; exact and_iff_right Hp'
-  later_sep {P Q} := by
-    constructor
-    · intro n x H
-      rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-      · exact ⟨unit, x, unit_left_id.dist.to_ordN, later_zero, later_zero⟩
-      · let ⟨x1, x2, H1, H2, H3⟩ := (later_isSucc hk).mp H
-        let ⟨y1, y2, H1', H2', H3'⟩ := op_extend_ord hk (validN_of_lt hk.1 x.property) H1
-        exact ⟨y1, y2, H1', (later_isSucc hk).mpr (P.mono H2 H2'.symm.to_ordN SIdx.le_refl),
-          (later_isSucc hk).mpr (Q.mono H3 H3'.symm.to_ordN SIdx.le_refl)⟩
-    · intro _ _ ⟨x1, x2, H1, H2, H3⟩ m Hm
-      exact ⟨x1, x2, H1.le (SIdx.lt_le_incl Hm), H2 m Hm, H3 m Hm⟩
+  later_false_sExists n x H := by
+    obtain ⟨p', Hp', H'⟩ := H (x.le SIdx.le_0_l) (ordN_refl _) SIdx.le_0_l later_zero
+    refine ⟨_, ⟨p', rfl⟩, Hp', fun {n'} _ Hx _ HF => ?_⟩
+    obtain rfl := eq_zero_of_later_false HF
+    exact p'.mono H' Hx SIdx.le_refl
+  later_sep_1 {P Q} _ n x H := by
+    rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
+    · exact ⟨unit, x, unit_left_id.dist.to_ordN, later_zero, later_zero⟩
+    · let ⟨x1, x2, H1, H2, H3⟩ := (later_isSucc hk).mp H
+      let ⟨y1, y2, H1', H2', H3'⟩ := op_extend_ord (SIdx.lt_le_incl hk.1) x.property H1
+      exact ⟨y1, y2, H1', (later_isSucc hk).mpr (P.mono H2 H2'.symm.to_ordN SIdx.le_refl),
+        (later_isSucc hk).mpr (Q.mono H3 H3'.symm.to_ordN SIdx.le_refl)⟩
+  later_sep_2 := by
+    intro _ _ _ _ ⟨x1, x2, H1, H2, H3⟩ m Hm
+    exact ⟨x1, x2, H1.le (SIdx.lt_le_incl Hm), H2 m Hm, H3 m Hm⟩
+  later_false_sep {P Q} n x H := by
+    obtain ⟨x1, x2, H1, H2, H3⟩ := H (x.le SIdx.le_0_l) (ordN_refl _) SIdx.le_0_l later_zero
+    obtain ⟨y1, y2, H1', H2', H3'⟩ := op_extend_ord SIdx.le_0_l x.property H1
+    refine ⟨y1, y2, H1', fun {n'} _ Hx _ HF => ?_, fun {n'} _ Hx _ HF => ?_⟩ <;>
+      obtain rfl := eq_zero_of_later_false HF
+    · exact P.mono H2 (ordN_trans H2'.symm.to_ordN Hx) SIdx.le_refl
+    · exact Q.mono H3 (ordN_trans H3'.symm.to_ordN Hx) SIdx.le_refl
   later_persistently := ⟨fun _ _ => id, fun _ _ => id⟩
   later_false_em {P} n _ H := by
     by_cases h0 : n = 0
     · subst h0; exact .inl later_zero
     · refine .inr fun {n'} _ Hx _ HF => ?_
-      by_cases h0' : n' = 0
-      · subst h0'; exact P.mono (H 0 (SIdx.neq_0_lt_0.mp h0)) Hx .refl
-      · exact (HF 0 (SIdx.neq_0_lt_0.mp h0')).elim
+      obtain rfl := eq_zero_of_later_false HF
+      exact P.mono (H 0 (SIdx.neq_0_lt_0.mp h0)) Hx SIdx.le_refl
 
 #rocq_ignore pure_ne "Direct consequence of propext"
 #rocq_ignore pure_intro "Inlined in `uPredI` construction"
@@ -467,11 +474,11 @@ instance instBIUPred : BI (UPred M) where
 
 @[rocq_alias uPred_primitive.persistently_elim]
 theorem persistently_elim [IncOrd M] {P : UPred M} : <pers> P ⊢ P :=
-  fun _ _ H => P.mono H core_ord_self.ordN .refl
+  fun _ _ H => P.mono H core_ord_self.ordN SIdx.le_refl
 
 @[rocq_alias uPred_persistently_forall]
 instance : BIPersistentlyForall (UPred M) where
-  persistently_sForall_2 _ _ x h p hp := h _ ⟨p, rfl⟩ x (ordN_refl _) .refl hp
+  persistently_sForall_2 _ _ x h p hp := h _ ⟨p, rfl⟩ x (ordN_refl _) SIdx.le_refl hp
 
 @[rocq_alias uPred_persistently_exist]
 instance : BIPersistentlyExist (UPred M) where
@@ -556,13 +563,13 @@ theorem uPredSiEmpValid_uPredSiPure {Pi : SiProp} : <si_emp_valid> (<si_pure> Pi
 
 @[rocq_alias si_pure_si_emp_valid, rocq_alias uPred_primitive.si_pure_si_emp_valid]
 theorem uPredSiPure_uPredSiEmpValid {P : UPred M} : <si_pure> <si_emp_valid> P ⊢ <pers> P :=
-  fun n x hp => P.mono hp (unit_ordN_core x.val) n.le_refl
+  fun _ x hp => P.mono hp (unit_ordN_core x.val) SIdx.le_refl
 
 @[rocq_alias persistently_impl_si_pure, rocq_alias uPred_primitive.persistently_impl_si_pure]
 theorem persistently_imp_uPredSiPure {Pi : SiProp} {Q : UPred M} :
     (<si_pure> Pi → <pers> Q) ⊢ <pers> (<si_pure> Pi → Q) := by
   intro n x hpq m y hinc hle hp
-  exact Q.mono (hpq (x.le hle) (ordN_refl x.val) hle hp) hinc m.le_refl
+  exact Q.mono (hpq (x.le hle) (ordN_refl x.val) hle hp) hinc SIdx.le_refl
 
 @[rocq_alias uPred_primitive.prop_ext_2]
 theorem prop_ext_uPredSiEmpValid {P Q : UPred M} : <si_emp_valid> (P ∗-∗ Q) ⊢ SiProp.internalEq P Q := by
@@ -584,7 +591,7 @@ instance : Sbi (UPred M) where
   siEmpValid_siPure := uPredSiEmpValid_uPredSiPure
   siPure_siEmpValid := uPredSiPure_uPredSiEmpValid
   siPure_imp_mpr := uPredSiPure_imp_mpr
-  siPure_sForall_mpr {_ _ _} H _ := H _ ⟨_, rfl⟩ _ .rfl .refl
+  siPure_sForall_mpr {_ _ _} H _ := H _ ⟨_, rfl⟩ _ .rfl SIdx.le_refl
   persistently_imp_siPure := persistently_imp_uPredSiPure
   siPure_later := uPredSiPure_later
   siPure_absorbing _ := ⟨fun _ _ ⟨_, _, _, _, h⟩ => h⟩
@@ -630,7 +637,7 @@ instance : BIUpdate (UPred M) where
     exact ⟨x', ⟨Hx1, Himp k ⟨x', validN_op_left Hx1⟩ Hx2⟩⟩
   trans _ _ H k yf Hx Hyf :=
     let ⟨x', Hx', Hx''⟩ := H k yf Hx Hyf
-    Hx'' k yf k.le_refl Hx'
+    Hx'' k yf SIdx.le_refl Hx'
   frame_right {_ R} _ _ := fun ⟨x1, x2, Hx, HP, HR⟩ k yf Hk Hyf => by
     have L : ✓{k} x1 • (x2 • yf) :=
       validN_of_ordN (ordN_of_dist_of_ordN op_assocN (op_monoN_left_ord yf (Hx.le Hk))) Hyf
@@ -648,7 +655,7 @@ instance : BIUpdate (UPred M) where
 theorem bupd_siPure (Pi : SiProp) : |==> <si_pure> Pi ⊢ <si_pure> Pi := by
   intro n x Hv
   have L : ✓{n} x.val • unit := unit_right_id.symm.dist.validN.1 x.property
-  let ⟨_, _, Hv'⟩ := Hv n unit n.le_refl L
+  let ⟨_, _, Hv'⟩ := Hv n unit SIdx.le_refl L
   exact Hv'
 
 @[rocq_alias uPred_bi_bupd_sbi]
@@ -706,19 +713,28 @@ theorem ownM_forall [OrdIncN M] (f : A → M) :
   rcases OrdIncN.ordN_incN (Hf (ownM (f a)) ⟨a, rfl⟩) with ⟨xf, Hxf⟩
   exact ⟨iprop(x.val ≡ f a • xf), ⟨xf, rfl⟩, Hxf⟩
 
+theorem only0_ownM (a : M) : <only0> ownM a ⊢ ∃ b, ownM b ∧ <only0> (a ≡ b) := by
+  intro n x hx
+  have h0 := hx (x.le SIdx.le_0_l) (ordN_refl _) SIdx.le_0_l later_zero
+  let ⟨b, hb, hab⟩ := ordN_extend SIdx.le_0_l x.property h0
+  refine ⟨iprop(ownM b ∧ <only0> (a ≡ b)), ⟨b, rfl⟩, hb, fun {n'} _ _ _ hF => ?_⟩
+  obtain rfl := eq_zero_of_later_false hF
+  exact hab.symm
+
 @[rocq_alias uPred.later_ownM, rocq_alias uPred_primitive.later_ownM]
-theorem later_ownM (a : M) : ▷ ownM a ⊢ ∃ b, ownM b ∧ ▷ (a ≡ b) := by
+theorem later_ownM [SIdxFinite SI] (a : M) : ▷ ownM a ⊢ ∃ b, ownM b ∧ ▷ (a ≡ b) := by
   intro n x hx
   rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
   · exact ⟨iprop(ownM x.val ∧ ▷ (a ≡ x.val)), ⟨x.val, rfl⟩, ordN_refl x.val, later_zero⟩
-  · let ⟨b, hb, hab⟩ := ordN_extend hk (x.le _).property ((later_isSucc hk).mp hx)
+  · let ⟨b, hb, hab⟩ := ordN_extend (SIdx.lt_le_incl hk.1) x.property ((later_isSucc hk).mp hx)
     exact ⟨iprop(ownM b ∧ ▷ (a ≡ b)), ⟨b, rfl⟩, hb, (later_isSucc hk).mpr hab.symm⟩
 
 theorem pure_soundness : (⊢ ⌜P⌝) → P := (· 0 ⟨unit, unit_validN⟩ (ordN_refl unit))
 
-theorem later_soundness : (⊢ ▷ P) → ⊢ P :=
+theorem later_soundness [SIdxSucc SI] : (⊢ ▷ P) → ⊢ P :=
   fun HP n _ H =>
-    P.mono (HP n.succ ⟨unit, unit_validN⟩ (ordN_refl unit) n (SIdx.lt_succ_self n)) H .refl
+    P.mono (HP (succᵢ n) ⟨unit, unit_validN⟩ (ordN_refl unit) n (SIdx.lt_succ_self n)) H
+      SIdx.le_refl
 
 section derived
 
@@ -756,11 +772,8 @@ theorem bupd_ownM_update {x y : M} (hupd : x ~~> y) : ownM x ⊢ |==> ownM y := 
 
 @[rocq_alias uPred.ownM_timeless]
 instance ownM_timeless (a : M) [OFE.DiscreteE a] : BI.Timeless (ownM a) where
-  timeless n x hx := by
-    rcases SIdxFinite.finite_index n with rfl | ⟨k, hk⟩
-    · exact .inl later_zero
-    · let ⟨_, hb, hab⟩ := ordN_extend hk (x.le _).property ((later_isSucc hk).mp hx)
-      exact .inr (OFE.DiscreteE.discrete (hab.symm.le SIdx.le_0_l) ▸ hb)
+  timeless := (only0_ownM a).trans <| exists_elim fun _ => internalEq.rewrite' ownM
+    (and_elim_r.trans <| Timeless.timeless.trans internalEq.symm) and_elim_l
 
 @[rocq_alias uPred.ownM_persistent]
 instance ownM_persistent (a : M) [CoreId a] : Persistent (ownM a) where
@@ -771,7 +784,7 @@ instance ownM_persistent (a : M) [CoreId a] : Persistent (ownM a) where
 
 @[rocq_alias uPred.uPred_ownM_sep_homomorphism]
 instance ownM_sep_homomorphism :
-    Algebra.MonoidHomomorphism op sep (unit : M) emp (· = ·) ownM where
+    Algebra.MonoidHomomorphism (SI := SI) op sep (unit : M) emp (· = ·) ownM where
   rel_refl := rfl
   rel_trans := Eq.trans
   op_proper ha hb := ha ▸ hb ▸ rfl
@@ -781,8 +794,8 @@ instance ownM_sep_homomorphism :
 
 @[rocq_alias uPred.bupd_soundness]
 theorem bupd_soundness {P : UPred M} [Plain P] : (⊢ |==> P) → ⊢ P := fun h n x hx =>
-  let ⟨_, _, HP⟩ := h n x hx n unit n.le_refl (unit_right_id.symm.dist.validN.1 x.property)
-  P.mono (Plain.plain (P := P) n _ HP) hx .refl
+  let ⟨_, _, HP⟩ := h n x hx n unit SIdx.le_refl (unit_right_id.symm.dist.validN.1 x.property)
+  P.mono ((Plain.plain : P ⊢ ■ P) n _ HP) hx SIdx.le_refl
 
 @[rocq_alias uPred.modality]
 inductive Modality where
@@ -826,7 +839,7 @@ theorem Modality.denoteAll_laterN [IncOrd M] {P : UPred M} [Plain P] :
 
 /-- Soundness under an arbitrary nesting of modalities, for plain propositions. -/
 @[rocq_alias uPred.modal_soundness]
-theorem modal_soundness {P : UPred M} [Plain P] (ms : List Modality)
+theorem modal_soundness [SIdxSucc SI] {P : UPred M} [Plain P] (ms : List Modality)
     (h : ⊢ Modality.denoteAll ms P) : ⊢ P :=
   laterN_soundness <| (and_intro .rfl ((h.trans (Modality.denoteAll_plainly_laterN ms)).trans
     plainly_elim_persistently)).trans persistently_and_emp_elim
@@ -861,8 +874,8 @@ theorem discrete_valid [ORA A] [Discrete A] (a : A) :
 instance valid_timeless [ORA A] [Discrete A] {a : A} :
     Timeless (internalCmraValid a : UPred M) where
   timeless := by
-    refine (later_mono (discrete_valid a).mp).trans ?_
-    exact Timeless.timeless.trans (except0_mono (discrete_valid a).mpr)
+    refine (only0_mono (discrete_valid a).mp).trans ?_
+    exact Timeless.timeless.trans (discrete_valid a).mpr
 
 instance valid_plain [ORA A] {a : A} : Plain (internalCmraValid a : UPred M) where
   plain := plainly_valid_mpr a
@@ -909,8 +922,9 @@ theorem ownM_updateP [UORA M] {x : M} {R : UPred M} (Φ : M → Prop) (Hup : x ~
     validN_of_ordN ((op_monoN_left_ord z2 Hx1).trans Hx) z.property
   have ⟨y, HΦy, Hvalid_y⟩ := Hup n (some z2) Hvalid
   have Hp := HR (iprop(⌜Φ y⌝ -∗ (UPred.ownM y -∗ UPred.plainly R))) ⟨y, rfl⟩
-  exact Hp n unit .refl (validN_ne (unit_right_id_dist z2).symm (validN_op_right Hvalid)) HΦy n y
-    .refl (validN_ne (comm.dist.trans (unit_right_id_dist z2).symm.op_l) Hvalid_y) (ordN_refl y)
+  exact Hp n unit SIdx.le_refl (validN_ne (unit_right_id_dist z2).symm (validN_op_right Hvalid))
+    HΦy n y SIdx.le_refl (validN_ne (comm.dist.trans (unit_right_id_dist z2).symm.op_l) Hvalid_y)
+    (ordN_refl y)
 
 end UPredAlt
 

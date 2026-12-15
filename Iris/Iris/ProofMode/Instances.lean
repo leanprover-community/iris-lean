@@ -19,6 +19,9 @@ public import Iris.ProofMode.Display
 namespace Iris.ProofMode
 open Iris.BI Iris.Std
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 local bi PROP
 
 /-! ### AsEmpValid -/

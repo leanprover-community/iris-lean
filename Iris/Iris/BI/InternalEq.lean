@@ -6,15 +6,14 @@ Authors: Markus de Medeiros
 module
 
 public import Iris.BI.Sbi
-public import Iris.Algebra.Csum
-public import Iris.Algebra.Excl
 
 @[expose] public section
 
-local stepindex Nat
-
 namespace Iris
 open BI OFE Iris.Std
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 /--
   Internal equality in a BI with step-indexed structure, where `a ≡ b` is
@@ -226,59 +225,6 @@ theorem option_none_some_equivI {A : Type _} [OFE A] (a : A) :
     (none : Option A) ≡ some a ⊣⊢ False :=
   ⟨symm.trans (option_some_none_equivI a).1, false_elim⟩
 
-@[rocq_alias internal_eq.excl_equivI]
-theorem excl_equivI_excl {O : Type _} [OFE O] (a b : O) :
-    Excl.excl a ≡ Excl.excl b ⊣⊢ a ≡ b := by
-  refine ⟨?_, of_internalEquiv_ne Excl.excl⟩
-  let Ψ : Excl O → PROP := fun y =>
-    match y with | Excl.excl b => iprop(a ≡ b) | Excl.invalid => iprop(⌜False⌝)
-  have : NonExpansive Ψ := Excl.ne_match _ (ne_r a) _
-  exact rewrite' Ψ .rfl refl
-
-theorem excl_equivI_invalid (O : Type _) [OFE O] :
-    (Excl.invalid : Excl O) ≡ Excl.invalid ⊣⊢ True :=
-  ⟨true_intro, refl⟩
-
-theorem excl_equivI_excl_invalid {O : Type _} [OFE O] (a : O) :
-    Excl.excl a ≡ (Excl.invalid : Excl O) ⊣⊢ False := by
-  refine ⟨?_, false_elim⟩
-  let Ψ : Excl O → PROP := fun y =>
-    match y with | Excl.excl _ => iprop(⌜True⌝) | Excl.invalid => iprop(⌜False⌝)
-  have : NonExpansive Ψ := Excl.ne_match _ inferInstance _
-  exact rewrite' Ψ .rfl true_intro
-
-theorem excl_equivI_invalid_excl {O : Type _} [OFE O] (a : O) :
-    (Excl.invalid : Excl O) ≡ Excl.excl a ⊣⊢ False :=
-  ⟨symm.trans (excl_equivI_excl_invalid a).1, false_elim⟩
-
-@[rocq_alias internal_eq.csum_equivI]
-theorem csum_equivI {A B : Type _} [OFE A] [OFE B] (sx sy : Csum A B) :
-    sx ≡ sy ⊣⊢
-      match sx, sy with
-      | .inl x, .inl y => iprop(x ≡ y)
-      | .inr x, .inr y => iprop(x ≡ y)
-      | .invalid, .invalid => iprop(⌜True⌝)
-      | _, _ => iprop(⌜False⌝) := by
-  constructor
-  · let Ψ : Csum A B → PROP := fun sy' =>
-      match sx, sy' with
-      | .inl x, .inl y => iprop(x ≡ y)
-      | .inr x, .inr y => iprop(x ≡ y)
-      | .invalid, .invalid => iprop(⌜True⌝)
-      | _, _ => iprop(⌜False⌝)
-    have : NonExpansive Ψ := by
-      refine ⟨fun {n x' y'} (h : Csum.Dist n x' y') => ?_⟩
-      cases sx <;> cases x' <;> cases y' <;> first
-        | exact (ne_r _).ne h
-        | exact Dist.rfl
-        | exact h.elim
-    refine rewrite' Ψ .rfl ?_
-    cases sx <;> first | exact refl | exact true_intro
-  · cases sx <;> cases sy <;> first
-      | exact of_internalEquiv_ne _
-      | exact refl
-      | exact false_elim
-
 theorem discreteFun_equivI_mp {A : Type _} {B : A → Type _} [OFEFun B] (f g : (x : A) → B x) :
     f ≡ g ⊢ ∀ x, f x ≡ g x := by
   let Ψ : ((x : A) → B x) → PROP := fun g => iprop(∀ x, f x ≡ g x)
@@ -332,25 +278,28 @@ instance internalEq_persistent {A : Type _} [OFE A] (a b : A) :
 /-! ## Equality under a later -/
 
 @[rocq_alias later_equivI_1]
-theorem later_equivI_mp {A : Type _} [OFE A] (x y : A) :
+theorem later_equivI_mp [SIdxSucc SI] {A : Type _} [OFE A] (x y : A) :
     Later.next x ≡ Later.next y ⊢ ▷ x ≡ y :=
   (siPure_mono (SiProp.later_equiv_internalEq_mp x y)).trans siPure_later.mp
 
 @[rocq_alias later_equivI_2]
-theorem later_equivI_mpr {A : Type _} [OFE A] (x y : A) :
+theorem later_equivI_mpr [SIdxSucc SI] {A : Type _} [OFE A] (x y : A) :
     ▷ x ≡ y ⊢ Later.next x ≡ Later.next y :=
   siPure_later.mpr.trans (siPure_mono (SiProp.later_equiv_internalEq_mpr x y))
 
 @[rocq_alias later_equivI]
-theorem later_equivI {A : Type _} [OFE A] (x y : A) :
+theorem later_equivI [SIdxSucc SI] {A : Type _} [OFE A] (x y : A) :
     Later.next x ≡ Later.next y ⊣⊢ ▷ x ≡ y :=
   ⟨later_equivI_mp x y, later_equivI_mpr x y⟩
 
+theorem later_internalEq_entails {A B : Type _} [OFE A] [OFE B] {a₁ a₂ : A} {b₁ b₂ : B} :
+    (▷ a₁ ≡ a₂ ⊢ b₁ ≡ b₂) ↔ ∀ n, DistLater n a₁ a₂ → b₁ ≡{n}≡ b₂ :=
+  ⟨fun h => siPure_entails.mp (siPure_later.mp.trans h), (siPure_later.mpr.trans <| siPure_mono ·)⟩
+
 @[rocq_alias f_equivI_contractive]
 theorem f_equivI_contractive {A B : Type _} [OFE A] [OFE B] (f : A → B) [hf : Contractive f]
-    (x y : A) : ▷ x ≡ y ⊢ f x ≡ f y := by
-  letI _ : NonExpansive (f ∘ Later.car) := ⟨fun {_ _ _} h => hf.distLater_dist h⟩
-  exact (later_equivI_mpr x y).trans <| of_internalEquiv_ne (f ∘ Later.car)
+    (x y : A) : ▷ x ≡ y ⊢ f x ≡ f y :=
+  later_internalEq_entails.mpr fun _ => hf.distLater_dist
 
 @[rocq_alias internal_eq_rewrite_contractive]
 theorem internalEq_rewrite_contractive {A : Type _} [OFE A] (a b : A) (Ψ : A → PROP)
@@ -368,10 +317,10 @@ theorem internalEq_rewrite_contractive' {A : Type _} [OFE A] (a b : A) (Ψ : A �
 instance eq_timeless {A : Type _} [OFE A] (a b : A) [TCOr (DiscreteE a) (DiscreteE b)] :
     Timeless (PROP := PROP) iprop(a ≡ b) where
   timeless :=
-    calc iprop(▷ a ≡ b)
-      _ ⊢ ▷ ⌜a = b⌝ := later_mono discrete_eq.1
-      _ ⊢ ◇ ⌜a = b⌝ := Timeless.timeless (P := iprop(⌜a = b⌝))
-      _ ⊢ ◇ a ≡ b   := except0_mono discrete_eq.2
+    calc iprop(<only0> a ≡ b)
+      _ ⊢ <only0> ⌜a = b⌝ := only0_mono discrete_eq.1
+      _ ⊢ ⌜a = b⌝ := Timeless.timeless (P := iprop(⌜a = b⌝))
+      _ ⊢ a ≡ b   := discrete_eq.2
 
 /-! ## Equality of propositions -/
 
@@ -474,7 +423,7 @@ theorem ne_2_internalEq {A B C : Type _} [OFE A] [OFE B] [OFE C] (f : A → B �
 theorem contractive_internalEq {A B : Type _} [OFE A] [OFE B] (f : A → B) :
     Contractive f ↔ (∀ x₁ x₂, ▷ (x₁ ≡ x₂) ⊢ f x₁ ≡ f x₂) :=
   ⟨fun _ x₁ x₂ => f_equivI_contractive f x₁ x₂,
-   fun hf => ⟨fun {n x y} h => internalEq_entails.mp ((later_equivI_mp x y).trans (hf x y)) n h⟩⟩
+   fun hf => ⟨fun {n x y} => later_internalEq_entails.mp (hf x y) n⟩⟩
 
 @[rocq_alias sbi_later_contractive]
 instance sbi_later_contractive : BILaterContractive PROP where

@@ -55,15 +55,16 @@ def delabIrisGoal : Delab := do
   unless pp.iris.goal.get (← getOptions) do failure
   let some { hyps, goal, .. } := parseIrisGoal? (← instantiateMVars (← getExpr)) | failure
   -- Delaboration for the hypotheses
-  let ⟨_, hypStxs⟩ ← withNaryArg 2 <| delabHypotheses hyps ({}, #[])
+  let ⟨_, hypStxs⟩ ← withAppFn <| withAppArg <| delabHypotheses hyps ({}, #[])
   -- Delaboration for the proof goal
-  let goalStx ← withNaryArg 3 delabIProp
+  let goalStx ← withAppArg delabIProp
   -- Conceal internal machinery (`Entails'`, `IrisHyp`) from user's view
   let stx ← annotateCurPos ⟨← `(irisGoalStx| $hypStxs.reverse* ⊢ $goalStx:term)⟩
   addTermInfo (← getPos) stx q(Entails $(clean hyps) $goal)
   return stx
 where
-  delabHypotheses {u prop bi s} (hyps : @Hyps u prop bi s)
+  delabHypotheses {w u : Level} {si : Q(Type w)} {_sidx : Q(SIdx $si)} {prop : Q(Type u)}
+      {bi : Q(BI (SI := $si) $prop)} {s} (hyps : Hyps bi s)
       (acc : NameMap Nat × Array (TSyntax ``irisHyp)) :
       DelabM (NameMap Nat × Array (TSyntax ``irisHyp)) := do
     match hyps with
@@ -93,7 +94,8 @@ where
       else
         `(irisHyp| ∗$nameStx : $tyStx)
       pure (map.insert name idx, acc.push stx)
-  clean {u prop bi s} (hyps : @Hyps u prop bi s) : Q($prop) :=
+  clean {w u : Level} {si : Q(Type w)} {_sidx : Q(SIdx $si)} {prop : Q(Type u)}
+      {bi : Q(BI (SI := $si) $prop)} {s} (hyps : Hyps bi s) : Q($prop) :=
     match hyps with
     | .emp _ => q(emp)
     | .sep _ _ _ _ lhs rhs => q(iprop($(clean lhs) ∗ $(clean rhs)))

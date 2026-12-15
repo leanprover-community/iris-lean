@@ -16,6 +16,9 @@ public section
 
 open BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 @[rocq_alias tac_modal_elim]
 theorem mod [BI PROP] {e} {Φ} {p p'} {A A' Q Q' : PROP}
     [he : ElimModal Φ p .out p' A A' Q Q']
@@ -26,6 +29,8 @@ theorem mod [BI PROP] {e} {Φ} {p p'} {A A' Q Q' : PROP}
 
 public meta section
 open Lean Elab Tactic Meta Qq Iris.Std
+
+variable {w : Level} {si : Q(Type w)} {sidx : Q(SIdx $si)}
 
 /--
 Eliminate a modality from `A` by transforming the goal from `P ∗ □?p A ⊢ Q` to `P ∗ □?p' A' ⊢ Q'`,
@@ -39,7 +44,7 @@ Parameters:
 
 Returns a proof of `P ∗ □?p A ⊢ Q`
 -/
-def iModCore {prop : Q(Type u)} (_bi : Q(BI $prop))
+def iModCore {prop : Q(Type u)} (_bi : Q(BI (SI := $si) $prop))
     (P Q : Q($prop)) (p : Q(Bool)) (A : Q($prop))
     (k : (p' : Q(Bool)) → (A' Q' : Q($prop)) → ProofModeM Q($P ∗ □?$p' $A' ⊢ $Q')) :
     ProofModeM (Q($P ∗ □?$p $A ⊢ $Q)) := do

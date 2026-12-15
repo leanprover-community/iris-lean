@@ -13,6 +13,9 @@ public import Iris.ProofMode.ClassesMake
 namespace Iris.ProofMode
 open Iris.BI
 
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
+
 local bi PROP
 
 /- For classes that are not IPM classes (like QuickAffine and QuickAbsorbing), the BIAffine

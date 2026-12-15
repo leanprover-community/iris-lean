@@ -12,8 +12,10 @@ namespace Iris.ProofMode
 
 public section
 
-local stepindex Nat
 open BI Iris.Std
+
+variable {SI : Type _} [SIdx SI]
+local stepindex SI
 
 theorem rewrite_tac [Sbi PROP] {P P' Q : PROP} {A : Type _} [OFE A] {a b : A} {p}
     (Ψ : A → PROP) [ne : OFE.NonExpansive Ψ] [heq : IntoInternalEq Q a b]
@@ -47,6 +49,8 @@ theorem rewrite_tac_hyp [BI PROP] {P Q Q' : PROP}
 
 public meta section
 open Lean Elab Tactic Meta Qq BI Iris.Std Parser.Tactic
+
+variable {w : Level} {si : Q(Type w)} {sidx : Q(SIdx $si)}
 
 namespace IRewrite
 
@@ -104,7 +108,7 @@ end rule
 
 end IRewrite
 
-private def iRewriteCore {prop : Q(Type u)} {bi : Q(BI $prop)}
+private def iRewriteCore {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     {e} (hyps : Hyps bi e) (rule : IRewrite.Rule)
     (target : Q($prop))
     (occs : Occurrences := Occurrences.all) :
@@ -116,7 +120,7 @@ private def iRewriteCore {prop : Q(Type u)} {bi : Q(BI $prop)}
   have : $g =Q iprop($e' ∗ □?$p $eq) := ⟨⟩
   let pf' : Q($e ⊢ $e' ∗ □?$p $eq) := q($pf .rfl)
 
-  let .some sbi ← trySynthInstanceQ q(Sbi $prop)
+  let .some sbi ← trySynthInstanceQ q(Sbi (SI := $si) $prop)
     | throwIPMError "could not synthesize Sbi instance"
 
   -- we assume that the SBI instance has bi as its BI instance
@@ -126,7 +130,7 @@ private def iRewriteCore {prop : Q(Type u)} {bi : Q(BI $prop)}
   let A   : Q(Type v) ← mkFreshExprMVarQ q(Type v)
   let a   : Q($A)     ← mkFreshExprMVarQ q($A)
   let b   : Q($A)     ← mkFreshExprMVarQ q($A)
-  let _ofe : Q(OFE $A) ← mkFreshExprMVarQ q(OFE $A)
+  let _ofe : Q(OFE (SI := $si) $A) ← mkFreshExprMVarQ q(OFE (SI := $si) $A)
 
   let .some _ ← ProofModeM.trySynthInstanceQ q(IntoInternalEq (PROP := $prop) $eq $a $b)
     | throwIPMError "{eq} is not an internal equality"
@@ -143,10 +147,10 @@ private def iRewriteCore {prop : Q(Type u)} {bi : Q(BI $prop)}
   have Ψ : Q($A → $prop) := mkLambda `x .default A goalAbstracted
 
   -- add OFE.NonExpansive to be solved by TC synthesis or left as a goal otherwise
-  let _ ← match ← trySynthInstanceQ q(OFE.NonExpansive $Ψ) with
+  let _ ← match ← trySynthInstanceQ q(OFE.NonExpansive (SI := $si) $Ψ) with
     | .some x => pure x
     | _ =>
-      let ne ← mkFreshExprMVarQ q(OFE.NonExpansive $Ψ)
+      let ne ← mkFreshExprMVarQ q(OFE.NonExpansive (SI := $si) $Ψ)
       addMVarGoal ne.mvarId!
       pure ne
 
@@ -158,7 +162,7 @@ private def iRewriteCore {prop : Q(Type u)} {bi : Q(BI $prop)}
     have : $target =Q $Ψ $b := ⟨⟩
     return ⟨_, q(rewrite_tac_symm $Ψ $pf')⟩
 
-def iRewriteGoal {prop : Q(Type u)} {bi : Q(BI $prop)}
+def iRewriteGoal {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     {e} (hyps : Hyps bi e) (rule : IRewrite.Rule) (goal : Q($prop))
     (occs : Occurrences := Occurrences.all) :
     ProofModeM Q($e ⊢ $goal) := do
@@ -166,7 +170,7 @@ def iRewriteGoal {prop : Q(Type u)} {bi : Q(BI $prop)}
   let pf' ← addBIGoal hyps q($goal')
   return q(rewrite_tac_goal $pf $pf')
 
-def iRewriteHyp {prop : Q(Type u)} {bi : Q(BI $prop)}
+def iRewriteHyp {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)}
     {e} (hyps : Hyps bi e) (rule : IRewrite.Rule)
     (ivar : IVarId)
     (occs : Occurrences := Occurrences.all) :
