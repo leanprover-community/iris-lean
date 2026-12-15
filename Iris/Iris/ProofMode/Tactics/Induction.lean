@@ -211,7 +211,7 @@ private def inductionWithElim (mvarId : MVarId) (fvar : FVarId) (elimName : Name
         subgoals := subgoals.push { mvarId := g, fields := fields.map mkFVar }
       return subgoals
 
-private def iInductionCore {u} {prop : Q(Type u)} {bi : Q(BI $prop)} {e}
+private def iInductionCore {u} {prop : Q(Type u)} {bi : Q(BI (SI := $si) $prop)} {e}
     (hyps : Hyps bi e) (goal : Q($prop)) (fvar : FVarId)
     (parsedAlts : Option Alts) (altRecName : Option Name) (genSelTargets : List SelTarget) :
     ProofModeM Q($e ⊢ $goal) := do
