@@ -33,7 +33,7 @@ variable [HeapLangGS hlc GF]
 theorem incrPhy_spec (l : Loc) :
     ⊢ iprop(<<{ ∀∀ (v : Int), l ↦ some hl_val(#v) }>> hl(&incrPhy #l) @ ∅
       <<{ l ↦ some hl_val(#(v + 1 : Int)) | RET hl_val(#v) }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro %Φ AU
   iloeb as IH
   wp_rec
@@ -60,7 +60,6 @@ theorem incrPhy_spec (l : Loc) :
     imod Hclose $$ Hl with AU
     imodintro
     wp_pures
-    isimp at IH
     iapply IH $$ AU
 
 end IncrementPhysical
@@ -93,7 +92,7 @@ theorem incr_spec_direct (l : Loc) :
     A.heapInv H ⊢ iprop(<<{ ∀∀ (v : Int), A.pointsTo H l (.own 1) hl_val(#v) }>>
       hl(&(incr (A := A)) #l) @ (↑atomicHeapN)
       <<{ A.pointsTo H l (.own 1) hl_val(#(v + 1 : Int)) | RET hl_val(#v) }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro #Hheap %Φ AU
   iloeb as IH
   wp_rec
@@ -137,7 +136,6 @@ theorem incr_spec_direct (l : Loc) :
     imod Hclose $$ Hl with AU
     imodintro
     wp_pures
-    isimp at IH
     iapply IH $$ AU
 
 /-- A proof of the `incr` specification that uses the `aacc_aupd_*` lemmas to avoid reasoning
@@ -149,7 +147,7 @@ theorem incr_spec (l : Loc) :
     A.heapInv H ⊢ iprop(<<{ ∀∀ (v : Int), A.pointsTo H l (.own 1) hl_val(#v) }>>
       hl(&(incr (A := A)) #l) @ (↑atomicHeapN)
       <<{ A.pointsTo H l (.own 1) hl_val(#(v + 1 : Int)) | RET hl_val(#v) }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro #Hheap %Φ AU
   iloeb as IH
   wp_rec
@@ -184,7 +182,6 @@ theorem incr_spec (l : Loc) :
         iframe
         iintro AU !>
         wp_pures
-        isimp at IH
         iapply IH $$ AU
 
 /-- Logically atomic spec for the weak increment. Also an example for what TaDA calls a "private
@@ -195,7 +192,7 @@ theorem weakIncr_spec (l : Loc) (v : Int) :
       iprop(<<{ ∀∀ (v' : Int), A.pointsTo H l (.own (Qp.half 1)) hl_val(#v') }>>
         hl(&(weakIncr (A := A)) #l) @ (↑atomicHeapN)
         <<{ ⌜v = v'⌝ ∗ A.pointsTo H l (.own 1) hl_val(#(v + 1 : Int)) | RET hl_val(#v) }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro #Hheap Hl %Φ AU
   wp_rec
   ihave Hload := A.load_spec H l $$ Hheap

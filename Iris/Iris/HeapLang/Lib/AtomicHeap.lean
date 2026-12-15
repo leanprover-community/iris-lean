@@ -156,7 +156,7 @@ theorem cas_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxed) :
       hl(snd(&(A.cmpXchg) #l &w₁ &w₂)) @ (↑atomicHeapN)
       <<{ if v = w₁ then A.pointsTo H l (.own 1) w₂ else A.pointsTo H l (.own 1) v
         | RET hl_val(#(decide (v = w₁))) }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro #Hheap %Φ AU
   awp_apply A.cmpXchg_spec H l w₁ w₂ hw₁ $$ Hheap
   iapply aacc_aupd_commit subset_refl $$ AU
@@ -172,7 +172,7 @@ theorem faa_spec (l : Loc) (i₂ : Int) :
     A.heapInv H ⊢ iprop(<<{ ∀∀ (i₁ : Int), A.pointsTo H l (.own 1) hl_val(#i₁) }>>
       hl(&(faaAtomic (A := A)) #l #i₂) @ (↑atomicHeapN)
       <<{ A.pointsTo H l (.own 1) hl_val(#(i₁ + i₂)) | RET hl_val(#i₁) }>>) := by
-  iunfold atomic_wp, faaAtomic
+  isimp [atomic_wp, faaAtomic]
   iintro #Hheap %Φ AU
   iloeb as IH
   wp_rec; wp_pures
@@ -207,7 +207,6 @@ theorem faa_spec (l : Loc) (i₂ : Int) :
         iframe
         iintro AU !>
         wp_pure
-        isimp at IH
         iapply IH $$ AU
 
 end Derived
@@ -253,7 +252,7 @@ theorem primitiveFree_spec (l : Loc) (v : Val) :
 theorem primitiveLoad_spec (l : Loc) :
     (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val) (q : DFrac), l ↦{q} some v }>>
       hl(&primitiveLoad #l) @ (↑atomicHeapN) <<{ l ↦{q} some v | RET v }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro _ %Φ AU
   wp_lam
   imod AU with ⟨%⟨v, q, ⟨⟩⟩, Hl, -, Hclose⟩
@@ -265,7 +264,7 @@ theorem primitiveLoad_spec (l : Loc) :
 theorem primitiveStore_spec (l : Loc) (w : Val) :
     (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val), l ↦ some v }>>
       hl(&primitiveStore #l &w) @ (↑atomicHeapN) <<{ l ↦ some w | RET hl_val(#()) }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro _ %Φ AU
   wp_lam
   wp_let
@@ -280,7 +279,7 @@ theorem primitiveCmpXchg_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxe
       hl(&primitiveCmpXchg #l &w₁ &w₂) @ (↑atomicHeapN)
       <<{ if v = w₁ then l ↦ some w₂ else l ↦ some v
         | RET hl_val((&v, #(decide (v = w₁)))) }>>) := by
-  iunfold atomic_wp
+  isimp [atomic_wp]
   iintro _ %Φ AU
   wp_lam
   wp_pures

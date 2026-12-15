@@ -590,7 +590,7 @@ syntax (name := awpApply) "awp_apply " colGt pmTerm
 macro_rules
   | `(tactic| awp_apply $pmt:pmTerm) =>
     `(tactic| focus (ihave Hawp := $pmt
-                     iunfold atomic_wp at Hawp
+                     isimp [atomic_wp] at Hawp
                      ((wp_apply_raw Hawp) <;> wp_apply_post)
                      focusLastIrisGoal iauintro))
   | `(tactic| awp_apply $pmt:pmTerm without $hs:frameIdent*) =>

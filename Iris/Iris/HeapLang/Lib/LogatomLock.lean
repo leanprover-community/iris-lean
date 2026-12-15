@@ -104,7 +104,7 @@ theorem acquire_tada_spec (γ : TadaLockName L) (lk : Val) :
     tadaIsLock N γ lk ⊢
     <<{ ∀∀ s, tadaLockState N γ s }>> hl(&(L.acquire) &lk) @ ∅
     <<{ ⌜s = LockState.free⌝ ∗ tadaLockState N γ LockState.locked | RET hl_val(#()) }>> := by
-  iunfold atomic_wp, tadaIsLock
+  isimp [atomic_wp, tadaIsLock]
   iintro #Hislock %Φ AU
   iapply wp_fupd
   iapply L.acquire_spec $$ Hislock
@@ -123,7 +123,7 @@ theorem release_tada_spec (γ : TadaLockName L) (lk : Val) :
     tadaIsLock N γ lk ⊢
     <<{ tadaLockState N γ LockState.locked }>> hl(&(L.release) &lk) @ ∅
     <<{ tadaLockState N γ LockState.free | RET hl_val(#()) }>> := by
-  iunfold atomic_wp, tadaIsLock
+  isimp [atomic_wp, tadaIsLock]
   iintro #Hislock %Φ AU
   iapply fupd_wp
   imod AU with ⟨%⟨⟩, Hα, -, Hclose⟩

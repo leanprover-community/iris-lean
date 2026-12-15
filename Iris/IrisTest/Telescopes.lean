@@ -68,6 +68,19 @@ set_option linter.unusedVariables false in
 #guard_msgs in
 #check (λ.. x, Φ x)
 
+/- A telescopic function over a literal telescope delaborates as `λ..`, as in Rocq. -/
+/-- info: λ.. n b, if b = true then n else 0 : ⟦tele (n : Nat) (b : Bool)⟧.Arg → Nat -/
+#guard_msgs in
+set_option linter.unusedVariables false in
+#check (Tele.app (TT := ⟦tele (n : Nat) (b : Bool)⟧) (T := fun _ => Nat)
+  fun n b => ULift.up (if b then n else 0))
+
+/- Same, applied to a literal telescope argument. -/
+/-- info: (λ.. n, n + 1) ⟦tele_arg 3⟧ : Nat -/
+#guard_msgs in
+set_option linter.unusedVariables false in
+#check Tele.app (TT := ⟦tele (n : Nat)⟧) (T := fun _ => Nat) (fun n => ULift.up (n + 1)) ⟦tele_arg 3⟧
+
 variable (TU : TT.Arg → Tele) (f : (x : TT.Arg) → (TU x).Arg → PROP) in
 /-- info: λ.. x y, f x y : (xs : TT.Arg) → (TU xs).Arg → PROP -/
 #guard_msgs in

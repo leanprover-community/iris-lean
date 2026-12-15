@@ -124,11 +124,15 @@ private meta partial def withFunBinders {X : Type} (n : Nat) (names? : Option (A
     withNaryArg 1 (k acc)
 
 /-- Descend into a `Tele.app` function. The continuation runs under all binder scopes, allowing
-another telescopic function to be nested. -/
+another telescopic function to be nested. Over the empty telescope, the function may also be a
+constant lambda `fun _ => body`, the form `simp` leaves of `Tele.app (ULift.up body)`. -/
 private meta def withFunCore {X : Type} (n : Nat) (names? : Option (Array Name))
     (k : Array Ident → DelabM X) : DelabM X := do
   if let some names := names? then guard (names.size == n)
-  unless (← getExpr).isAppOfArity ``Tele.app 3 do failure
+  let e ← getExpr
+  if n == 0 && e.isLambda && !e.bindingBody!.hasLooseBVars then
+    return ← withBindingBodyUnusedName fun _ => k #[]
+  unless e.isAppOfArity ``Tele.app 3 do failure
   withNaryArg 2 (withFunBinders n names? #[] k)
 
 /-- Descend into a `Tele.app` function, assigning fresh names to its telescope fields. -/
@@ -155,6 +159,18 @@ meta def delabLam : Delab :=
   delabQuant 3 pure
     (fun x rest body => `(λ.. $x:ident $[$rest:ident]*, $body))
     (fun | `(λ.. $y:ident $[$ys:ident]*, $body) => some (y, ys, body) | _ => none)
+
+/-- Delaborate a telescopic function over a literal telescope, `Tele.app (fun x₁ … xₙ =>
+ULift.up body)`, as `λ.. x₁ … xₙ, body`. This is what `λ..` means in Rocq. -/
+@[app_delab Iris.Std.Tele.app]
+meta def delabAppLiteral : Delab := whenPPOption getPPNotation <| withOverApp 3 do
+  let some n := literalArity? ((← getExpr).getArg! 0) | failure
+  guard (n > 0)
+  withFun n fun xs => do
+    let body ← delab
+    let x := xs[0]!
+    let rest := xs.extract 1
+    `(λ.. $x:ident $[$rest:ident]*, $body)
 
 syntax:max "⟦" &"tele" (explicitBinders)? "⟧" : term
 syntax:max "⟦" &"tele_arg" term,* "⟧" : term
