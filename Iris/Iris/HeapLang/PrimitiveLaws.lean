@@ -955,7 +955,7 @@ theorem wp_faa {l : Loc} {i1 i2 : Int} :
 theorem wp_allocN_seq_lc (v : Val) {n : Int} {n' : Nat} (hn : 0 < n) :
     {{ steps_lb n' }} hl(allocn(#n, &v)) @ s; E
     {{ l, RET hl_val(#(.loc l));
-        ([∗list] i ∈ List.range n.toNat, (l + i) ↦ some v ∗ metaToken (l + i) ⊤) ∗
+        ([∗list] i ∈ List.range n.toNat, (l + i) ↦ v ∗ metaToken (l + i) ⊤) ∗
         £ (n' + 1) }} := by
   iintro %Φ #Hlb HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
@@ -967,7 +967,7 @@ theorem wp_allocN_seq_lc (v : Val) {n : Int} {n' : Nat} (hn : 0 < n) :
 @[rocq_alias heap_lang.wp_alloc_lc]
 theorem wp_alloc_lc (v : Val) {n : Nat} :
     {{ steps_lb n }} hl(ref(&v)) @ s; E
-    {{ l, RET hl_val(#l); l ↦ some v ∗ metaToken l ⊤ ∗ £ (n + 1) }} := by
+    {{ l, RET hl_val(#l); l ↦ v ∗ metaToken l ⊤ ∗ £ (n + 1) }} := by
   iintro %Φ #Hlb HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_alloc $$ [//]
@@ -976,7 +976,7 @@ theorem wp_alloc_lc (v : Val) {n : Nat} :
 
 @[rocq_alias heap_lang.wp_free_lc]
 theorem wp_free_lc {l : Loc} {v : Val} {n : Nat} :
-    {{ steps_lb n ∗ ▷ l ↦ some v }} hl(free(#l)) @ s; E {{ RET hl_val(#()); £ (n + 1) }} := by
+    {{ steps_lb n ∗ ▷ l ↦ v }} hl(free(#l)) @ s; E {{ RET hl_val(#()); £ (n + 1) }} := by
   iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_free $$ Hpt
@@ -985,8 +985,8 @@ theorem wp_free_lc {l : Loc} {v : Val} {n : Nat} :
 
 @[rocq_alias heap_lang.wp_load_lc]
 theorem wp_load_lc {l : Loc} {q} {v : Val} {n : Nat} :
-    {{ steps_lb n ∗ ▷ l ↦{q} some v }} hl(!v(#l)) @ s; E
-    {{ RET v; l ↦{q} some v ∗ £ (n + 1) }} := by
+    {{ steps_lb n ∗ ▷ l ↦{q} v }} hl(!v(#l)) @ s; E
+    {{ RET v; l ↦{q} v ∗ £ (n + 1) }} := by
   iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_load $$ Hpt
@@ -995,8 +995,8 @@ theorem wp_load_lc {l : Loc} {q} {v : Val} {n : Nat} :
 
 @[rocq_alias heap_lang.wp_store_lc]
 theorem wp_store_lc {l : Loc} {v v' : Val} {n : Nat} :
-    {{ steps_lb n ∗ ▷ l ↦ some v' }} hl(v(#l) ← &v) @ s; E
-    {{ RET hl_val(#()); l ↦ some v ∗ £ (n + 1) }} := by
+    {{ steps_lb n ∗ ▷ l ↦ v' }} hl(v(#l) ← &v) @ s; E
+    {{ RET hl_val(#()); l ↦ v ∗ £ (n + 1) }} := by
   iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_store $$ Hpt
@@ -1005,8 +1005,8 @@ theorem wp_store_lc {l : Loc} {v v' : Val} {n : Nat} :
 
 @[rocq_alias heap_lang.wp_xchg_lc]
 theorem wp_xchg_lc {l : Loc} {v w : Val} {n : Nat} :
-    {{ steps_lb n ∗ ▷ l ↦ some v }} hl(xchg(#l, &w)) @ s; E
-    {{ RET v; l ↦ some w ∗ £ (n + 1) }} := by
+    {{ steps_lb n ∗ ▷ l ↦ v }} hl(xchg(#l, &w)) @ s; E
+    {{ RET v; l ↦ w ∗ £ (n + 1) }} := by
   iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_xchg $$ Hpt
@@ -1016,8 +1016,8 @@ theorem wp_xchg_lc {l : Loc} {v w : Val} {n : Nat} :
 @[rocq_alias heap_lang.wp_cmpxchg_fail_lc]
 theorem wp_cmpXchg_fail_lc {l : Loc} {q} {v' v1 v2 : Val} {n : Nat}
     (hne : v' ≠ v1) (hsafe : v'.compareSafe v1) :
-    {{ steps_lb n ∗ ▷ l ↦{q} some v' }} hl(cmpXchg(#l, &v1, &v2)) @ s; E
-    {{ RET hl_val((&v', #false)); l ↦{q} some v' ∗ £ (n + 1) }} := by
+    {{ steps_lb n ∗ ▷ l ↦{q} v' }} hl(cmpXchg(#l, &v1, &v2)) @ s; E
+    {{ RET hl_val((&v', #false)); l ↦{q} v' ∗ £ (n + 1) }} := by
   iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_cmpXchg_fail hne hsafe $$ Hpt
@@ -1027,8 +1027,8 @@ theorem wp_cmpXchg_fail_lc {l : Loc} {q} {v' v1 v2 : Val} {n : Nat}
 @[rocq_alias heap_lang.wp_cmpxchg_suc_lc]
 theorem wp_cmpXchg_true_lc {l : Loc} {v' v1 v2 : Val} {n : Nat}
     (heq : v' = v1) (hsafe : v'.compareSafe v1) :
-    {{ steps_lb n ∗ ▷ l ↦ some v' }} hl(cmpXchg(#l, &v1, &v2)) @ s; E
-    {{ RET hl_val((&v', #true)); l ↦ some v2 ∗ £ (n + 1) }} := by
+    {{ steps_lb n ∗ ▷ l ↦ v' }} hl(cmpXchg(#l, &v1, &v2)) @ s; E
+    {{ RET hl_val((&v', #true)); l ↦ v2 ∗ £ (n + 1) }} := by
   iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_cmpXchg_true heq hsafe $$ Hpt
@@ -1037,8 +1037,8 @@ theorem wp_cmpXchg_true_lc {l : Loc} {v' v1 v2 : Val} {n : Nat}
 
 @[rocq_alias heap_lang.wp_faa_lc]
 theorem wp_faa_lc {l : Loc} {i1 i2 : Int} {n : Nat} :
-    {{ steps_lb n ∗ ▷ l ↦ some hl_val(#i1) }} hl(faa(#l, #i2)) @ s; E
-    {{ RET hl_val(#i1); l ↦ some hl_val(#(i1 + i2)) ∗ £ (n + 1) }} := by
+    {{ steps_lb n ∗ ▷ l ↦ hl_val(#i1) }} hl(faa(#l, #i2)) @ s; E
+    {{ RET hl_val(#i1); l ↦ hl_val(#(i1 + i2)) ∗ £ (n + 1) }} := by
   iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
   iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
   iapply twp_faa $$ Hpt
