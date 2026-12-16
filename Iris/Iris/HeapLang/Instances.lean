@@ -114,6 +114,19 @@ theorem mk_pure_prim_step {e1 e2 : Exp} (hstep : ∀ σ, BaseStep e1 σ [] e2 σ
   · exact ⟨e2, σ, [], BaseStep.ContextStep.intro (K := []) (hstep _)⟩
   · exact hpure (baseStep_of_primStep Hstep hsub)
 
+@[rocq_alias heap_lang.into_val_val]
+instance instIntoValVal {v : Val} : IntoVal (Exp.val v) v := ⟨rfl⟩
+
+@[rocq_alias heap_lang.as_val_val]
+instance instAsValVal {v : Val} : AsVal (Exp.val v) := ⟨v, rfl⟩
+
+#rocq_ignore heap_lang.AsRecV
+  "Rocq hides `pure_beta` from definitions via a `Hint Extern`; `instPureExecBeta` only matches \
+  a syntactic `rec`, and `wp_rec` unfolds the head with `whnf` itself."
+#rocq_ignore heap_lang.AsRecV_recv
+  "Rocq hides `pure_beta` from definitions via a `Hint Extern`; `instPureExecBeta` only matches \
+  a syntactic `rec`, and `wp_rec` unfolds the head with `whnf` itself."
+
 @[rocq_alias heap_lang.pure_if_true]
 instance instPureExecIfTrue : PureExec True 1 hl(if #true then &e1 else &e2) e1 where
   pureExec _ := by
