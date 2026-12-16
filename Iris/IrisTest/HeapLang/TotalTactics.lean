@@ -53,7 +53,7 @@ end pure
 section heap
 
 example {l : Loc} {v : Val} :
-    (l ↦ some v) ∗ ((l ↦ some v) -∗ Φ v) ⊢ WP hl(!v(#l)) @ s ; E [{ Φ }] := by
+    (l ↦ v) ∗ ((l ↦ v) -∗ Φ v) ⊢ WP hl(!v(#l)) @ s ; E [{ Φ }] := by
   iintro ⟨Hpt, HΦ⟩
   wp_load
   imodintro
@@ -61,8 +61,8 @@ example {l : Loc} {v : Val} :
 
 -- the load inside an evaluation context
 example {l : Loc} :
-    (l ↦ some hl_val(#2)) ⊢
-      WP hl(#1 + !v(#l)) @ s ; E [{ w, ⌜w = hl_val(#3)⌝ ∗ (l ↦ some hl_val(#2)) }] := by
+    (l ↦ hl_val(#2)) ⊢
+      WP hl(#1 + !v(#l)) @ s ; E [{ w, ⌜w = hl_val(#3)⌝ ∗ (l ↦ hl_val(#2)) }] := by
   iintro Hpt
   wp_load
   wp_binop
@@ -75,12 +75,12 @@ example {l : Loc} :
 #guard_msgs (whitespace := lax) in
 set_option pp.mvars false in
 example {l : Loc} {v : Val} :
-    ▷ (l ↦ some v) ⊢ WP hl(!v(#l)) @ s ; E [{ Φ }] := by
+    ▷ (l ↦ v) ⊢ WP hl(!v(#l)) @ s ; E [{ Φ }] := by
   iintro Hpt
   wp_load
 
 example {l : Loc} {v v' : Val} :
-    (l ↦ some v) ⊢ WP hl(v(#l) ← &v'; !v(#l)) @ s ; E [{ w, ⌜w = v'⌝ ∗ l ↦ some v' }] := by
+    (l ↦ v) ⊢ WP hl(v(#l) ← &v'; !v(#l)) @ s ; E [{ w, ⌜w = v'⌝ ∗ l ↦ v' }] := by
   iintro Hpt
   wp_store
   wp_load
@@ -89,14 +89,14 @@ example {l : Loc} {v v' : Val} :
   itrivial
 
 example {l : Loc} {v v' : Val} :
-    (l ↦ some v) ∗ ((l ↦ some v') -∗ Φ v) ⊢ WP hl(xchg(#l, &v')) @ s ; E [{ Φ }] := by
+    (l ↦ v) ∗ ((l ↦ v') -∗ Φ v) ⊢ WP hl(xchg(#l, &v')) @ s ; E [{ Φ }] := by
   iintro ⟨Hpt, HΦ⟩
   wp_xchg
   imodintro
   iapply HΦ $$ Hpt
 
 example {l : Loc} {z1 z2 : Int} :
-    (l ↦ some hl_val(#z1)) ∗ ((l ↦ some hl_val(#(z1 + z2))) -∗ Φ hl_val(#z1)) ⊢
+    (l ↦ hl_val(#z1)) ∗ ((l ↦ hl_val(#(z1 + z2))) -∗ Φ hl_val(#z1)) ⊢
       WP hl(faa(#l, #z2)) @ s ; E [{ Φ }] := by
   iintro ⟨Hpt, HΦ⟩
   wp_faa
@@ -104,7 +104,7 @@ example {l : Loc} {z1 z2 : Int} :
   iapply HΦ $$ Hpt
 
 example {l : Loc} :
-    (l ↦ some hl_val(#1)) ∗ ((l ↦ some hl_val(#2)) -∗ Φ hl_val((#1, #true))) ⊢
+    (l ↦ hl_val(#1)) ∗ ((l ↦ hl_val(#2)) -∗ Φ hl_val((#1, #true))) ⊢
       WP hl(cmpXchg(v(#l), v(#1), v(#2))) @ s ; E [{ Φ }] := by
   iintro ⟨Hpt, HΦ⟩
   wp_cmpxchg_suc
@@ -112,7 +112,7 @@ example {l : Loc} :
   iapply HΦ $$ Hpt
 
 example {l : Loc} :
-    (l ↦ some hl_val(#1)) ∗ ((l ↦ some hl_val(#1)) -∗ Φ hl_val((#1, #false))) ⊢
+    (l ↦ hl_val(#1)) ∗ ((l ↦ hl_val(#1)) -∗ Φ hl_val((#1, #false))) ⊢
       WP hl(cmpXchg(v(#l), v(#0), v(#2))) @ s ; E [{ Φ }] := by
   iintro ⟨Hpt, HΦ⟩
   wp_cmpxchg_fail
@@ -120,7 +120,7 @@ example {l : Loc} :
   iapply HΦ $$ Hpt
 
 example {l : Loc} {v v1 v2 : Val} (hsafe : v.compareSafe v1) :
-    (l ↦ some v) ⊢ WP hl(cmpXchg(v(#l), v(&v1), v(&v2))) @ s ; E [{ _r, ∃ w, l ↦ some w }] := by
+    (l ↦ v) ⊢ WP hl(cmpXchg(v(#l), v(&v1), v(&v2))) @ s ; E [{ _r, ∃ w, l ↦ w }] := by
   iintro Hpt
   wp_cmpxchg with Heq Hne
   · imodintro
@@ -131,14 +131,14 @@ example {l : Loc} {v v1 v2 : Val} (hsafe : v.compareSafe v1) :
     iexact Hpt
 
 example {l : Loc} {v : Val} :
-    (l ↦ some v) ∗ Φ hl_val(#()) ⊢ WP hl(free(#l)) @ s ; E [{ Φ }] := by
+    (l ↦ v) ∗ Φ hl_val(#()) ⊢ WP hl(free(#l)) @ s ; E [{ Φ }] := by
   iintro ⟨Hpt, HΦ⟩
   wp_free
   imodintro
   iexact HΦ
 
 example {v : Val} :
-    ⊢ WP hl(ref(&v)) @ s ; E [{ w, ∃ l : Loc, ⌜w = hl_val(#l)⌝ ∗ l ↦ some v }] := by
+    ⊢ WP hl(ref(&v)) @ s ; E [{ w, ∃ l : Loc, ⌜w = hl_val(#l)⌝ ∗ l ↦ v }] := by
   wp_alloc l with Hl
   imodintro
   iexists l
@@ -160,7 +160,7 @@ end heap
 section apply
 
 example {l : Loc} {v : Val} : ⊢@{IProp GF}
-    l ↦ some v -∗ WP hl(!v(#l)) @ s ; E [{ w, ⌜w = v⌝ }] := by
+    l ↦ v -∗ WP hl(!v(#l)) @ s ; E [{ w, ⌜w = v⌝ }] := by
   iintro Hpt
   wp_apply twp_load $$ Hpt
   iintro Hpt
@@ -168,7 +168,7 @@ example {l : Loc} {v : Val} : ⊢@{IProp GF}
 
 -- under an evaluation context, after pure steps
 example {l : Loc} : ⊢@{IProp GF}
-    l ↦ some hl_val(#1) -∗ WP hl((#0 + #1) + !v(#l)) @ s ; E [{ w, ⌜w = hl_val(#2)⌝ }] := by
+    l ↦ hl_val(#1) -∗ WP hl((#0 + #1) + !v(#l)) @ s ; E [{ w, ⌜w = hl_val(#2)⌝ }] := by
   iintro Hpt
   wp_smart_apply twp_load $$ Hpt
   iintro Hpt

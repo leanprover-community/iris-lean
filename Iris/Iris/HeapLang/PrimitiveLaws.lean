@@ -44,21 +44,189 @@ attribute [reducible, instance] HeapLangGpreS.inv_heap_pre
 #rocq_ignore heap_lang.subG_heapGpreS "Superseded by Lean's direct `ElemG` typeclass synthesis."
 
 /-! ### The heap_lang points-to assertion
-The HeapLang points-to assertion is taken from `gen_heap`. -/
+The HeapLang points-to assertion is `gen_heap`'s at `some v`. Freed locations
+(`none`) have no HeapLang points-to. -/
 
-attribute [rocq_alias heap_lang.pointsto] pointsTo
-attribute [rocq_alias heap_lang.pointsto_timeless] instTimelessPointsTo
-attribute [rocq_alias heap_lang.pointsto_fractional] instFractionalPointsTo
-attribute [rocq_alias heap_lang.pointsto_as_fractional] instAsFractionalPointsTo
-attribute [rocq_alias heap_lang.pointsto_valid] pointsTo_cmraValid
-attribute [rocq_alias heap_lang.pointsto_valid_2] pointsTo_op_cmraValid
-attribute [rocq_alias heap_lang.primitive_laws.pointsto_agree] pointsTo_agree
-attribute [rocq_alias heap_lang.primitive_laws.pointsto_combine] pointsTo_combine
-attribute [rocq_alias heap_lang.pointsto_frac_ne] pointsTo_frac_ne
-attribute [rocq_alias heap_lang.pointsto_ne] pointsTo_ne
-attribute [rocq_alias heap_lang.pointsto_persist] pointsTo_persist
-attribute [rocq_alias heap_lang.pointsto_unpersist] pointsTo_unpersist
-attribute [rocq_alias heap_lang.pointsto_persistent] instPersistentPointsTo
+section pointsTo
+
+open ProofMode
+
+variable {GF : BundledGFunctors} [genHeapGS Loc (Option Val) GF HeapF]
+local bi (IProp GF)
+
+@[rocq_alias heap_lang.pointsto]
+def pointsTo (l : Loc) (dq : DFrac) (v : Val) : IProp GF := Iris.pointsTo l dq (some v)
+
+scoped notation:50 (priority := high) l:50 " ↦{" dq "} " v:50 => HeapLang.pointsTo l dq v
+scoped notation:50 (priority := high) l:50 " ↦ " v:50 => HeapLang.pointsTo l (DFrac.own 1) v
+
+variable {l l₁ l₂ : Loc} {dq dq₁ dq₂ : DFrac} {v v₁ v₂ : Val} {q : Qp}
+
+@[rocq_alias heap_lang.pointsto_timeless]
+instance instTimelessPointsTo : BI.Timeless (l ↦{dq} v) :=
+  inferInstanceAs (BI.Timeless (Iris.pointsTo l dq (some v)))
+
+@[rocq_alias heap_lang.pointsto_fractional]
+instance instFractionalPointsTo : Fractional (l ↦{.own ·} v) :=
+  inferInstanceAs (Fractional fun q => Iris.pointsTo l (.own q) (some v))
+
+@[rocq_alias heap_lang.pointsto_as_fractional]
+instance instAsFractionalPointsTo : AsFractional (l ↦{.own q} v) ioΦ (l ↦{.own ·} v) ioq q :=
+  inferInstanceAs
+    (AsFractional (Iris.pointsTo l (.own q) (some v)) ioΦ (fun q => Iris.pointsTo l (.own q) (some v)) ioq q)
+
+@[rocq_alias heap_lang.pointsto_persistent]
+instance instPersistentPointsTo : BI.Persistent (l ↦{.discard} v) :=
+  inferInstanceAs (BI.Persistent (Iris.pointsTo l .discard (some v)))
+
+@[rocq_alias heap_lang.pointsto_combine_sep_gives]
+instance instCombineSepGivesPointsTo :
+    CombineSepGives (l ↦{dq₁} v₁) (l ↦{dq₂} v₂) iprop(⌜✓ (dq₁ • dq₂) ∧ v₁ = v₂⌝) where
+  combine_sep_gives := by
+    unfold pointsTo
+    iintro H
+    icases pointsTo_op_cmraValid $$ H with ⟨%Hv, %Heq⟩
+    imodintro
+    ipureintro
+    exact ⟨Hv, Option.some.inj Heq⟩
+
+@[rocq_alias heap_lang.primitive_laws.pointsto_combine]
+theorem pointsTo_combine : l ↦{dq₁} v₁ ∗ l ↦{dq₂} v₂ ⊢ l ↦{dq₁ • dq₂} v₁ ∗ ⌜v₁ = v₂⌝ := by
+  unfold pointsTo
+  iintro H
+  icases Iris.pointsTo_combine $$ H with ⟨H, %Heq⟩
+  iframe H
+  ipureintro
+  exact Option.some.inj Heq
+
+/-- Lower priority than `combineSepAsFractional`, which kicks in for `DFrac.own`. -/
+@[rocq_alias heap_lang.pointsto_combine_as]
+instance (priority := default - 15) instCombineSepAsPointsTo :
+    CombineSepAs (l ↦{dq₁} v₁) (l ↦{dq₂} v₂) (l ↦{dq₁ • dq₂} v₁) where
+  combine_sep_as := by
+    iintro H
+    icases pointsTo_combine $$ H with ⟨$, -⟩
+
+@[rocq_alias heap_lang.pointsto_valid]
+theorem pointsTo_cmraValid : l ↦{dq} v ⊢ ⌜✓ dq⌝ := Iris.pointsTo_cmraValid
+
+@[rocq_alias heap_lang.pointsto_valid_2]
+theorem pointsTo_op_cmraValid : l ↦{dq₁} v₁ ∗ l ↦{dq₂} v₂ ⊢ ⌜✓ (dq₁ • dq₂)⌝ ∧ ⌜v₁ = v₂⌝ := by
+  unfold pointsTo
+  iintro H
+  icases Iris.pointsTo_op_cmraValid $$ H with ⟨%Hv, %Heq⟩
+  isplit <;> ipureintro
+  · exact Hv
+  · exact Option.some.inj Heq
+
+@[rocq_alias heap_lang.primitive_laws.pointsto_agree]
+theorem pointsTo_agree : l ↦{dq₁} v₁ ∗ l ↦{dq₂} v₂ ⊢ ⌜v₁ = v₂⌝ := by
+  unfold pointsTo
+  iintro H
+  icases Iris.pointsTo_agree $$ H with %Heq
+  ipureintro; exact Option.some.inj Heq
+
+@[rocq_alias heap_lang.pointsto_frac_ne]
+theorem pointsTo_frac_ne (Hk : ¬ ✓ (dq₁ • dq₂)) :
+    ⊢ l₁ ↦{dq₁} v₁ -∗ l₂ ↦{dq₂} v₂ -∗ ⌜l₁ ≠ l₂⌝ :=
+  Iris.pointsTo_frac_ne Hk
+
+@[rocq_alias heap_lang.pointsto_ne]
+theorem pointsTo_ne : ⊢ l₁ ↦ v₁ -∗ l₂ ↦{dq₂} v₂ -∗ ⌜l₁ ≠ l₂⌝ := Iris.pointsTo_ne
+
+@[rocq_alias heap_lang.pointsto_persist]
+theorem pointsTo_persist : ⊢ l ↦{dq} v ==∗ l ↦{.discard} v := Iris.pointsTo_persist
+
+@[rocq_alias heap_lang.pointsto_unpersist]
+theorem pointsTo_unpersist : ⊢ l ↦{.discard} v ==∗ ∃ q, l ↦{.own q} v := Iris.pointsTo_unpersist
+
+@[rocq_alias heap_lang.frame_pointsto]
+instance (priority := high) instFramePointsTo (p : Bool) (q₁ q₂ r : Qp)
+    [FrameFractionalQp q₁ q₂ r] :
+    Frame p (l ↦{.own q₁} v) (l ↦{.own q₂} v) (l ↦{.own r} v) :=
+  frame_fractional (l ↦{.own ·} v) q₁ q₂ r
+
+end pointsTo
+
+/-! ### The heap_lang invariant points-to assertions
+The `gen_inv_heap` assertions at `some v`, with a predicate on `Val` that rules out
+freed locations. -/
+
+section invPointsTo
+
+variable {GF : BundledGFunctors} [InvGS_gen hlc GF] [genHeapGS Loc (Option Val) GF HeapF]
+  [invHeapGS Loc (Option Val) GF HeapF]
+local bi (IProp GF)
+
+@[rocq_alias heap_lang.inv_pointsto_own]
+def invPointsToOwn (l : Loc) (v : Val) (I : Val → Prop) : IProp GF :=
+  Iris.invPointsToOwn l (some v) (·.elim False I)
+
+@[rocq_alias heap_lang.inv_pointsto]
+def invPointsTo (l : Loc) (I : Val → Prop) : IProp GF :=
+  Iris.invPointsTo l (·.elim False I)
+
+scoped notation:50 (priority := high) l:50 " ↦_" I:max v:50 => HeapLang.invPointsToOwn l v I
+scoped notation:50 (priority := high) l:50 " ↦_" I:max "□" => HeapLang.invPointsTo l I
+
+#rocq_ignore heap_lang.inv_pointsto_own_proper
+  "Pointwise `Iff` on `Val → Prop` is Lean equality by `funext`/`propext`; congruence is `congrArg`."
+#rocq_ignore heap_lang.inv_pointsto_proper
+  "Pointwise `Iff` on `Val → Prop` is Lean equality by `funext`/`propext`; congruence is `congrArg`."
+
+variable {E : CoPset} {l : Loc} {v : Val} {I : Val → Prop}
+
+@[rocq_alias heap_lang.make_inv_pointsto]
+theorem make_invPointsTo (hN : ↑invHeapN ⊆ E) (hI : I v) :
+    invHeapInv -∗ l ↦ v ={E}=∗ l ↦_I v :=
+  Iris.make_invPointsTo (v := some v) (I := (·.elim False I)) hN hI
+
+omit [genHeapGS Loc (Option Val) GF HeapF] in
+@[rocq_alias heap_lang.inv_pointsto_own_inv]
+theorem invPointsToOwn_inv : l ↦_I v -∗ l ↦_I □ := Iris.invPointsToOwn_inv _ _ _
+
+@[rocq_alias heap_lang.inv_pointsto_own_acc_strong]
+theorem invPointsToOwn_acc_strong (hN : ↑invHeapN ⊆ E) :
+    invHeapInv ={E, E \ ↑invHeapN}=∗ ∀ (l : Loc) (v : Val) (I : Val → Prop), l ↦_I v -∗
+      ⌜I v⌝ ∗ l ↦ v ∗ ∀ w, ⌜I w⌝ -∗ l ↦ w ==∗ l ↦_I w ∗ |={E \ ↑invHeapN, E}=> True := by
+  unfold invPointsToOwn pointsTo
+  iintro #Hinv
+  imod Iris.invPointsToOwn_acc_strong hN $$ Hinv with Hacc
+  iintro !> %l %v %I Hl
+  icases Hacc $$ %l %(some v) %(·.elim False I) Hl with ⟨%HI, Hl, Hclose⟩
+  replace HI : I v := HI
+  iframe Hl %HI
+  iintro %w %HIw Hl
+  iapply Hclose $$ %(some w) %HIw Hl
+
+@[rocq_alias heap_lang.inv_pointsto_own_acc]
+theorem invPointsToOwn_acc (hN : ↑invHeapN ⊆ E) :
+    invHeapInv -∗ l ↦_I v ={E, E \ ↑invHeapN}=∗
+      ⌜I v⌝ ∗ l ↦ v ∗ ∀ w, ⌜I w⌝ -∗ l ↦ w ={E \ ↑invHeapN, E}=∗ l ↦_I w := by
+  unfold invPointsToOwn pointsTo
+  iintro #Hinv Hl
+  imod Iris.invPointsToOwn_acc hN $$ Hinv Hl with ⟨%HI, Hl, Hclose⟩
+  replace HI : I v := HI
+  iframe Hl %HI
+  iintro !> %w %HIw Hl
+  iapply Hclose $$ %(some w) %HIw Hl
+
+@[rocq_alias heap_lang.inv_pointsto_acc]
+theorem invPointsTo_acc (hN : ↑invHeapN ⊆ E) :
+    invHeapInv -∗ l ↦_I □ ={E, E \ ↑invHeapN}=∗
+      ∃ v, ⌜I v⌝ ∗ l ↦ v ∗ (l ↦ v ={E \ ↑invHeapN, E}=∗ ⌜True⌝) := by
+  unfold invPointsTo pointsTo
+  iintro #Hinv Hl
+  imod Iris.invPointsTo_acc hN $$ Hinv Hl with ⟨%v, %HI, Hl, Hclose⟩
+  cases v with
+  | none => exact absurd HI id
+  | some v =>
+    imodintro
+    iexists v
+    replace HI : I v := HI
+    iframe Hl Hclose %HI
+
+end invPointsTo
 
 #rocq_ignore heap_lang.pointsto_def "Rocq sealing auxiliary definition."
 #rocq_ignore heap_lang.pointsto_aux "Rocq sealing auxiliary definition."
@@ -259,7 +427,7 @@ theorem twp_fork {e : Exp} :
 
 @[rocq_alias heap_lang.heap_array_to_seq_pointsto]
 theorem allocCells_toSeq_pointsTo {l : Loc} {v : Val} {n : Nat} :
-    ([∗map] l' ↦ ov ∈ allocCells l n v, l' ↦ ov) ⊢
+    ([∗map] l' ↦ ov ∈ allocCells l n v, Iris.pointsTo l' (DFrac.own 1) ov) ⊢
       [∗list] i ∈ List.range n, l + i ↦ v := by
   induction n with
   | zero => exact BI.BigSepM.bigSepM_empty.1.trans BI.BigSepL.bigSepL_nil.2
@@ -288,7 +456,7 @@ theorem heapArray_toSeq_metaToken {l : Loc} {vs : List (Option Val)} {n : Nat}
 theorem twp_allocN_seq {v : Val} {n : Int} (hn : 0 < n) :
     [{ True }] hl(allocn(#n, &v)) @ s; E
     [{ l, RET hl_val(#(.loc l));
-        ([∗list] i ∈ List.range n.toNat, (l + i) ↦ some v ∗ metaToken (l + i) ⊤) }] := by
+        ([∗list] i ∈ List.range n.toNat, (l + i) ↦ v ∗ metaToken (l + i) ⊤) }] := by
   iintro %Φ - HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -323,7 +491,7 @@ theorem twp_allocN_seq {v : Val} {n : Int} (hn : 0 < n) :
 theorem wp_allocN_seq (v : Val) {n : Int} (hn : 0 < n) :
     {{ True }} hl(allocn(#n, &v)) @ s; E
     {{ l, RET hl_val(#(.loc l));
-        ([∗list] i ∈ List.range n.toNat, (l + i) ↦ some v ∗ metaToken (l + i) ⊤) }} := by
+        ([∗list] i ∈ List.range n.toNat, (l + i) ↦ v ∗ metaToken (l + i) ⊤) }} := by
   iintro %Φ _ HΦ
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_allocN_seq hn
@@ -334,7 +502,7 @@ theorem wp_allocN_seq (v : Val) {n : Int} (hn : 0 < n) :
 
 @[rocq_alias heap_lang.twp_alloc]
 theorem twp_alloc (v : Val) :
-    [{ True }] hl(ref(&v)) @ s; E [{ l, RET hl_val(#l); l ↦ some v ∗ metaToken l ⊤ }] := by
+    [{ True }] hl(ref(&v)) @ s; E [{ l, RET hl_val(#l); l ↦ v ∗ metaToken l ⊤ }] := by
   iintro %Φ - HΦ
   iapply twp_allocN_seq (by omega)
   · itrivial
@@ -345,7 +513,7 @@ theorem twp_alloc (v : Val) :
 
 @[rocq_alias heap_lang.wp_alloc]
 theorem wp_alloc (v : Val) :
-    {{ True }} hl(ref(&v)) @ s; E {{ l, RET hl_val(#l); l ↦ some v ∗ metaToken l ⊤}} := by
+    {{ True }} hl(ref(&v)) @ s; E {{ l, RET hl_val(#l); l ↦ v ∗ metaToken l ⊤}} := by
   iintro %Φ _ HΦ
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_alloc $$ [//]
@@ -354,7 +522,8 @@ theorem wp_alloc (v : Val) :
 
 @[rocq_alias heap_lang.twp_load]
 theorem twp_load {l : Loc} {q} {v : Val} :
-    [{ l ↦{q} some v }] hl(!v(#l)) @ s; E [{ RET v; l ↦{q} some v }] := by
+    [{ l ↦{q} v }] hl(!v(#l)) @ s; E [{ RET v; l ↦{q} v }] := by
+  unfold pointsTo
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -374,7 +543,7 @@ theorem twp_load {l : Loc} {q} {v : Val} :
 
 @[rocq_alias heap_lang.wp_load]
 theorem wp_load {l : Loc} {q} {v : Val} :
-    {{ ▷ l ↦{q} some v }} hl(!v(#l)) @ s; E {{ RET v; l ↦{q} some v }} := by
+    {{ ▷ l ↦{q} v }} hl(!v(#l)) @ s; E {{ RET v; l ↦{q} v }} := by
   iintro %Φ >Hpt HΦ
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_load $$ Hpt
@@ -384,7 +553,8 @@ theorem wp_load {l : Loc} {q} {v : Val} :
 
 @[rocq_alias heap_lang.twp_store]
 theorem twp_store {l : Loc} {v v' : Val} :
-    [{ l ↦ some v' }] hl(v(#l) ← &v) @ s; E [{ RET hl_val(#()); l ↦ some v }] := by
+    [{ l ↦ v' }] hl(v(#l) ← &v) @ s; E [{ RET hl_val(#()); l ↦ v }] := by
+  unfold pointsTo
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -406,7 +576,7 @@ theorem twp_store {l : Loc} {v v' : Val} :
 
 @[rocq_alias heap_lang.wp_store]
 theorem wp_store {l : Loc} {v v' : Val} :
-    {{ ▷ l ↦ some v' }} hl(v(#l) ← &v) @ s; E {{ RET hl_val(#()); l ↦ some v }} := by
+    {{ ▷ l ↦ v' }} hl(v(#l) ← &v) @ s; E {{ RET hl_val(#()); l ↦ v }} := by
   iintro %Φ >Hpt HΦ
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_store $$ Hpt
@@ -416,8 +586,9 @@ theorem wp_store {l : Loc} {v v' : Val} :
 
 @[rocq_alias heap_lang.twp_cmpxchg_fail]
 theorem twp_cmpXchg_fail {l : Loc} {q} {v' v1 v2 : Val} (hne : v' ≠ v1) (hsafe : v'.compareSafe v1) :
-    [{ l ↦{q} some v' }] hl(cmpXchg(#l, &v1, &v2)) @ s; E
-      [{ RET hl_val((&v', #false)); l ↦{q} some v' }] := by
+    [{ l ↦{q} v' }] hl(cmpXchg(#l, &v1, &v2)) @ s; E
+      [{ RET hl_val((&v', #false)); l ↦{q} v' }] := by
+  unfold pointsTo
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -442,8 +613,8 @@ theorem twp_cmpXchg_fail {l : Loc} {q} {v' v1 v2 : Val} (hne : v' ≠ v1) (hsafe
 theorem wp_cmpXchg_fail {l : Loc} {q} {v' : Val} {e1 : Exp} {v1 : Val} {e2 : Exp} {v2 : Val}
     (Heq1 : toVal e1 = .some v1) (Heq2 : toVal e2 = .some v2) (Heq3 : v'.compareSafe v1)
     (Heq4 : decide (v' = v1) = false) :
-    {{ ▷ l ↦{q} some v' }} hl(cmpXchg(v(#l), &e1, &e2)) @ s; E
-    {{ RET hl_val((&v', #false)); l ↦{q} some v' }} := by
+    {{ ▷ l ↦{q} v' }} hl(cmpXchg(v(#l), &e1, &e2)) @ s; E
+    {{ RET hl_val((&v', #false)); l ↦{q} v' }} := by
   rw [show e1 = ToVal.ofVal v1 by grind, show e2 = ToVal.ofVal v2 by grind]
   iintro %Φ >Hpt HΦ
   iapply twp.wp_step _ rfl $$ HΦ
@@ -455,8 +626,9 @@ theorem wp_cmpXchg_fail {l : Loc} {q} {v' : Val} {e1 : Exp} {v1 : Val} {e2 : Exp
 @[rocq_alias heap_lang.twp_cmpxchg_suc]
 theorem twp_cmpXchg_true {l : Loc} {v' v1 v2 : Val}
     (heq : v' = v1) (hsafe : v'.compareSafe v1) :
-    [{ l ↦ some v' }] hl(cmpXchg(#l, &v1, &v2)) @ s; E
-      [{ RET hl_val((&v', #true)); l ↦ some v2 }] := by
+    [{ l ↦ v' }] hl(cmpXchg(#l, &v1, &v2)) @ s; E
+      [{ RET hl_val((&v', #true)); l ↦ v2 }] := by
+  unfold pointsTo
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -484,8 +656,8 @@ theorem twp_cmpXchg_true {l : Loc} {v' v1 v2 : Val}
 theorem wp_cmpXchg_true {l : Loc} {v' : Val} {e1 : Exp} {v1 : Val} {e2 : Exp} {v2 : Val}
     (Heq1 : toVal e1 = .some v1) (Heq2 : toVal e2 = .some v2) (Heq3 : v'.compareSafe v1)
     (Heq4 : decide (v' = v1) = true) :
-    {{ ▷ l ↦ some v' }} hl(cmpXchg(v(#l), &e1, &e2)) @ s; E
-    {{ RET hl_val((&v', #true)); l ↦ some v2 }} := by
+    {{ ▷ l ↦ v' }} hl(cmpXchg(v(#l), &e1, &e2)) @ s; E
+    {{ RET hl_val((&v', #true)); l ↦ v2 }} := by
   rw [show e1 = ToVal.ofVal v1 by grind, show e2 = ToVal.ofVal v2 by grind]
   iintro %Φ >Hpt HΦ
   iapply twp.wp_step _ rfl $$ HΦ
@@ -496,7 +668,8 @@ theorem wp_cmpXchg_true {l : Loc} {v' : Val} {e1 : Exp} {v1 : Val} {e2 : Exp} {v
 
 @[rocq_alias heap_lang.twp_free]
 theorem twp_free {l : Loc} {v : Val} :
-    [{ l ↦ some v }] hl(free(#l)) @ s; E [{ RET hl_val(#()); l ↦ none }] := by
+    [{ l ↦ v }] hl(free(#l)) @ s; E [{ RET hl_val(#()); True }] := by
+  unfold pointsTo
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -510,24 +683,25 @@ theorem twp_free {l : Loc} {v : Val} :
     grind
   iintro %κ %e₂ %σ₂ %efs %Hstep
   rcases Hstep
-  imod genHeap_update (v₂ := none) $$ [$Hσ $Hpt] with ⟨Hσ, Hpt⟩
-  ihave HΦ := HΦ $$ Hpt
+  imod genHeap_update (v₂ := none) $$ [$Hσ $Hpt] with ⟨Hσ, -⟩
+  ihave HΦ := HΦ $$ [//]
   rw [State.initHeap_singleton]
   iframe
   itrivial
 
 @[rocq_alias heap_lang.wp_free]
 theorem wp_free {l : Loc} {v : Val} :
-    {{ ▷ l ↦ some v }} hl(free(#l)) @ s; E {{ RET hl_val(#()); l ↦ none }} := by
+    {{ ▷ l ↦ v }} hl(free(#l)) @ s; E {{ RET hl_val(#()); True }} := by
   iintro %Φ >Hpt HΦ
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_free $$ Hpt
-  iintro Hpt HΦ
-  iapply HΦ $$ Hpt
+  iintro - HΦ
+  iapply HΦ $$ [//]
 
 @[rocq_alias heap_lang.twp_xchg]
 theorem twp_xchg {l : Loc} {v w : Val} :
-    [{ l ↦ some v }] hl(xchg(#l, &w)) @ s; E [{ RET v; l ↦ some w }] := by
+    [{ l ↦ v }] hl(xchg(#l, &w)) @ s; E [{ RET v; l ↦ w }] := by
+  unfold pointsTo
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -550,7 +724,7 @@ theorem twp_xchg {l : Loc} {v w : Val} :
 
 @[rocq_alias heap_lang.wp_xchg]
 theorem wp_xchg {l : Loc} {v w : Val} :
-    {{ ▷ l ↦ some v }} hl(xchg(#l, &w)) @ s; E {{ RET v; l ↦ some w }} := by
+    {{ ▷ l ↦ v }} hl(xchg(#l, &w)) @ s; E {{ RET v; l ↦ w }} := by
   iintro %Φ >Hpt HΦ
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_xchg $$ Hpt
@@ -560,8 +734,9 @@ theorem wp_xchg {l : Loc} {v w : Val} :
 
 @[rocq_alias heap_lang.twp_faa]
 theorem twp_faa {l : Loc} {i1 i2 : Int} :
-    [{ l ↦ some hl_val(#i1) }] hl(faa(#l, #i2)) @ s; E
-      [{ RET hl_val(#i1); l ↦ some hl_val(#(i1 + i2)) }] := by
+    [{ l ↦ hl_val(#i1) }] hl(faa(#l, #i2)) @ s; E
+      [{ RET hl_val(#i1); l ↦ hl_val(#(i1 + i2)) }] := by
+  unfold pointsTo
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
@@ -586,8 +761,8 @@ theorem twp_faa {l : Loc} {i1 i2 : Int} :
 
 @[rocq_alias heap_lang.wp_faa]
 theorem wp_faa {l : Loc} {i1 i2 : Int} :
-    {{ ▷ l ↦ some hl_val(#i1) }} hl(faa(#l, #i2)) @ s; E
-    {{ RET hl_val(#i1); l ↦ some hl_val(#(i1 + i2)) }} := by
+    {{ ▷ l ↦ hl_val(#i1) }} hl(faa(#l, #i2)) @ s; E
+    {{ RET hl_val(#i1); l ↦ hl_val(#(i1 + i2)) }} := by
   iintro %Φ >Hpt HΦ
   iapply twp.wp_step _ rfl $$ HΦ
   iapply twp_faa $$ Hpt

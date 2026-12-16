@@ -47,7 +47,7 @@ variable [HeapLangGS hlc GF] [SpawnG GF] (N : Namespace)
 
 @[rocq_alias heap_lang.spawn_inv]
 def spawnInv (γ : GName) (l : Loc) (Ψ : Val → IProp GF) : IProp GF := iprop%
-  ∃ lv : Val, (l ↦ some lv) ∗
+  ∃ lv : Val, (l ↦ lv) ∗
     (⌜lv = hl_val(none())⌝ ∨
      ∃ w : Val, ⌜lv = hl_val(some(&w))⌝ ∗ (Ψ w ∨ token γ))
 

@@ -53,7 +53,7 @@ local bi (IProp GF)
 
 /-- The shared counter invariant: the location holds `n`, tracked by the ghost state `A n`. -/
 abbrev counterInv (A : Nat → IProp GF) (l : Loc) : IProp GF := iprop%
-  ∃ n : Nat, A n ∗ l ↦ some hl_val(#n)
+  ∃ n : Nat, A n ∗ l ↦ hl_val(#n)
 
 private theorem incr_spec {A : Nat → IProp GF} (P : IProp GF) (Q : IProp GF) (l : Loc)
     (hupd : ∀ c : Nat, iprop(A c ∗ P) ⊢ iprop(|==> (A (c + 1) ∗ Q))) :

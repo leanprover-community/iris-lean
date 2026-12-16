@@ -54,7 +54,7 @@ def locked (γ : GName) : IProp GF := token γ
 
 @[rocq_alias heap_lang.spin_lock.lock_inv]
 def lockInv (γ : GName) (l : Loc) (R : IProp GF) : IProp GF := iprop%
-  ∃ b : Bool, (l ↦ some hl_val(#b)) ∗ (if b then True else locked γ ∗ R)
+  ∃ b : Bool, (l ↦ hl_val(#b)) ∗ (if b then True else locked γ ∗ R)
 
 @[rocq_alias heap_lang.spin_lock.is_lock]
 def isLock (γ : GName) (lk : Val) (R : IProp GF) : IProp GF := iprop%
