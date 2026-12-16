@@ -31,8 +31,8 @@ variable [HeapLangGS hlc GF]
 
 @[rocq_alias heap_lang.incr_phy_spec]
 theorem incrPhy_spec (l : Loc) :
-    ⊢ iprop(<<{ ∀∀ (v : Int), l ↦ some hl_val(#v) }>> hl(&incrPhy #l) @ ∅
-      <<{ l ↦ some hl_val(#(v + 1 : Int)) | RET hl_val(#v) }>>) := by
+    ⊢ iprop(<<{ ∀∀ (v : Int), l ↦ hl_val(#v) }>> hl(&incrPhy #l) @ ∅
+      <<{ l ↦ hl_val(#(v + 1 : Int)) | RET hl_val(#v) }>>) := by
   isimp [atomic_wp]
   iintro %Φ AU
   iloeb as IH
@@ -206,7 +206,7 @@ theorem weakIncr_spec (l : Loc) (v : Int) :
   iapply aacc_aupd_commit subset_refl $$ AU
   iintro %⟨x, ⟨⟩⟩ Hα
   isimp at Hα
-  ihave %hvx := pointsTo_agree H l _ _ _ _ $$ Hl Hα
+  ihave %hvx := AtomicHeap.pointsTo_agree H l _ _ _ _ $$ Hl Hα
   obtain rfl : x = v := by grind
   icombine Hl Hα as Hl
   iaaccintro %⟦tele_arg hl_val(#x)⟧ [Hl] <;> isimp

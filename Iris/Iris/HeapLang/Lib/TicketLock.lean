@@ -89,7 +89,7 @@ abbrev ticket (x : Nat) : TicketR := ◯ (none, .valid {x})
 @[rocq_alias heap_lang.ticket_lock.lock_inv]
 def lockInv (γ : GName) (lo ln : Loc) (R : IProp GF) : IProp GF := iprop(
   ∃ o n : Nat,
-    lo ↦ some hl_val(#o) ∗ ln ↦ some hl_val(#n) ∗ own γ (auth n) ∗
+    lo ↦ hl_val(#o) ∗ ln ↦ hl_val(#n) ∗ own γ (auth n) ∗
     (own γ owner ∗ R ∨ own γ (ticket o)))
 
 @[rocq_alias heap_lang.ticket_lock.is_lock]

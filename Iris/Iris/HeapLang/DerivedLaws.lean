@@ -46,7 +46,7 @@ instance instAsFractionalArray {q : Qp} :
 theorem array_nil : (l ↦∗{dq} []) ⊣⊢ emp := .rfl
 
 @[rocq_alias heap_lang.array_singleton]
-theorem array_singleton : (l ↦∗{dq} [v]) ⊣⊢ l ↦{dq} some v := by
+theorem array_singleton : (l ↦∗{dq} [v]) ⊣⊢ l ↦{dq} v := by
   unfold array
   refine BigSepL.bigSepL_singleton.trans (.of_eq ?_)
   rw [show l + 0 = l from loc_add_zero l]
@@ -64,7 +64,7 @@ theorem array_app {ws : List Val} :
 
 @[rocq_alias heap_lang.array_cons]
 theorem array_cons :
-    (l ↦∗{dq} (v :: vs)) ⊣⊢ l ↦{dq} some v ∗ (l + (1 : Int)) ↦∗{dq} vs := by
+    (l ↦∗{dq} (v :: vs)) ⊣⊢ l ↦{dq} v ∗ (l + (1 : Int)) ↦∗{dq} vs := by
   unfold array
   refine BigSepL.bigSepL_cons.trans ?_
   refine sep_congr (.of_eq ?_) (.of_eq (BigSepL.bigSepL_eq_of_forall_eq @fun k x => ?_))
@@ -73,14 +73,14 @@ theorem array_cons :
 
 @[rocq_alias heap_lang.array_cons_frame]
 instance (priority := high) frameArrayCons {R Q : IProp GF}
-    [h : Frame false R iprop(l ↦{dq} some v ∗ (l + (1 : Int)) ↦∗{dq} vs) Q] :
+    [h : Frame false R iprop(l ↦{dq} v ∗ (l + (1 : Int)) ↦∗{dq} vs) Q] :
     Frame false R (l ↦∗{dq} (v :: vs)) Q where
   frame := h.frame.trans array_cons.2
 
 @[rocq_alias heap_lang.update_array]
 theorem update_array {off : Nat} (h : vs[off]? = some v) :
-    (l ↦∗{dq} vs) ⊢ (l + Int.ofNat off) ↦{dq} some v ∗
-      ∀ v', (l + Int.ofNat off) ↦{dq} some v' -∗ l ↦∗{dq} vs.set off v' :=
+    (l ↦∗{dq} vs) ⊢ (l + Int.ofNat off) ↦{dq} v ∗
+      ∀ v', (l + Int.ofNat off) ↦{dq} v' -∗ l ↦∗{dq} vs.set off v' :=
   BigSepL.bigSepL_insert_acc h
 
 /-- The array `vs` is unchanged when the element read out of it is written back. -/
@@ -90,7 +90,7 @@ private theorem set_getElem?_self {off : Nat} (h : vs[off]? = some v) : vs.set o
 
 /-- `update_array` specialised to a read: the array is restored unchanged. -/
 private theorem update_array_read {off : Nat} (h : vs[off]? = some v) :
-    (l ↦∗{dq} vs) ⊢ (l + off) ↦{dq} some v ∗ ((l + off) ↦{dq} some v -∗ l ↦∗{dq} vs) := by
+    (l ↦∗{dq} vs) ⊢ (l + off) ↦{dq} v ∗ ((l + off) ↦{dq} v -∗ l ↦∗{dq} vs) := by
   refine (update_array h).trans ?_
   refine sep_mono_right ?_
   refine (forall_elim v).trans (wand_mono .rfl ?_)
@@ -100,7 +100,7 @@ private theorem update_array_read {off : Nat} (h : vs[off]? = some v) :
 
 @[rocq_alias heap_lang.pointsto_seq_array]
 theorem pointsTo_seq_array {n : Nat} :
-    ([∗list] i ∈ List.range n, (l + i) ↦{dq} some v) ⊢ l ↦∗{dq} List.replicate n v := by
+    ([∗list] i ∈ List.range n, (l + i) ↦{dq} v) ⊢ l ↦∗{dq} List.replicate n v := by
   unfold array
   induction n with
   | zero => exact .rfl
@@ -444,10 +444,10 @@ theorem wp_resolve_proph {p : ProphId} {w : Val} {pvs : List (Val × Val)} :
 @[rocq_alias heap_lang.wp_resolve_cmpxchg_suc]
 theorem wp_resolve_cmpXchg_true {p : ProphId} {pvs : List (Val × Val)} {v1 v2 w : Val}
     (hsafe : v1.compareSafe v1) :
-    {{ proph p pvs ∗ ▷ l ↦ some v1 }}
+    {{ proph p pvs ∗ ▷ l ↦ v1 }}
     hl(resolve(cmpXchg(#l, &v1, &v2), v(#p), v(&w))) @ s; E
     {{ RET hl_val((&v1, #true));
-      (∃ pvs', ⌜pvs = (hl_val((&v1, #true)), w) :: pvs'⌝ ∗ proph p pvs' ∗ l ↦ some v2 :
+      (∃ pvs', ⌜pvs = (hl_val((&v1, #true)), w) :: pvs'⌝ ∗ proph p pvs' ∗ l ↦ v2 :
         IProp GF) }} := by
   iintro %Φ ⟨Hp, Hl⟩ HΦ
   iapply wp_resolve inferInstance (hne := rfl) $$ Hp
@@ -460,10 +460,10 @@ theorem wp_resolve_cmpXchg_true {p : ProphId} {pvs : List (Val × Val)} {v1 v2 w
 @[rocq_alias heap_lang.wp_resolve_cmpxchg_fail]
 theorem wp_resolve_cmpXchg_fail {p : ProphId} {pvs : List (Val × Val)} {v1 v2 w : Val}
     (hne : v ≠ v1) (hsafe : v.compareSafe v1) :
-    {{ proph p pvs ∗ ▷ l ↦{dq} some v }}
+    {{ proph p pvs ∗ ▷ l ↦{dq} v }}
     hl(resolve(cmpXchg(#l, &v1, &v2), v(#p), v(&w))) @ s; E
     {{ RET hl_val((&v, #false));
-      (∃ pvs', ⌜pvs = (hl_val((&v, #false)), w) :: pvs'⌝ ∗ proph p pvs' ∗ l ↦{dq} some v :
+      (∃ pvs', ⌜pvs = (hl_val((&v, #false)), w) :: pvs'⌝ ∗ proph p pvs' ∗ l ↦{dq} v :
         IProp GF) }} := by
   iintro %Φ ⟨Hp, Hl⟩ HΦ
   iapply wp_resolve inferInstance (hne := rfl) $$ Hp

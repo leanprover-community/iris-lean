@@ -136,14 +136,14 @@ section Derived
 variable [IrisGS_gen hlc Exp GF] [A : AtomicHeap GF] (H : A.atomicHeapG GF)
 
 @[rocq_alias heap_lang.atomic_heap.pointsto_agree]
-theorem pointsTo_agree (l : Loc) (dq₁ dq₂ v₁ v₂) :
+theorem AtomicHeap.pointsTo_agree (l : Loc) (dq₁ dq₂ v₁ v₂) :
     A.pointsTo H l dq₁ v₁ ⊢ A.pointsTo H l dq₂ v₂ -∗ ⌜v₁ = v₂⌝ := by
   iintro Hl1 Hl2
   icombine Hl1 Hl2 gives %⟨_, rfl⟩
   itrivial
 
 @[rocq_alias heap_lang.atomic_heap.pointsto_combine]
-theorem pointsTo_combine (l : Loc) (dq₁ dq₂ v₁ v₂) :
+theorem AtomicHeap.pointsTo_combine (l : Loc) (dq₁ dq₂ v₁ v₂) :
     A.pointsTo H l dq₁ v₁ ⊢
     A.pointsTo H l dq₂ v₂ -∗ A.pointsTo H l (dq₁ • dq₂) v₁ ∗ ⌜v₁ = v₂⌝ := by
   iintro Hl1 Hl2
@@ -234,7 +234,7 @@ variable [HeapLangGS hlc GF]
 
 @[rocq_alias heap_lang.primitive_alloc_spec]
 theorem primitiveAlloc_spec (v : Val) :
-    (True : IProp GF) ⊢ {{ True }} hl(&primitiveAlloc &v) {{ l, RET hl_val(#l); l ↦ some v }} := by
+    (True : IProp GF) ⊢ {{ True }} hl(&primitiveAlloc &v) {{ l, RET hl_val(#l); l ↦ v }} := by
   iintro _ %Φ !> _ HΦ
   wp_lam
   wp_alloc l with Hl
@@ -242,7 +242,7 @@ theorem primitiveAlloc_spec (v : Val) :
 
 @[rocq_alias heap_lang.primitive_free_spec]
 theorem primitiveFree_spec (l : Loc) (v : Val) :
-    (True : IProp GF) ⊢ {{ l ↦ some v }} hl(&primitiveFree #l) {{ RET hl_val(#()); True }} := by
+    (True : IProp GF) ⊢ {{ l ↦ v }} hl(&primitiveFree #l) {{ RET hl_val(#()); True }} := by
   iintro _ %Φ !> Hl HΦ
   wp_lam
   wp_free
@@ -250,8 +250,8 @@ theorem primitiveFree_spec (l : Loc) (v : Val) :
 
 @[rocq_alias heap_lang.primitive_load_spec]
 theorem primitiveLoad_spec (l : Loc) :
-    (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val) (q : DFrac), l ↦{q} some v }>>
-      hl(&primitiveLoad #l) @ (↑atomicHeapN) <<{ l ↦{q} some v | RET v }>>) := by
+    (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val) (q : DFrac), l ↦{q} v }>>
+      hl(&primitiveLoad #l) @ (↑atomicHeapN) <<{ l ↦{q} v | RET v }>>) := by
   isimp [atomic_wp]
   iintro _ %Φ AU
   wp_lam
@@ -262,8 +262,8 @@ theorem primitiveLoad_spec (l : Loc) :
 
 @[rocq_alias heap_lang.primitive_store_spec]
 theorem primitiveStore_spec (l : Loc) (w : Val) :
-    (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val), l ↦ some v }>>
-      hl(&primitiveStore #l &w) @ (↑atomicHeapN) <<{ l ↦ some w | RET hl_val(#()) }>>) := by
+    (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val), l ↦ v }>>
+      hl(&primitiveStore #l &w) @ (↑atomicHeapN) <<{ l ↦ w | RET hl_val(#()) }>>) := by
   isimp [atomic_wp]
   iintro _ %Φ AU
   wp_lam
@@ -275,9 +275,9 @@ theorem primitiveStore_spec (l : Loc) (w : Val) :
 
 @[rocq_alias heap_lang.primitive_cmpxchg_spec]
 theorem primitiveCmpXchg_spec (l : Loc) (w₁ w₂ : Val) (hw₁ : w₁.isUnboxed) :
-    (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val), l ↦ some v }>>
+    (True : IProp GF) ⊢ iprop(<<{ ∀∀ (v : Val), l ↦ v }>>
       hl(&primitiveCmpXchg #l &w₁ &w₂) @ (↑atomicHeapN)
-      <<{ if v = w₁ then l ↦ some w₂ else l ↦ some v
+      <<{ if v = w₁ then l ↦ w₂ else l ↦ v
         | RET hl_val((&v, #(decide (v = w₁)))) }>>) := by
   isimp [atomic_wp]
   iintro _ %Φ AU
@@ -308,7 +308,7 @@ def primitiveAtomicHeap [HeapLangGS hlc GF] : AtomicHeap GF where
   atomicHeapG _ := Unit
   heapInv _ := iprop(True)
   heapInv_persistent _ := inferInstance
-  pointsTo _ l dq v := l ↦{dq} some v
+  pointsTo _ l dq v := l ↦{dq} v
   pointsTo_timeless _ _ _ _ := inferInstance
   pointsTo_fractional _ _ _ := inferInstance
   pointsTo_persistent _ _ _ := inferInstance

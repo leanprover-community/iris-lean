@@ -36,7 +36,7 @@ def par_client : Exp := hl%
 example {hlc} {GF : BundledGFunctors} [HeapLangGS hlc GF] [SpawnG GF] :
     {{ True }} hl(&par_client)
       {{ (l1 l2 : Loc) (life : Int), RET hl_val((#l1, #l2, #life));
-         l1 ↦ some hl_val(#21) ∗ l2 ↦ some hl_val(#2) ∗ ⌜life = 42⌝ }} := by
+         l1 ↦ hl_val(#21) ∗ l2 ↦ hl_val(#2) ∗ ⌜life = 42⌝ }} := by
   iintro %Φ - K
   unfold par_client
   wp_alloc l1 with Hl1
@@ -44,7 +44,7 @@ example {hlc} {GF : BundledGFunctors} [HeapLangGS hlc GF] [SpawnG GF] :
   wp_alloc l2 with Hl2
   wp_pures
   wp_bind &par _ _
-  iapply wp_par (fun _ => l1 ↦ some hl_val(#21)) (fun _ => l2 ↦ some hl_val(#2))
+  iapply wp_par (fun _ => l1 ↦ hl_val(#21)) (fun _ => l2 ↦ hl_val(#2))
     $$ [Hl1] [Hl2] [K]
   · wp_store; imodintro; iexact Hl1
   · wp_store; imodintro; iexact Hl2
