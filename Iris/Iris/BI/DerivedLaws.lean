@@ -2630,18 +2630,18 @@ theorem limitPreserving_affine [BI PROP] [COFE A] (Φ : A → PROP) [Φne : OFE.
 
 @[rocq_alias bi.iter_modal_intro]
 theorem iter_modal_intro [BI PROP] (M : PROP → PROP) (n : Nat) {P : PROP} (H : ∀ {Q}, Q ⊢ M Q) :
-    P ⊢ n.repeat (fun x => M x) P := by
+    P ⊢ n.iterate (fun x => M x) P := by
   induction n with
-  | zero => simp [Nat.repeat]
-  | succ _ IH => simpa only [Nat.repeat] using IH.trans H
+  | zero => simp [Nat.iterate]
+  | succ _ IH => simpa only [Nat.iterate] using IH.trans H
 
 @[rocq_alias bi.iter_modal_mono]
 theorem iter_modal_mono [BI PROP] (M : PROP → PROP) (n : Nat) {P Q : PROP}
     (H : ∀ {P Q}, (P -∗ Q) ⊢ M P -∗ M Q) :
-    (P -∗ Q) ⊢ n.repeat (fun x => M x) P -∗ n.repeat (fun x => M x) Q := by
+    (P -∗ Q) ⊢ n.iterate (fun x => M x) P -∗ n.iterate (fun x => M x) Q := by
   induction n with
-  | zero => simp [Nat.repeat]
-  | succ _ IH => simpa only [Nat.repeat] using IH.trans H
+  | zero => simp [Nat.iterate]
+  | succ _ IH => simpa only [Nat.iterate] using IH.trans H
 
 #rocq_ignore bi.equiv_entails_1_1 "Use `BiEntails.mp`."
 #rocq_ignore bi.equiv_entails_1_2 "Use `BiEntails.mpr`."

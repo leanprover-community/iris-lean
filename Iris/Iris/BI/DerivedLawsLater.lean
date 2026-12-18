@@ -174,7 +174,7 @@ instance later_persistent {P : PROP} [Persistent P] : Persistent iprop(▷ P) wh
 instance later_absorbing {P : PROP} [Absorbing P] : Absorbing iprop(▷ P) where
   absorbing := later_absorbingly.mpr.trans <| later_mono absorbing
 
-#rocq_ignore bi.laterN_iter "laterN in Lean is defined using Nat.repeat directly"
+#rocq_ignore bi.laterN_iter "laterN in Lean is defined using Nat.iterate directly"
 
 theorem later_imp_and {P S : PROP} : ▷ (S → P) ∧ S ⊢ ▷ P :=
   ((and_mono_right later_intro).trans later_and.mpr).trans <| later_mono <| and_comm.mp.trans imp_elim_right
@@ -463,7 +463,7 @@ instance laterN_persistent (n : Nat) (P : PROP) [Persistent P] :
   induction n with
   | zero => assumption
   | succ n _ =>
-    dsimp only [BIBase.laterN, Nat.repeat] at *
+    dsimp only [BIBase.laterN, Nat.iterate] at *
     exact later_persistent
 
 @[rocq_alias bi.laterN_absorbing]
@@ -472,7 +472,7 @@ instance laterN_absorbing (n : Nat) (P : PROP) [Absorbing P] :
   induction n with
   | zero => assumption
   | succ n _ =>
-    dsimp only [BIBase.laterN, Nat.repeat] at *
+    dsimp only [BIBase.laterN, Nat.iterate] at *
     exact later_absorbing
 
 /-! ## LaterN as a monoid homomorphism -/

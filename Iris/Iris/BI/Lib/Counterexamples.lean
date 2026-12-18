@@ -583,7 +583,7 @@ theorem contradiction [BILoeb PROP] : False := by
   icases affinely_elim $$ Hfalse with Hfalse
   iinduction n with
   | zero =>
-    dsimp [BIBase.laterN, Nat.repeat]
+    dsimp [BIBase.laterN, Nat.iterate]
     iexfalso; iexact Hfalse
   | succ n IH =>
     imod lc_fupd_elim_later_keep

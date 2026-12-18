@@ -284,7 +284,7 @@ delab_rule intuitionistically
 
 /-- Iterated later modality: `▷^[n] P` is equivalent to `P` with `n` leading occurrences of `▷`. -/
 @[rocq_alias bi_laterN]
-def laterN [BIBase PROP] (n : Nat) (P : PROP) : PROP := n.repeat later P
+def laterN [BIBase PROP] (n : Nat) (P : PROP) : PROP := n.iterate later P
 
 syntax:max "▷^[" term:45 "] " term:40 : term
 syntax:max "▷?" term:max ppHardSpace term:40 : term

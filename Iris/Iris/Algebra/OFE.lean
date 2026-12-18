@@ -2476,43 +2476,43 @@ theorem OFE.ContractiveHom.fixpoint_ind [COFE α] [Inhabited α] (f : α -c> α)
   exact (congrArg P (fixpoint_unique hfy)).mp hy
 
 theorem repeat_dist [OFE α] (f g : α → α) [NonExpansive f] {n} (Hfg : ∀ z, f z ≡{n}≡ g z) :
-    ∀ k z, Nat.repeat f k z ≡{n}≡ Nat.repeat g k z :=
+    ∀ k z, Nat.iterate f k z ≡{n}≡ Nat.iterate g k z :=
   Nat.repeat_rel dist_eqv (fun h => NonExpansive.ne h) Hfg
 
 @[rocq_alias fixpointK]
 def fixpointK [COFE α] [Inhabited α] (k : Nat) (f : α → α)
-    [Contractive (Nat.repeat f k)] : α := fixpoint (Nat.repeat f k)
+    [Contractive (Nat.iterate f k)] : α := fixpoint (Nat.iterate f k)
 
 @[rocq_alias fixpointK_unfold]
 theorem fixpointK_unfold [COFE α] [Inhabited α] (k : Nat) (f : α → α)
-    [Contractive (Nat.repeat f k)] : fixpointK k f = f (fixpointK k f) := by
-  refine (fixpoint_unique (f := (Nat.repeat f k).toContractiveHom) ?_).symm
-  change f (fixpointK k f) = Nat.repeat f k (f (fixpointK k f))
+    [Contractive (Nat.iterate f k)] : fixpointK k f = f (fixpointK k f) := by
+  refine (fixpoint_unique (f := (Nat.iterate f k).toContractiveHom) ?_).symm
+  change f (fixpointK k f) = Nat.iterate f k (f (fixpointK k f))
   refine ((Nat.repeat_apply_comm f k (fixpointK k f)).trans (congrArg f ?_)).symm
-  exact (fixpoint_unfold (Nat.repeat f k).toContractiveHom).symm
+  exact (fixpoint_unfold (Nat.iterate f k).toContractiveHom).symm
 
 @[rocq_alias fixpointK_unique]
 theorem fixpointK_unique [COFE α] [Inhabited α] (k : Nat) (f : α → α)
-    [Contractive (Nat.repeat f k)] {x : α} (H : x = f x) : x = fixpointK k f :=
-  fixpoint_unique (f := (Nat.repeat f k).toContractiveHom) (Nat.repeat_fixed f H k)
+    [Contractive (Nat.iterate f k)] {x : α} (H : x = f x) : x = fixpointK k f :=
+  fixpoint_unique (f := (Nat.iterate f k).toContractiveHom) (Nat.repeat_fixed f H k)
 
 @[rocq_alias fixpointK_ne]
 theorem fixpointK_ne [COFE α] [Inhabited α] (k : Nat) (f g : α → α)
-    [Contractive (Nat.repeat f k)] [Contractive (Nat.repeat g k)] [NonExpansive f] {n}
+    [Contractive (Nat.iterate f k)] [Contractive (Nat.iterate g k)] [NonExpansive f] {n}
     (Hfg : ∀ z, f z ≡{n}≡ g z) : fixpointK k f ≡{n}≡ fixpointK k g :=
   fixpoint_dist (repeat_dist f g Hfg k)
 
 @[rocq_alias fixpointK_proper]
 theorem fixpointK_proper [COFE α] [Inhabited α] (k : Nat) (f g : α → α)
-    [Contractive (Nat.repeat f k)] [Contractive (Nat.repeat g k)] [NonExpansive f]
+    [Contractive (Nat.iterate f k)] [Contractive (Nat.iterate g k)] [NonExpansive f]
     (Hfg : ∀ z, f z = g z) : fixpointK k f = fixpointK k g :=
   eq_dist.mpr fun _ => fixpointK_ne k f g fun z => (Hfg z).dist
 
 @[elab_as_elim, rocq_alias fixpointK_ind]
-theorem fixpointK_ind [COFE α] [Inhabited α] (k : Nat) (f : α → α) [Contractive (Nat.repeat f k)]
+theorem fixpointK_ind [COFE α] [Inhabited α] (k : Nat) (f : α → α) [Contractive (Nat.iterate f k)]
     (P : α → Prop) (x : α) (Hbase : P x)
     (Hind : ∀ x, P x → P (f x)) (Hlim : LimitPreserving P) : P (fixpointK k f) :=
-  OFE.ContractiveHom.fixpoint_ind (Nat.repeat f k).toContractiveHom P x Hbase
+  OFE.ContractiveHom.fixpoint_ind (Nat.iterate f k).toContractiveHom P x Hbase
     (fun _ Hy => Nat.repeat_ind f Hind Hy k) Hlim
 
 end Fixpoint
