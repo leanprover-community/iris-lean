@@ -455,9 +455,9 @@ instance : Pos.Countable Char where
   encode c := Pos.ofNat c.val.toNat
   decode p :=
     let u := UInt32.ofNat (p.toNat - 1)
-    if hv : u.isValidChar then some (Char.mk u hv) else none
+    if hv : u.IsValidChar then some (Char.mk u hv) else none
   decode_encode c := by
-    have h : (UInt32.ofNat c.val.toNat).isValidChar := by grind [Char.toNat_val, UInt32.toNat_ofNat']
+    have h : (UInt32.ofNat c.val.toNat).IsValidChar := by grind [Char.toNat_val, UInt32.toNat_ofNat']
     simp only [Pos.toNat_ofNat, Nat.add_sub_cancel, h, ↓reduceDIte]
     congr; exact UInt32.ofNat_toNat
 

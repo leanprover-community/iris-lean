@@ -203,9 +203,9 @@ instance frame_later [BI PROP] p (R R' P Q Q' : PROP)
     Frame p R' iprop(▷ P) Q' where
   frame := calc
     _ ⊢ □?p R' ∗ ▷^[1]Q                                     := sep_mono_right h3.make_laterN.mpr
-    _ ⊢ ▷ □?p Nat.repeat later 0 R ∗ ▷^[1]Q                :=
+    _ ⊢ ▷ □?p Nat.iterate later 0 R ∗ ▷^[1]Q                :=
         sep_mono_left <| (intuitionisticallyIf_mono h1.1).trans later_intuitionisticallyIf_2
-    _ ⊢ ▷ (□?p Nat.repeat later 0 R ∗ Nat.repeat later 0 Q) := later_sep.mpr
+    _ ⊢ ▷ (□?p Nat.iterate later 0 R ∗ Nat.iterate later 0 Q) := later_sep.mpr
     _ ⊢ ▷ P                                                 := later_mono h2.frame
 
 @[ipm_backtrack, rocq_alias frame_laterN]
