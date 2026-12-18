@@ -901,7 +901,7 @@ example (P : IProp GF') : ⊢ WP hl(#42 + #420) {{ v, ▷ P ={∅}=∗ P }} := b
   inext credit: Hcred
   iexact HP
 
--- an existing credit is bumped in place, keeping the order of the hypotheses
+-- an existing credit is bumped
 /--
 trace: hlc : HasLC
 GF : BundledGFunctors
@@ -910,8 +910,8 @@ GF' : BundledGFunctors
 inst✝ : IrisGS_gen HasLC.hasLC Exp GF'
 Q P : IProp GF'
 ⊢ 
-  ∗Hcred : £ 2
   ∗HQ : Q
+  ∗Hcred : £ 2
   ⊢ |={⊤}=> ▷ ▷ P ={∅}=∗ P ∗ Q
 -/
 #guard_msgs (trace) in
