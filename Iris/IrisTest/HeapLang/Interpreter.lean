@@ -143,7 +143,7 @@ did. -/
 #guard_msgs in
 #eval execState 1000 hl(let x := ref(#1); cmpXchg(x, #7, #9))
 
-/-! ## Errors and semantic divergences -/
+/-! ## Errors -/
 
 /-- info:
 ✗ stuck: load: use after free at location #(loc 1)
@@ -159,22 +159,19 @@ did. -/
 #guard_msgs in
 #eval execState 1000 hl(#2 #4)
 
-/-! Comparing a location with an integer is stuck in Rocq too, so this one is
-parity, not divergence. -/
+/-! Two locations can be ordered, as in Rocq's `bin_op_eval_loc`, but a
+location cannot be compared with an integer. -/
+
+example : exec 1000 hl(let x := ref(#()); let y := ref(#()); x < y) = .ok hl_val(#true) := rfl
 
 example : exec 1000 hl(let x := ref(#()); x < #1)
     = .error (.stuck (.binOpFail .lt (.lit (.loc ⟨1⟩)) (.lit (.int 1)))) := rfl
 
-/-! *This* is the divergence: Rocq's `bin_op_eval_loc` orders two locations,
-iris-lean's `BinOp.eval` has no case for it. -/
+/-! `~` is bitwise-not on integers and negation on booleans. -/
 
-example : exec 1000 hl(let x := ref(#()); let y := ref(#()); x < y)
-    = .error (.stuck (.binOpFail .lt (.lit (.loc ⟨1⟩)) (.lit (.loc ⟨2⟩)))) := rfl
-
-/-! Rocq's `~` is bitwise-not on integers; iris-lean's `UnOp.eval` takes
-booleans only. -/
-
-example : exec 100 hl(~ #1) = .error (.stuck (.unOpFail .neg (.lit (.int 1)))) := rfl
+/-- info: ⇒ #-2 -/
+#guard_msgs in
+#eval execState 100 hl(~ #1)
 
 example : exec 100 hl(~ #true) = .ok hl_val(#false) := rfl
 

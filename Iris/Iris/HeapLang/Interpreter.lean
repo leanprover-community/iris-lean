@@ -358,23 +358,20 @@ def StuckReason.pretty : StuckReason → String
   | .notFunction v => s!"attempt to call non-function {v}"
   | .unOpFail op v =>
     match op with
-    -- Unlike Rocq, iris-lean's `.neg` accepts only booleans.
-    | .neg => s!"~ can only be applied to booleans, got {v}"
+    | .neg => s!"~ can only be applied to integers and booleans, got {v}"
     | .minus => s!"unary - can only be applied to integers, got {v}"
   | .binOpFail .eq v₁ v₂ =>
     match v₁.explainBoxed, v₂.explainBoxed with
     | some m₁, some m₂ =>
       s!"cannot compare {v₁} and {v₂}: {explainPair v₁ v₂ m₁ m₂}"
     | _, _ => s!"cannot compare {v₁} and {v₂}"
-  -- Unlike Rocq, iris-lean has no `bin_op_eval_loc`: two locations cannot be
-  -- ordered. Rocq rejects location-vs-integer ordering too.
   | .binOpFail op v₁ v₂ =>
     match v₁, op with
     | .lit (.loc _), .le | .lit (.loc _), .lt =>
-      s!"locations cannot be ordered: {op.pretty} does not apply to {v₁} and {v₂}"
+      s!"cannot use {op.pretty} on location {v₁} and {v₂}"
     | .lit (.loc _), .offset => s!"can only offset a location by an integer, got {v₂}"
     | .lit (.loc _), _ =>
-      s!"the only operations on locations are +ₗ and =; got {op.pretty}"
+      s!"the only operations on locations are +ₗ, =, ≤ and <; got {op.pretty}"
     | _, _ => s!"{op.pretty} does not apply to {v₁} and {v₂}"
   | .cmpXchgUnsafe v₁ v₂ =>
     match v₁.explainBoxed, v₂.explainBoxed with
@@ -466,10 +463,10 @@ private theorem StateWf.initHeap_of_live {s : InterpState} {l : Loc} {w w' : Opt
     (hwf : StateWf s) (hlive : s.lang.get? l = some w) :
     StateWf { s with lang := s.lang.initHeap l 1 w' } := by
   intro k hk
-  show (s.lang.initHeap l 1 w').get? k = none
+  change (s.lang.initHeap l 1 w').get? k = none
   simp only at hk
   have hl := hwf.lt_nextLoc hlive
-  rw [State.get?_initHeap, if_neg (not_mem_block fun i hi => by omega)]
+  rw [State.get?_initHeap, ite_eq_right (not_mem_block fun i hi => by omega)]
   exact hwf k hk
 
 /-- Allocating at `nextLoc` and advancing it past the block preserves `StateWf`. -/
@@ -478,9 +475,9 @@ private theorem StateWf.alloc {s : InterpState} {n : Int} {v : Option Val}
     StateWf { lang := s.lang.initHeap (Loc.mk s.nextLoc) n v,
               nextLoc := s.nextLoc + n, forked := s.forked } := by
   intro k hk
-  show (s.lang.initHeap (Loc.mk s.nextLoc) n v).get? k = none
+  change (s.lang.initHeap (Loc.mk s.nextLoc) n v).get? k = none
   simp only at hk
-  rw [State.get?_initHeap, if_neg (not_mem_block fun i hi => by simp only []; omega)]
+  rw [State.get?_initHeap, ite_eq_right (not_mem_block fun i hi => by simp only []; omega)]
   exact hwf k (by omega)
 
 private theorem bind_ok {α β} (x : InterpM α) (f : α → InterpM β)
@@ -1090,28 +1087,28 @@ private theorem interpret_sound (fuel : Nat) :
                     else (Pure.pure (Val.pair w0 (.lit (.bool (w0 == v1)))) : InterpM Val))
                  else (stuck (.cmpXchgUnsafe w0 v1) : InterpM Val)) s3 = (.ok v, s') := h
       by_cases hcs : w0.compareSafe v1 = true
-      · rw [if_pos hcs] at h'
+      · rw [ite_eq_left hcs] at h'
         have cb := Steps.of_baseStep
           (BaseStep.cmpXchgS l v1 v2 w0 s3.lang (w0 == v1) hlive hcs rfl)
         have cctx := ((Steps.fillItem (.cmpXchgR e0 e1) st2).trans
                       (Steps.fillItem (.cmpXchgM e0 v2) st1)).trans
                       (Steps.fillItem (.cmpXchgL v1 v2) st0)
         by_cases hb : (w0 == v1) = true
-        · rw [if_pos hb] at h'
+        · rw [ite_eq_left hb] at h'
           rw [modifyLang_bind] at h'
           obtain ⟨hv, hs⟩ := pure_ok_inv h'
           refine ⟨efs2 ++ efs1 ++ efs0, by rw [← hs, hf0, hf1, hf2]; simp, ?_⟩
           rw [← hs, ← hv, hb]
-          rw [hb, if_pos rfl] at cb
+          rw [hb, ite_eq_left rfl] at cb
           simpa [ECtxItem.fill] using cctx.trans cb
-        · rw [if_neg hb] at h'
+        · rw [ite_eq_right hb] at h'
           obtain ⟨hv, hs⟩ := pure_ok_inv h'
           refine ⟨efs2 ++ efs1 ++ efs0, by rw [← hs, hf0, hf1, hf2]; simp, ?_⟩
           simp only [Bool.not_eq_true] at hb
           rw [← hs, ← hv, hb]
-          rw [hb, if_neg (by simp)] at cb
+          rw [hb, ite_eq_right (by simp)] at cb
           simpa [ECtxItem.fill] using cctx.trans cb
-      · rw [if_neg hcs] at h'; exact absurd h' stuck_ne_ok
+      · rw [ite_eq_right hcs] at h'; exact absurd h' stuck_ne_ok
     | allocN e1 e2 =>
       simp only [interpret] at h
       obtain ⟨w, s1, h2, h⟩ := bind_ok_inv h
@@ -1130,7 +1127,7 @@ private theorem interpret_sound (fuel : Nat) :
                            (Pure.pure (Val.lit (.loc l)) : InterpM Val))
                      else (stuck (.allocLenNonPos n) : InterpM Val)) s2 = (.ok v, s') := h
           by_cases hn : 0 < n
-          · rw [if_pos hn, allocLoc_bind, modifyLang_bind] at h'
+          · rw [ite_eq_left hn, allocLoc_bind, modifyLang_bind] at h'
             obtain ⟨hv, hs⟩ := pure_ok_inv h'
             refine ⟨efs2 ++ efs1, by rw [← hs, hf1, hf2]; simp, ?_⟩
             rw [← hs, ← hv]
@@ -1138,7 +1135,7 @@ private theorem interpret_sound (fuel : Nat) :
               (fun i hi0 _ => hwf2 _ (by simp only [loc_add_n]; omega)))
             simpa [ECtxItem.fill] using ((Steps.fillItem (.allocNR e1) st2).trans
                      (Steps.fillItem (.allocNL w) st1)).trans cb
-          · rw [if_neg hn] at h'; exact absurd h' stuck_ne_ok
+          · rw [ite_eq_right hn] at h'; exact absurd h' stuck_ne_ok
         | _ => exact absurd h stuck_ne_ok
       | _ => exact absurd h stuck_ne_ok
 
@@ -1620,9 +1617,9 @@ private theorem interpret_complete (fuel : Nat) :
                          else (stuck (.allocLenNonPos n) : InterpM Val)) s2 =
                         (.error (.stuck r), s') := h
               by_cases hn : 0 < n
-              · rw [if_pos hn, allocLoc_bind, modifyLang_bind] at h'
+              · rw [ite_eq_left hn, allocLoc_bind, modifyLang_bind] at h'
                 exact absurd h' pure_ne_error
-              · rw [if_neg hn] at h'
+              · rw [ite_eq_right hn] at h'
                 exact complete_of_head_stuck cctx hforked (by solve_stuck) (stuck_error_inv h')
             | _ =>
               exact complete_of_head_stuck cctx hforked (by solve_stuck) (stuck_error_inv h)
@@ -1671,11 +1668,11 @@ private theorem interpret_complete (fuel : Nat) :
                          else (stuck (.cmpXchgUnsafe w0 v1) : InterpM Val)) s3 =
                         (.error (.stuck r), s') := h
               by_cases hcs : w0.compareSafe v1 = true
-              · rw [if_pos hcs] at h'
+              · rw [ite_eq_left hcs] at h'
                 by_cases hb : (w0 == v1) = true
-                · rw [if_pos hb, modifyLang_bind] at h'; exact absurd h' pure_ne_error
-                · rw [if_neg hb] at h'; exact absurd h' pure_ne_error
-              · rw [if_neg hcs] at h'
+                · rw [ite_eq_left hb, modifyLang_bind] at h'; exact absurd h' pure_ne_error
+                · rw [ite_eq_right hb] at h'; exact absurd h' pure_ne_error
+              · rw [ite_eq_right hcs] at h'
                 exact complete_of_head_stuck cctx hforked (by solve_stuck) (stuck_error_inv h')
 
 /-- Stuck case of Rocq's `exec_spec`.
