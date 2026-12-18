@@ -15,6 +15,10 @@ Ported from Iris's Rocq interpreter (`iris_unstable/heap_lang/interpreter.v`,
 tracking issue iris/iris#405). `exec fuel e` runs a closed expression and
 returns either its value or a structured `InterpError`.
 
+The interpreter is heavily based on Sydney Gibson's MEng thesis:
+https://pdos.csail.mit.edu/papers/gibsons-meng.pdf. That thesis includes an
+interpreter for sequential GooseLang, a fork of HeapLang.
+
 Like the Rocq version the interpreter is *sequential* and *deterministic*:
 forks are collected but never run, and allocation always takes the next fresh
 location. Fork-and-forget programs therefore work, but anything that waits on a
@@ -133,7 +137,7 @@ allocated so far. Rocq calls this `state_wf`. -/
 def StateWf (s : InterpState) : Prop :=
   ∀ l : Loc, s.nextLoc ≤ l.n → s.lang.get? l = none
 
-theorem StateWf.init : StateWf InterpState.init := by
+private theorem StateWf.init : StateWf InterpState.init := by
   intro l _
   simp [InterpState.init, initState, State.get?, PartialMap.get?, default]
 
@@ -458,7 +462,7 @@ private theorem not_mem_block {base : Loc} {n : Int} {k : Loc}
   exact h i hi (by simp only [loc_add_n])
 
 /-- Writing a single cell that is already allocated keeps the invariant. -/
-theorem StateWf.initHeap_of_live {s : InterpState} {l : Loc} {w w' : Option Val}
+private theorem StateWf.initHeap_of_live {s : InterpState} {l : Loc} {w w' : Option Val}
     (hwf : StateWf s) (hlive : s.lang.get? l = some w) :
     StateWf { s with lang := s.lang.initHeap l 1 w' } := by
   intro k hk
@@ -469,7 +473,7 @@ theorem StateWf.initHeap_of_live {s : InterpState} {l : Loc} {w w' : Option Val}
   exact hwf k hk
 
 /-- Allocating at `nextLoc` and advancing it past the block preserves `StateWf`. -/
-theorem StateWf.alloc {s : InterpState} {n : Int} {v : Option Val}
+private theorem StateWf.alloc {s : InterpState} {n : Int} {v : Option Val}
     (hwf : StateWf s) (hn : 0 < n) :
     StateWf { lang := s.lang.initHeap (Loc.mk s.nextLoc) n v,
               nextLoc := s.nextLoc + n, forked := s.forked } := by
@@ -497,14 +501,15 @@ private theorem readLang_bind {α β : Type} (f : State → α) (k : α → Inte
 
 def PreservesWf {α} (x : InterpM α) : Prop := ∀ s, StateWf s → StateWf (x s).2
 
-theorem PreservesWf.pure {α} (a : α) : PreservesWf (Pure.pure a : InterpM α) := fun _ h => h
-theorem PreservesWf.throw {α} (er : InterpError) :
+private theorem PreservesWf.pure {α} (a : α) :
+    PreservesWf (Pure.pure a : InterpM α) := fun _ h => h
+private theorem PreservesWf.throw {α} (er : InterpError) :
     PreservesWf (throw er : InterpM α) := fun _ h => h
-theorem PreservesWf.stuck {α} (r : StuckReason) :
+private theorem PreservesWf.stuck {α} (r : StuckReason) :
     PreservesWf (stuck r : InterpM α) := fun _ h => h
-theorem PreservesWf.forkThread (e : Exp) : PreservesWf (forkThread e) := fun _ h => h
+private theorem PreservesWf.forkThread (e : Exp) : PreservesWf (forkThread e) := fun _ h => h
 
-theorem PreservesWf.bind {α β} {x : InterpM α} {f : α → InterpM β}
+private theorem PreservesWf.bind {α β} {x : InterpM α} {f : α → InterpM β}
     (hx : PreservesWf x) (hf : ∀ a, PreservesWf (f a)) : PreservesWf (x >>= f) := by
   intro s hwf
   have hxs := hx s hwf
@@ -521,7 +526,7 @@ private theorem stuck_ne_ok {α} {r : StuckReason} {s : InterpState} {a : α} {s
   simp at h2
 
 /-- A successful `readLoc` leaves the state alone and certifies the cell live. -/
-theorem readLoc_ok_inv {op : HeapOp} {v : Val} {s s' : InterpState} {l : Loc} {w : Val}
+private theorem readLoc_ok_inv {op : HeapOp} {v : Val} {s s' : InterpState} {l : Loc} {w : Val}
     (h : readLoc op v s = (.ok (l, w), s')) :
     v = .lit (.loc l) ∧ s' = s ∧ s.lang.get? l = some (some w) := by
   unfold readLoc at h
@@ -549,7 +554,7 @@ private theorem readLoc_state (op : HeapOp) (v : Val) (s : InterpState) :
   next => rfl
 
 /-- `readLoc` only reads, so it cannot break the invariant. -/
-theorem PreservesWf.of_readLoc (op : HeapOp) (v : Val) : PreservesWf (readLoc op v) := by
+private theorem PreservesWf.of_readLoc (op : HeapOp) (v : Val) : PreservesWf (readLoc op v) := by
   intro s hwf; rw [readLoc_state]; exact hwf
 
 private theorem modifyLang_bind {β : Type}
@@ -567,20 +572,20 @@ private theorem allocLoc_bind {β : Type} (n : Int) (k : Loc → InterpM β) (s 
 def PreservesWfAt (l : Loc) (w : Val) {β : Type} (x : InterpM β) : Prop :=
   ∀ s, StateWf s → s.lang.get? l = some (some w) → StateWf (x s).2
 
-theorem PreservesWfAt.stuck {l w} {β : Type} (r : StuckReason) :
+private theorem PreservesWfAt.stuck {l w} {β : Type} (r : StuckReason) :
     PreservesWfAt l w (stuck r : InterpM β) := fun _ h _ => h
 
-theorem PreservesWfAt.pure {l w} {β : Type} (a : β) :
+private theorem PreservesWfAt.pure {l w} {β : Type} (a : β) :
     PreservesWfAt l w (Pure.pure a : InterpM β) := fun _ h _ => h
 
 /-- Overwriting a cell `readLoc` certified live preserves `StateWf`. -/
-theorem PreservesWfAt.write_pure {l w} {β : Type} (w' : Option Val) (a : β) :
+private theorem PreservesWfAt.write_pure {l w} {β : Type} (w' : Option Val) (a : β) :
     PreservesWfAt l w (modifyLang (State.initHeap · l 1 w') >>= fun _ => Pure.pure a) := by
   intro s hwf hlive
   rw [modifyLang_bind]
   exact StateWf.initHeap_of_live hwf hlive
 
-theorem PreservesWf.readLoc_bind {β : Type} (op : HeapOp) (vl : Val)
+private theorem PreservesWf.readLoc_bind {β : Type} (op : HeapOp) (vl : Val)
     (f : Loc × Val → InterpM β)
     (hf : ∀ l w, PreservesWfAt l w (f (l, w))) : PreservesWf (readLoc op vl >>= f) := by
   intro s hwf
@@ -594,7 +599,8 @@ theorem PreservesWf.readLoc_bind {β : Type} (op : HeapOp) (vl : Val)
     rw [bind_ok _ _ s sr (l, w) hr, hsr]
     exact hf l w s hwf hlive
 
-theorem interpret_preservesWf (fuel : Nat) : ∀ e : Exp, PreservesWf (interpret fuel e) := by
+private theorem interpret_preservesWf (fuel : Nat) :
+    ∀ e : Exp, PreservesWf (interpret fuel e) := by
   induction fuel with
   | zero => intro e; exact PreservesWf.throw _
   | succ fuel ih =>
@@ -709,7 +715,8 @@ theorem interpret_preservesWf (fuel : Nat) : ∀ e : Exp, PreservesWf (interpret
 
 /-- `StateWf` is preserved on success *and* failure, strengthening Rocq's
 success-only `interpret_wf`. -/
-theorem interpret_wf {fuel : Nat} {e : Exp} {s s' : InterpState} {r : Except InterpError Val}
+private theorem interpret_wf {fuel : Nat} {e : Exp} {s s' : InterpState}
+    {r : Except InterpError Val}
     (hwf : StateWf s) (h : interpret fuel e s = (r, s')) : StateWf s' := by
   simpa [h] using interpret_preservesWf fuel e s hwf
 
@@ -725,7 +732,7 @@ def Steps (e₁ : Exp) (σ₁ : State) (e₂ : Exp) (σ₂ : State) (efs : List 
 
 /-- Transitivity of upstream `PrimSteps`, which `ThreadPool.lean` does not
 provide. Nothing here is HeapLang-specific; it belongs beside `PrimSteps.fill`. -/
-theorem primSteps_trans {e₁ e₂ e₃ : Exp} {σ₁ σ₂ σ₃ : State}
+private theorem primSteps_trans {e₁ e₂ e₃ : Exp} {σ₁ σ₂ σ₃ : State}
     {κ₁ κ₂ : List Observation} {efs₁ efs₂ : List Exp}
     (h₁ : PrimSteps e₁ σ₁ κ₁ e₂ σ₂ efs₁)
     (h₂ : PrimSteps e₂ σ₂ κ₂ e₃ σ₃ efs₂) :
@@ -734,12 +741,13 @@ theorem primSteps_trans {e₁ e₂ e₃ : Exp} {σ₁ σ₂ σ₃ : State}
   | once hs => exact .next hs h₂
   | next hs _ ih => simpa [List.append_assoc] using PrimSteps.next hs (ih h₂)
 
-theorem Steps.refl {e : Exp} {σ : State} : Steps e σ e σ [] := .inl ⟨rfl, rfl, rfl⟩
+private theorem Steps.refl {e : Exp} {σ : State} : Steps e σ e σ [] := .inl ⟨rfl, rfl, rfl⟩
 
-theorem Steps.single {e₁ σ₁ κ e₂ σ₂ efs} (h : (e₁, σ₁) -<κ>-> (e₂, σ₂, efs)) :
+private theorem Steps.single {e₁ σ₁ κ e₂ σ₂ efs}
+    (h : (e₁, σ₁) -<κ>-> (e₂, σ₂, efs)) :
     Steps e₁ σ₁ e₂ σ₂ efs := .inr ⟨κ, .once h⟩
 
-theorem Steps.trans {e₁ σ₁ e₂ σ₂ efs₁ e₃ σ₃ efs₂}
+private theorem Steps.trans {e₁ σ₁ e₂ σ₂ efs₁ e₃ σ₃ efs₂}
     (h₁ : Steps e₁ σ₁ e₂ σ₂ efs₁) (h₂ : Steps e₂ σ₂ e₃ σ₃ efs₂) :
     Steps e₁ σ₁ e₃ σ₃ (efs₁ ++ efs₂) := by
   rcases h₁ with ⟨rfl, rfl, rfl⟩ | ⟨_, hs₁⟩
@@ -748,31 +756,32 @@ theorem Steps.trans {e₁ σ₁ e₂ σ₂ efs₁ e₃ σ₃ efs₂}
   · simp only [List.append_nil]; exact .inr ⟨_, hs₁⟩
   exact .inr ⟨_, primSteps_trans hs₁ hs₂⟩
 
-theorem Steps.fill {K : Exp → Exp} [Context K] {e₁ σ₁ e₂ σ₂ efs}
+private theorem Steps.fill {K : Exp → Exp} [Context K] {e₁ σ₁ e₂ σ₂ efs}
     (h : Steps e₁ σ₁ e₂ σ₂ efs) : Steps (K e₁) σ₁ (K e₂) σ₂ efs := by
   rcases h with ⟨rfl, rfl, rfl⟩ | ⟨_, hs⟩
   · exact .refl
   exact .inr ⟨_, hs.fill⟩
 
 /-- Lifting through a single evaluation-context frame. -/
-theorem Steps.fillItem (Ki : ECtxItem) {e₁ σ₁ e₂ σ₂ efs}
+private theorem Steps.fillItem (Ki : ECtxItem) {e₁ σ₁ e₂ σ₂ efs}
     (h : Steps e₁ σ₁ e₂ σ₂ efs) : Steps (Ki.fill e₁) σ₁ (Ki.fill e₂) σ₂ efs :=
   Steps.fill (K := EvContext.fill [Ki]) h
 
 /-- Lift `Steps` to thread-pool erased steps; the only place the configuration
 level appears. -/
-theorem Steps.to_cfg {e σ e' σ' efs} (h : Steps e σ e' σ' efs) (tp : List Exp) :
+private theorem Steps.to_cfg {e σ e' σ' efs} (h : Steps e σ e' σ' efs) (tp : List Exp) :
     (e :: tp, σ) -·->ₜₚ* (e' :: tp ++ efs, σ') := by
   rcases h with ⟨rfl, rfl, rfl⟩ | ⟨_, hs⟩
   · simpa using Relation.ReflTransGen.refl (r := ErasedStep (Expr := Exp))
   simpa using cfg_steps (tp := e :: tp) (n := 0) (by simp) hs
 
-theorem Steps.of_baseStep {e σ e' σ' efs} (h : BaseStep e σ [] e' σ' efs) :
+private theorem Steps.of_baseStep {e σ e' σ' efs} (h : BaseStep e σ [] e' σ' efs) :
     Steps e σ e' σ' efs :=
   Steps.single (EctxLanguage.primStep_of_baseStep h)
 
 /-- Rocq's `interp_bind_inl_inv`. -/
-theorem bind_ok_inv {α β} {x : InterpM α} {f : α → InterpM β} {s s' : InterpState} {b : β}
+private theorem bind_ok_inv {α β} {x : InterpM α} {f : α → InterpM β} {s s' : InterpState}
+    {b : β}
     (h : (x >>= f) s = (.ok b, s')) :
     ∃ a sx, x s = (.ok a, sx) ∧ f a sx = (.ok b, s') := by
   obtain ⟨rx, sx, hx⟩ : ∃ rx sx, x s = (rx, sx) := ⟨(x s).1, (x s).2, rfl⟩
@@ -804,7 +813,7 @@ private theorem throw_ne_ok {α} {er : InterpError} {s : InterpState} {a : α} {
 /-- A successful run corresponds to `Steps` and appends exactly its forks.
 Stronger than Rocq's `interpret_sound`, which states the forked pool as the
 interpreter's own field rather than as a difference. -/
-theorem interpret_sound (fuel : Nat) :
+private theorem interpret_sound (fuel : Nat) :
     ∀ (e : Exp) (s : InterpState) (v : Val) (s' : InterpState),
       StateWf s → interpret fuel e s = (.ok v, s') →
       ∃ efs, s'.forked = s.forked ++ efs ∧ Steps e s.lang (Exp.ofVal v) s'.lang efs := by
@@ -1149,7 +1158,7 @@ open EctxLanguage EctxItemLanguage
 
 /-- An expression whose immediate subredexes are values is stuck exactly when no
 `BaseStep` applies. Rocq's `terminal_expr_stuck`. -/
-theorem stuck_of_no_baseStep {e : Exp} {σ : State}
+private theorem stuck_of_no_baseStep {e : Exp} {σ : State}
     (hval : toVal e = none) (hsub : SubredexesAreValues e)
     (hno : ∀ obs e' σ' eₜ, ¬ BaseStep e σ obs e' σ' eₜ) :
     PrimStep.Stuck (Val := Val) (e, σ) := by
@@ -1161,27 +1170,28 @@ theorem stuck_of_no_baseStep {e : Exp} {σ : State}
 def EventuallyStuck (e : Exp) (σ σ' : State) (efs : List Exp) : Prop :=
   ∃ e'', Steps e σ e'' σ' efs ∧ PrimStep.Stuck (Val := Val) (e'', σ')
 
-theorem EventuallyStuck.now {e : Exp} {σ : State}
+private theorem EventuallyStuck.now {e : Exp} {σ : State}
     (h : PrimStep.Stuck (Val := Val) (e, σ)) : EventuallyStuck e σ σ [] :=
   ⟨e, Steps.refl, h⟩
 
-theorem EventuallyStuck.steps {e e₁ : Exp} {σ σ₁ σ₂ : State} {efs₁ efs₂ : List Exp}
+private theorem EventuallyStuck.steps {e e₁ : Exp} {σ σ₁ σ₂ : State}
+    {efs₁ efs₂ : List Exp}
     (hs : Steps e σ e₁ σ₁ efs₁) (h : EventuallyStuck e₁ σ₁ σ₂ efs₂) :
     EventuallyStuck e σ σ₂ (efs₁ ++ efs₂) :=
   let ⟨e'', hst, hstuck⟩ := h
   ⟨e'', hs.trans hst, hstuck⟩
 
-theorem EventuallyStuck.fill {K : Exp → Exp} [Context K] {e : Exp} {σ σ' : State} {efs}
+private theorem EventuallyStuck.fill {K : Exp → Exp} [Context K] {e : Exp} {σ σ' : State} {efs}
     (h : EventuallyStuck e σ σ' efs) : EventuallyStuck (K e) σ σ' efs :=
   let ⟨e'', hst, hstuck⟩ := h
   ⟨K e'', hst.fill, Context.stuck_fill (Val := Val) K hstuck⟩
 
-theorem EventuallyStuck.fillItem (Ki : ECtxItem) {e : Exp} {σ σ' : State} {efs}
+private theorem EventuallyStuck.fillItem (Ki : ECtxItem) {e : Exp} {σ σ' : State} {efs}
     (h : EventuallyStuck e σ σ' efs) : EventuallyStuck (Ki.fill e) σ σ' efs :=
   EventuallyStuck.fill (K := EvContext.fill [Ki]) h
 
 /-- Rocq's `interp_bind_inr_inv`. -/
-theorem bind_error_inv {α β} {x : InterpM α} {f : α → InterpM β}
+private theorem bind_error_inv {α β} {x : InterpM α} {f : α → InterpM β}
     {s s' : InterpState} {er : InterpError} (h : (x >>= f) s = (.error er, s')) :
     x s = (.error er, s') ∨ ∃ a sx, x s = (.ok a, sx) ∧ f a sx = (.error er, s') := by
   obtain ⟨rx, sx, hx⟩ : ∃ rx sx, x s = (rx, sx) := ⟨(x s).1, (x s).2, rfl⟩
@@ -1196,7 +1206,7 @@ theorem bind_error_inv {α β} {x : InterpM α} {f : α → InterpM β}
     exact .inl hx
 
 /-- `stuck` never changes the state. -/
-theorem stuck_error_inv {α} {r r' : StuckReason} {s s' : InterpState}
+private theorem stuck_error_inv {α} {r r' : StuckReason} {s s' : InterpState}
     (h : (stuck r : InterpM α) s = (.error (.stuck r'), s')) : s' = s :=
   (congrArg Prod.snd h).symm
 
@@ -1223,7 +1233,7 @@ private theorem pure_ne_error {α} {a : α} {er : InterpError} {s s' : InterpSta
 on. Stated in the uniform shape of Rocq's `read_loc_inr_inv` — a single
 implication rather than a "not a location or not live" disjunction — so that the
 heap-operation cases of `interpret_complete` close without re-splitting. -/
-theorem readLoc_error_inv {op : HeapOp} {v : Val} {s s' : InterpState} {r : StuckReason}
+private theorem readLoc_error_inv {op : HeapOp} {v : Val} {s s' : InterpState} {r : StuckReason}
     (h : readLoc op v s = (.error (.stuck r), s')) :
     s' = s ∧ ∀ l w, v = .lit (.loc l) → s.lang.get? l ≠ some (some w) := by
   unfold readLoc at h
@@ -1246,7 +1256,7 @@ local macro "solve_stuck" : tactic => `(tactic|
 /-- Close a leaf of `interpret_complete`: `cctx` has already run `e` to the head
 redex `eₕ`, the interpreter stopped there, and `eₕ` is genuinely stuck. Every
 ill-typed-operand leaf of a heap or arithmetic case has this shape. -/
-theorem complete_of_head_stuck {e eₕ : Exp} {σ : State} {s₀ s' : InterpState}
+private theorem complete_of_head_stuck {e eₕ : Exp} {σ : State} {s₀ s' : InterpState}
     {forked efs : List Exp}
     (cctx : Steps e σ eₕ s₀.lang efs) (hf : s₀.forked = forked ++ efs)
     (hstuck : PrimStep.Stuck (Val := Val) (eₕ, s₀.lang)) (hs : s' = s₀) :
@@ -1255,7 +1265,7 @@ theorem complete_of_head_stuck {e eₕ : Exp} {σ : State} {s₀ s' : InterpStat
   exact ⟨efs, hf, eₕ, cctx, hstuck⟩
 
 /-- A "stuck" verdict corresponds to a genuinely stuck configuration. -/
-theorem interpret_complete (fuel : Nat) :
+private theorem interpret_complete (fuel : Nat) :
     ∀ (e : Exp) (s : InterpState) (r : StuckReason) (s' : InterpState),
       StateWf s → interpret fuel e s = (.error (.stuck r), s') →
       ∃ efs, s'.forked = s.forked ++ efs ∧ EventuallyStuck e s.lang s'.lang efs := by
