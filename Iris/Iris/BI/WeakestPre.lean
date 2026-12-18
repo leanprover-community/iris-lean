@@ -88,9 +88,9 @@ meta def parseWpExpr : Lean.TSyntax ``wpExpr → Lean.MacroM (TSyntax `term × T
   | `(wpExpr| $e @ $E ?) =>
     return (e, ←`(Stuckness.MaybeStuck), E)
   | `(wpExpr| $e:term) =>
-    return (e, ←`(Stuckness.NotStuck), ←`(⊤))
+    return (e, ←`(Stuckness.NotStuck), ←`(CoPset.full))
   | `(wpExpr| $e:term ?) =>
-    return (e, ←`(Stuckness.MaybeStuck), ←`(⊤))
+    return (e, ←`(Stuckness.MaybeStuck), ←`(CoPset.full))
   | _ => Lean.Macro.throwUnsupported
 
 open Lean in
