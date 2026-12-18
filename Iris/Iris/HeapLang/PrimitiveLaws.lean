@@ -251,7 +251,6 @@ attribute [reducible, instance] HeapLangGS.inv_heap
 -- similar to Rocq, we make it local to avoid instance clashes,
 -- if a user has their own MonoNatG
 attribute [reducible, local instance] HeapLangGS.step
-attribute [rocq_alias heap_lang.heapGS_step_cnt] HeapLangGS.step
 
 /-! ### The step counter
 The state interpretation owns the authoritative number of steps taken so far, and
