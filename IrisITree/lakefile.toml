@@ -10,7 +10,7 @@ path = "../Iris"
 [[require]]
 name = "Coinductive"
 scope = "ISTA-PLV"
-rev = "e9b076be95c23b03577cd3041ce55f20df214a9b"
+rev = "bd2ff070f894d88e6287203dfb96bcb267c67ab9"
 
 [[lean_lib]]
 name = "IrisITree"
