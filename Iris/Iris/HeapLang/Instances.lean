@@ -92,7 +92,7 @@ theorem toVal_fill_some {K : List ECtxItem} {e : Exp} {v : Val}
 #rocq_ignore heap_lang.heap_lang
   "The generic `EctxLanguage.instLanguage` (`LanguageOfEctx`) at `Exp`."
 
-local macro "solve_subredex_values" : tactic =>
+macro "solve_subredex_values" : tactic =>
   `(tactic|
     (apply subredexes_are_values
      intro Ki e_inner heq
