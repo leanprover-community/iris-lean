@@ -13,6 +13,6 @@ namespace Iris.Instances.Data
 
 class Disjoint (α : Type u) where
   disjoint : α → α → Prop
-infix:60 " || " => Disjoint.disjoint
+scoped infix:60 " || " => Disjoint.disjoint
 
 end Iris.Instances.Data
