@@ -877,6 +877,65 @@ end wp_match
 
 end pure_tactics
 
+namespace wp_pure_credit
+
+-- consuming credits with `inext` needs later credits to be enabled
+variable {GF' : BundledGFunctors} [IrisGS_gen .hasLC HeapLang.Exp GF']
+
+/--
+trace: hlc : HasLC
+GF : BundledGFunctors
+ι : IrisGS_gen hlc Exp GF
+GF' : BundledGFunctors
+inst✝ : IrisGS_gen HasLC.hasLC Exp GF'
+P : IProp GF'
+⊢ 
+  ∗Hcred : £ 1
+  ⊢ |={⊤}=> ▷ P ={∅}=∗ P
+-/
+#guard_msgs (trace) in
+example (P : IProp GF') : ⊢ WP hl(#42 + #420) {{ v, ▷ P ={∅}=∗ P }} := by
+  wp_pure credit: Hcred
+  trace_state
+  iintro !> HP
+  inext credit: Hcred
+  iexact HP
+
+-- an existing credit is bumped
+/--
+trace: hlc : HasLC
+GF : BundledGFunctors
+ι : IrisGS_gen hlc Exp GF
+GF' : BundledGFunctors
+inst✝ : IrisGS_gen HasLC.hasLC Exp GF'
+Q P : IProp GF'
+⊢ 
+  ∗HQ : Q
+  ∗Hcred : £ 2
+  ⊢ |={⊤}=> ▷ ▷ P ={∅}=∗ P ∗ Q
+-/
+#guard_msgs (trace) in
+example (Q P : IProp GF') : ⊢ £ 1 -∗ Q -∗ WP hl(#42 + #420) {{ v, ▷ ▷ P ={∅}=∗ P ∗ Q }} := by
+  iintro Hcred HQ
+  wp_pure credit: Hcred
+  trace_state
+  iintro !> HP
+  inext 2 credit: Hcred
+  iframe
+
+/-- error: wp_pure: Hcred is neither a later credit nor fresh -/
+#guard_msgs in
+example : ⊢@{IProp GF'} True -∗ WP hl(#42 + #420) {{ v, True }} := by
+  iintro Hcred
+  wp_pure credit: Hcred
+
+/-- error: wp_pure: credit generation is not supported for a total WP -/
+#guard_msgs in
+example : ⊢@{IProp GF'} WP hl(#42 + #420) [{ v, True }] := by
+  wp_pure credit: Hcred
+
+end wp_pure_credit
+
 end HeapLang
 
 end Iris

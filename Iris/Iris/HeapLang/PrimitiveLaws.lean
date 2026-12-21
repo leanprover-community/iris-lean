@@ -16,6 +16,7 @@ public import Iris.ProgramLogic.Lifting
 public import Iris.BI.Lib.GenHeap
 public import Iris.BI.Lib.ProphMap
 public import Iris.BI.Lib.InvHeap
+public import Iris.BI.Lib.MonoNat
 public import Iris.Std.GenSetsInstances
 public import Iris.ProofMode
 public import Std.Data.ExtTreeMap
@@ -35,10 +36,12 @@ class HeapLangGpreS (hlc : outParam HasLC) (GF : BundledGFunctors) extends InvGp
   heap_pre : genHeapPreS Loc (Option Val) GF HeapF
   proph_pre : prophMapPreS ProphId (Val × Val) GF ProphMapF
   inv_heap_pre : invHeapPreS Loc (Option Val) GF HeapF
+  step_pre : MonoNatG GF
 
 attribute [reducible, instance] HeapLangGpreS.heap_pre
 attribute [reducible, instance] HeapLangGpreS.proph_pre
 attribute [reducible, instance] HeapLangGpreS.inv_heap_pre
+attribute [reducible, instance] HeapLangGpreS.step_pre
 
 #rocq_ignore heap_lang.«heapΣ» "Superseded by the `HeapLangGpreS` typeclass on `BundledGFunctors`."
 #rocq_ignore heap_lang.subG_heapGpreS "Superseded by Lean's direct `ElemG` typeclass synthesis."
@@ -239,35 +242,99 @@ class HeapLangGS (hlc : outParam HasLC) (GF : BundledGFunctors) where
   heap : genHeapGS Loc (Option Val) GF HeapF
   proph : prophMapGS ProphId (Val × Val) GF ProphMapF
   inv_heap : invHeapGS Loc (Option Val) GF HeapF
+  step : MonoNatG GF
+  stepName : GName
 
 attribute [reducible, instance] HeapLangGS.heap
 attribute [reducible, instance] HeapLangGS.proph
 attribute [reducible, instance] HeapLangGS.inv_heap
+-- similar to Rocq, we make it local to avoid instance clashes,
+-- if a user has their own MonoNatG
+attribute [reducible, local instance] HeapLangGS.step
+
+/-! ### The step counter
+The state interpretation owns the authoritative number of steps taken so far, and
+`steps_lb n` is a persistent lower bound on it. -/
+
+section steps
+
+variable [HeapLangGS hlc GF]
+local bi (IProp GF)
+open MonoNat
+
+@[rocq_alias heap_lang.steps_auth]
+def steps_auth (n : Nat) : IProp GF := HeapLangGS.stepName GF ↪●MN MaxNat.ofNat n
+
+@[rocq_alias heap_lang.steps_lb]
+def steps_lb (n : Nat) : IProp GF := HeapLangGS.stepName GF ↪◯MN MaxNat.ofNat n
+
+instance instTimelessStepsAuth (n : Nat) : BI.Timeless (steps_auth (GF := GF) n) :=
+  inferInstanceAs (BI.Timeless (HeapLangGS.stepName GF ↪●MN MaxNat.ofNat n))
+
+instance instTimelessStepsLb (n : Nat) : BI.Timeless (steps_lb (GF := GF) n) :=
+  inferInstanceAs (BI.Timeless (HeapLangGS.stepName GF ↪◯MN MaxNat.ofNat n))
+
+instance instPersistentStepsLb (n : Nat) : BI.Persistent (steps_lb (GF := GF) n) :=
+  inferInstanceAs (BI.Persistent (HeapLangGS.stepName GF ↪◯MN MaxNat.ofNat n))
+
+@[rocq_alias heap_lang.steps_lb_0]
+theorem steps_lb_0 : ⊢ |==> steps_lb 0 := lb_own_0 _
+
+@[rocq_alias heap_lang.steps_lb_valid]
+theorem steps_lb_valid (n m : Nat) : steps_auth n -∗ steps_lb m -∗ ⌜m ≤ n⌝ := by
+  unfold steps_auth steps_lb
+  iintro Ha Hl
+  icases auth_lb_own_valid _ _ _ _ $$ Ha Hl with %⟨-, H⟩
+  itrivial
+
+@[rocq_alias heap_lang.steps_lb_get]
+theorem steps_lb_get (n : Nat) : steps_auth n -∗ steps_lb n := lb_own_get _ _ _
+
+@[rocq_alias heap_lang.steps_auth_update]
+theorem steps_auth_update (n n' : Nat) (h : n ≤ n') :
+    steps_auth n ==∗ steps_auth n' ∗ steps_lb n' :=
+  own_update _ _ _ h
+
+@[rocq_alias heap_lang.steps_auth_update_S]
+theorem steps_auth_update_S (n : Nat) : steps_auth n ==∗ steps_auth (n + 1) := by
+  iintro H
+  imod steps_auth_update n (n + 1) (Nat.le_succ n) $$ H with ⟨$, -⟩
+
+@[rocq_alias heap_lang.steps_lb_le]
+theorem steps_lb_le (n n' : Nat) (h : n' ≤ n) : steps_lb n -∗ steps_lb n' :=
+  lb_own_le _ _ _ h
+
+end steps
 
 instance HeapLangState [HeapLangGS hlc GF] : StateInterp State Observation GF where
-  stateInterp σ _ κs _ := iprop% genHeapInterp σ.heap ∗ prophMapInterp κs σ.usedProphId
+  stateInterp σ ns κs _ := iprop%
+    genHeapInterp σ.heap ∗ prophMapInterp κs σ.usedProphId ∗ steps_auth ns
 
 theorem stateInterp_split [HeapLangGS hlc GF] (σ : State) (ns : Nat)
     (κs : List Observation) (nt : Nat) : iprop%
-    stateInterp σ ns κs nt ⊣⊢ genHeapInterp σ.heap ∗ prophMapInterp κs σ.usedProphId :=
+    stateInterp σ ns κs nt ⊣⊢
+      genHeapInterp σ.heap ∗ prophMapInterp κs σ.usedProphId ∗ steps_auth ns :=
   .rfl
 
 theorem prophMapInterp_nil_append [HeapLangGS hlc GF] (κs : List Observation)
     (ps : Std.ExtTreeSet ProphId) : prophMapInterp ([] ++ κs) ps ⊣⊢ prophMapInterp κs ps :=
   .rfl
 
+theorem state_interp_step [HeapLangGS hlc GF] (σ : State) (ns : Nat)
+    (κs : List Observation) (nt : Nat) :
+    stateInterp (GF := GF) σ ns κs nt ⊢ |==> stateInterp σ (ns + 1) κs nt := by
+  simp only [stateInterp]
+  iintro ⟨$, $, H⟩
+  iapply steps_auth_update_S ns $$ H
+
 @[rocq_alias heap_lang.heapGS_irisGS]
 instance heapLangInst [HeapLangGS hlc GF] : IrisGS_gen hlc Exp GF where
   invGS := HeapLangGS.invGS
-  numLatersPerStep n := 0
-  forkPost v := iprop(True)
-  stateInterp_mono σ ns obs nt := by
+  numLatersPerStep n := n
+  forkPost _ := iprop(True)
+  stateInterp_mono σ ns obs nt :=
     let := @HeapLangGS.invGS hlc GF _
-    iintro $
-
-theorem state_interp_step [HeapLangGS hlc GF] (σ : State) (ns : Nat)
-    (κs : List Observation) (nt : Nat) :
-    stateInterp (GF := GF) σ ns κs nt ⊢ |==> stateInterp σ (ns + 1) κs nt := bupd_intro
+    (state_interp_step σ ns obs nt).trans BIUpdateFUpdate.fupd_of_bupd
 
 def HeapLangS : BundledGFunctors
   | 0 => ⟨InvMapF⟩
@@ -279,6 +346,7 @@ def HeapLangS : BundledGFunctors
   | 6 => ⟨constOF MetaUR⟩
   | 7 => ⟨constOF (HeapView ProphId (Agree (DiscreteO (List (Val × Val)))) ProphMapF)⟩
   | 8 => ⟨constOF (Auth (InvHeapMapUR (Option Val) HeapF))⟩
+  | 9 => ⟨MonoNatRF⟩
   | _ => ⟨constOF Unit⟩
 
 instance instHeapLangGS_HeapLangS : HeapLangGpreS HasLC.hasLC HeapLangS where
@@ -304,6 +372,9 @@ instance instHeapLangGS_HeapLangS : HeapLangGpreS HasLC.hasLC HeapLangS where
   inv_heap_pre := by
     constructor
     exists 8
+  step_pre := by
+    constructor
+    exists 9
 
 end HeapLangGS
 
@@ -313,19 +384,38 @@ section Adequacy
 theorem heap_adequacy_gen hlc GF [HeapLangGpreS hlc GF] (e : Exp) σ (φ : Val → Prop)
     (Hwp : ∀ [HeapLangGS hlc GF], ⊢ invHeapInv -∗ (WP e {{ v, ⌜φ v⌝ }})) :
     adequate .NotStuck e σ (fun v _ => φ v) := by
-  refine wp_adequacy_gen (hlc := hlc) (GF := GF) .NotStuck e σ φ ?_
-  intro inst κs
+  refine (adequate_alt .NotStuck e σ (fun v _ => φ v)).mpr ?_
+  intro t2 σ2 hreach
+  obtain ⟨n, κs, hsteps⟩ := (Language.erasedStep_nSteps _ _).mp hreach
+  apply wp_strong_adequacy_gen (GF := GF) (hlc := hlc) .NotStuck (Hsteps := hsteps)
+    (numLaters := fun n => n)
+  iintro %Hinv
   imod genHeap_init (GF := GF) (H := HeapF) σ.heap with ⟨%γh, ⟨Hh, _⟩⟩
   imod invHeap_init Loc _ (GF := GF) (H := HeapF) (E:= ⊤) with ⟨%γi, >Hi⟩
   imod (ProphMap.init κs σ.usedProphId) with ⟨%Gproph, Hproph⟩
-  letI instHeapLangGS : HeapLangGS hlc GF := ⟨γh, Gproph, γi⟩
-  imodintro
-  iexists (fun σ κs => iprop% Iris.genHeapInterp σ.heap ∗ Iris.prophMapInterp κs σ.usedProphId)
-  iexists (fun _ => iprop(True))
-  simp only []
+  imod MonoNat.own_alloc (GF := GF) 0 with ⟨%γs, Hsteps, -⟩
+  letI instHeapLangGS : HeapLangGS hlc GF := ⟨γh, Gproph, γi, inferInstance, γs⟩
   -- NOTE: iframe %(@Hwp _) does not work here
-  ihave $ := (@Hwp _) $$ Hi
-  iframe Hproph Hh
+  ihave Hwp := (@Hwp _) $$ Hi
+  imodintro
+  iexists (fun σ ns κs nt => stateInterp (GF := GF) σ ns κs nt), [(fun v => iprop(⌜φ v⌝))],
+    (fun _ => iprop(True)), (heapLangInst (hlc := hlc) (GF := GF)).stateInterp_mono
+  simp only [stateInterp, steps_auth]
+  iframe Hh Hproph Hsteps
+  isplitl
+  · iapply BI.BigSepL2.bigSepL2_cons.2
+    iframe Hwp
+    iapply BI.BigSepL2.bigSepL2_nil.2; itrivial
+  iintro %_ %_ %Heq %_ %HNS - Hwptp -
+  iapply fupd_mask_intro_discard Std.LawfulSet.empty_subset
+  icases BI.BigSepL2.bigSepL2_cons_inv_right $$ Hwptp with ⟨%e', %_, %Heq', Hpost, H⟩
+  subst Heq' Heq
+  icases BI.BigSepL2.bigSepL2_nil_inv_right $$ H with %Heq
+  subst Heq
+  cases h : toVal e'
+  · ipureintro; grind
+  · dsimp only [Option.elim_some]; icases Hpost with %Hpost
+    ipureintro; grind
 
 @[rocq_alias heap_lang.heap_adequacy]
 theorem heap_adequacy GF [HeapLangGpreS HasLC.hasLC GF] (e : Exp) σ (φ : Val → Prop)
@@ -343,6 +433,75 @@ variable {s : Stuckness} {E : CoPset} {Φ : Val → IProp GF}
 local bi (IProp GF)
 
 open EctxLanguage
+
+/-! ### Rules using the step counter -/
+
+/-- A step lower bound `n` guarantees `n + 1` laters for the next step. -/
+theorem steps_lb_numLaters {E : CoPset} (n : Nat) :
+    steps_lb n ⊢ ∀ (σ : State) ns (obs : List Observation) nt, stateInterp σ ns obs nt ={E,∅}=∗
+      ⌜n + 1 ≤ (heapLangInst (hlc := hlc) (GF := GF)).numLatersPerStep ns + 1⌝ := by
+  iintro #Hlb %σ %ns %obs %nt Hσ
+  icases (stateInterp_split σ ns obs nt).mp $$ Hσ with ⟨-, -, Hsteps⟩
+  icases steps_lb_valid _ _ $$ Hsteps Hlb with %Hle
+  iapply fupd_mask_intro_discard Std.LawfulSet.empty_subset
+  ipureintro; exact Nat.succ_le_succ Hle
+
+@[rocq_alias heap_lang.wp_lb_update]
+theorem wp_lb_update {n : Nat} {e : Exp} (he : toVal e = none) :
+    steps_lb n -∗ WP e @ s; E {{ v, steps_lb (n + 1) -∗ Φ v }} -∗ WP e @ s; E {{ Φ }} := by
+  rw [(wp_unfold (e := e) (Φ := Φ)).to_eq, wp_unfold.to_eq]
+  simp only [wp.pre, he, stateInterp]
+  iintro #Hlb Hwp %σ₁ %ns %obs %nt ⟨Hσ, Hκ, Hsteps⟩
+  icases steps_lb_valid _ _ $$ Hsteps Hlb with %Hle
+  imod Hwp $$ %σ₁ %ns %obs %nt [$Hσ $Hκ $Hsteps] with ⟨$, Hwp⟩
+  iintro !> %e₂ %σ₂ %eₜ %ob %obs' %Hsplit %Hstep Hcred
+  iapply step_fupdN_wand $$ [Hwp Hcred]
+  · iapply Hwp $$ %e₂ %σ₂ %eₜ %ob %obs' %Hsplit %Hstep Hcred
+  iintro >⟨⟨$, $, Hsteps⟩, Hwp, $⟩
+  ihave #HlbS := steps_lb_get _ $$ Hsteps
+  ihave #HlbS := steps_lb_le (ns + 1) (n + 1) (by omega) $$ HlbS
+  iframe Hsteps
+  iapply wp_wand $$ Hwp
+  iintro !> %v HΦ
+  iapply HΦ $$ HlbS
+
+@[rocq_alias heap_lang.twp_wp_step_lc]
+theorem twp_wp_step_lc {n : Nat} {e : Exp} {P : IProp GF} (he : toVal e = none) :
+    steps_lb n -∗ ▷^[n + 1] P -∗ WP e @ s; E [{ v, P -∗ £ (n + 1) ={E}=∗ Φ v }] -∗
+    WP e @ s; E {{ Φ }} := by
+  iintro #Hlb HP Hwp
+  iapply twp.to_wp_fupdN_strong (n := n + 1) (P := iprop(P ∗ £ (n + 1))) he
+    Std.LawfulSet.subset_refl
+  isplit
+  · iapply steps_lb_numLaters $$ Hlb
+  isplitl [HP]
+  · iintro !> Hc
+    iapply step_fupdN_intro Std.LawfulSet.empty_subset
+    iapply BI.laterN_mono (n + 1) fupd_intro
+    iframe
+  · iapply twp.wand $$ Hwp
+    iintro %v H ⟨HP, Hc⟩
+    iapply H $$ HP Hc
+
+@[rocq_alias heap_lang.twp_wp_step_lc_texan]
+theorem twp_wp_step_lc_texan {n : Nat} {e : Exp} {P : IProp GF} (he : toVal e = none) :
+    steps_lb n -∗ ▷ P -∗ WP e @ s; E [{ v, P -∗ £ (n + 1) ={E}=∗ Φ v }] -∗
+    WP e @ s; E {{ Φ }} := by
+  have h : (▷ P : IProp GF) ⊢ ▷^[n + 1] P := BI.later_mono (BI.laterN_intro n)
+  iintro #Hlb HP Hwp
+  iapply twp_wp_step_lc he $$ Hlb [HP] Hwp
+  iapply h $$ HP
+
+@[rocq_alias heap_lang.wp_step_fupdN_lb]
+theorem wp_step_fupdN_lb {n : Nat} {E₁ E₂ : CoPset} {e : Exp} {P : IProp GF}
+    (he : toVal e = none) (hE : E₂ ⊆ E₁) :
+    steps_lb n -∗ (|={E₁ \ E₂,∅}=> |={∅}▷=>^[n + 1] |={∅,E₁ \ E₂}=> P) -∗
+    WP e @ s; E₂ {{ v, P ={E₁}=∗ Φ v }} -∗ WP e @ s; E₁ {{ Φ }} := by
+  iintro #Hlb HP Hwp
+  iapply wp_step_fupdN he hE
+  isplit
+  · iapply steps_lb_numLaters $$ Hlb
+  · iframe
 
 theorem wp_rec {f x : Binder} {e : Exp} {vf v : Val}
     (h : vf = (.rec_ f x e)) :
@@ -374,7 +533,7 @@ theorem wp_fork_fupd {e : Exp} :
   iintro HeΦ
   iapply wp_lift_atomic_step rfl
   iintro %σ₁ %ns %obs %nt Hσ !>
-  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph⟩
+  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph, Hsteps⟩
   have Hred : BaseStep.Reducible (hl(fork(&e)), σ₁) :=
     ⟨[], hl(#BaseLit.unit), σ₁, [e], by constructor⟩
   isplitr
@@ -385,10 +544,11 @@ theorem wp_fork_fupd {e : Exp} :
   cases baseStep_of_primStep_of_baseStep_reducible Hred Heq
   obtain rfl : obs' = obs := by simpa using Hsplit.symm
   imod HeΦ with ⟨Hwp, HΦ⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
   imodintro
-  isplitl [Hσ Hproph]
+  isplitl [Hσ Hproph Hsteps]
   · iapply (stateInterp_split σ₁ (ns + 1) obs' (nt + [e].length)).mpr
-    iframe Hσ Hproph
+    iframe Hσ Hproph Hsteps
   isplitr [Hwp]
   · iexists _
     iframe HΦ
@@ -414,7 +574,10 @@ theorem twp_fork {e : Exp} :
     WP hl(fork(&e)) @ s; E [{ Φ }] := by
   iintro Hwp HΦ
   iapply twp.lift_atomic_base_step rfl
-  iintro %σ₁ %ns %obs %nt Hσ !>
+  isimp [stateInterp]
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   isplit
   · ipureintro
     exact ⟨hl(#BaseLit.unit), σ₁, [e], by constructor⟩
@@ -460,7 +623,9 @@ theorem twp_allocN_seq {v : Val} {n : Int} (hn : 0 < n) :
   iintro %Φ - HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   obtain ⟨l, hfresh⟩ := exists_fresh_block σ₁.heap n
   isplit
   · ipureintro
@@ -477,7 +642,7 @@ theorem twp_allocN_seq {v : Val} {n : Int} (hn : 0 < n) :
   · itrivial
   ihave Hσ := genHeapInterp_eqv (.symm _ _ initHeap_heap_eq) $$ Hσ
   isimp only []
-  iframe Hσ Hobs
+  iframe Hσ Hobs Hsteps
   iexists hl_val(#(BaseLit.loc _))
   isplit; ipureintro; rfl
   iapply HΦ
@@ -527,7 +692,9 @@ theorem twp_load {l : Loc} {q} {v : Val} :
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   ihave %Hpt : ⌜σ₁.get? l = v⌝ $$ [Hσ Hpt]
   · ihave >%_ := genHeap_valid $$ [$Hσ $Hpt]
     itrivial
@@ -558,7 +725,9 @@ theorem twp_store {l : Loc} {v v' : Val} :
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   ihave %Hpt : ⌜σ₁.get? l = .some (.some v')⌝ $$ [Hσ Hpt]
   · icases genHeap_valid $$ [$Hσ $Hpt] with >%_
     itrivial
@@ -592,7 +761,9 @@ theorem twp_cmpXchg_fail {l : Loc} {q} {v' v1 v2 : Val} (hne : v' ≠ v1) (hsafe
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   ihave %Hpt : ⌜σ₁.get? l = .some (.some v')⌝ $$ [Hσ Hpt]
   · icases genHeap_valid $$ [$Hσ $Hpt] with >%_
     itrivial
@@ -632,7 +803,9 @@ theorem twp_cmpXchg_true {l : Loc} {v' v1 v2 : Val}
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   ihave %Hpt : ⌜σ₁.get? l = .some (.some v')⌝ $$ [Hσ Hpt]
   · icases genHeap_valid $$ [$Hσ $Hpt] with >%_
     itrivial
@@ -673,7 +846,9 @@ theorem twp_free {l : Loc} {v : Val} :
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   ihave %Hpt : ⌜σ₁.get? l = .some (.some v)⌝ $$ [Hσ Hpt]
   · icases genHeap_valid $$ [$Hσ $Hpt] with >%_
     itrivial
@@ -705,7 +880,9 @@ theorem twp_xchg {l : Loc} {v w : Val} :
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   ihave %Hpt : ⌜σ₁.get? l = .some (.some v)⌝ $$ [Hσ Hpt]
   · icases genHeap_valid $$ [$Hσ $Hpt] with >%_
     itrivial
@@ -740,7 +917,9 @@ theorem twp_faa {l : Loc} {i1 i2 : Int} :
   iintro %Φ Hpt HΦ
   iapply twp.lift_atomic_base_step_no_fork rfl
   isimp [stateInterp]
-  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs⟩ !>
+  iintro %σ₁ %ns %obs %nt ⟨Hσ, Hobs, Hsteps⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
+  imodintro
   ihave %Hpt : ⌜σ₁.get? l = .some (.some (Val.lit (.int i1)))⌝ $$ [Hσ Hpt]
   · icases genHeap_valid $$ [$Hσ $Hpt] with >%_
     itrivial
@@ -770,6 +949,102 @@ theorem wp_faa {l : Loc} {i1 i2 : Int} :
   iapply HΦ
   itrivial
 
+/-! ### Heap rules with later credits -/
+
+@[rocq_alias heap_lang.wp_allocN_seq_lc]
+theorem wp_allocN_seq_lc (v : Val) {n : Int} {n' : Nat} (hn : 0 < n) :
+    {{ steps_lb n' }} hl(allocn(#n, &v)) @ s; E
+    {{ l, RET hl_val(#(.loc l));
+        ([∗list] i ∈ List.range n.toNat, (l + i) ↦ v ∗ metaToken (l + i) ⊤) ∗
+        £ (n' + 1) }} := by
+  iintro %Φ #Hlb HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_allocN_seq hn
+  · itrivial
+  iintro %l H HΦ Hc !>
+  iapply HΦ; iframe
+
+@[rocq_alias heap_lang.wp_alloc_lc]
+theorem wp_alloc_lc (v : Val) {n : Nat} :
+    {{ steps_lb n }} hl(ref(&v)) @ s; E
+    {{ l, RET hl_val(#l); l ↦ v ∗ metaToken l ⊤ ∗ £ (n + 1) }} := by
+  iintro %Φ #Hlb HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_alloc $$ [//]
+  iintro %l ⟨Hl, Hm⟩ HΦ Hc !>
+  iapply HΦ; iframe
+
+@[rocq_alias heap_lang.wp_free_lc]
+theorem wp_free_lc {l : Loc} {v : Val} {n : Nat} :
+    {{ steps_lb n ∗ ▷ l ↦ v }} hl(free(#l)) @ s; E {{ RET hl_val(#()); £ (n + 1) }} := by
+  iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_free $$ Hpt
+  iintro - HΦ Hc !>
+  iapply HΦ $$ Hc
+
+@[rocq_alias heap_lang.wp_load_lc]
+theorem wp_load_lc {l : Loc} {q} {v : Val} {n : Nat} :
+    {{ steps_lb n ∗ ▷ l ↦{q} v }} hl(!v(#l)) @ s; E
+    {{ RET v; l ↦{q} v ∗ £ (n + 1) }} := by
+  iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_load $$ Hpt
+  iintro Hpt HΦ Hc !>
+  iapply HΦ; iframe
+
+@[rocq_alias heap_lang.wp_store_lc]
+theorem wp_store_lc {l : Loc} {v v' : Val} {n : Nat} :
+    {{ steps_lb n ∗ ▷ l ↦ v' }} hl(v(#l) ← &v) @ s; E
+    {{ RET hl_val(#()); l ↦ v ∗ £ (n + 1) }} := by
+  iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_store $$ Hpt
+  iintro Hpt HΦ Hc !>
+  iapply HΦ; iframe
+
+@[rocq_alias heap_lang.wp_xchg_lc]
+theorem wp_xchg_lc {l : Loc} {v w : Val} {n : Nat} :
+    {{ steps_lb n ∗ ▷ l ↦ v }} hl(xchg(#l, &w)) @ s; E
+    {{ RET v; l ↦ w ∗ £ (n + 1) }} := by
+  iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_xchg $$ Hpt
+  iintro Hpt HΦ Hc !>
+  iapply HΦ; iframe
+
+@[rocq_alias heap_lang.wp_cmpxchg_fail_lc]
+theorem wp_cmpXchg_fail_lc {l : Loc} {q} {v' v1 v2 : Val} {n : Nat}
+    (hne : v' ≠ v1) (hsafe : v'.compareSafe v1) :
+    {{ steps_lb n ∗ ▷ l ↦{q} v' }} hl(cmpXchg(#l, &v1, &v2)) @ s; E
+    {{ RET hl_val((&v', #false)); l ↦{q} v' ∗ £ (n + 1) }} := by
+  iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_cmpXchg_fail hne hsafe $$ Hpt
+  iintro Hpt HΦ Hc !>
+  iapply HΦ; iframe
+
+@[rocq_alias heap_lang.wp_cmpxchg_suc_lc]
+theorem wp_cmpXchg_true_lc {l : Loc} {v' v1 v2 : Val} {n : Nat}
+    (heq : v' = v1) (hsafe : v'.compareSafe v1) :
+    {{ steps_lb n ∗ ▷ l ↦ v' }} hl(cmpXchg(#l, &v1, &v2)) @ s; E
+    {{ RET hl_val((&v', #true)); l ↦ v2 ∗ £ (n + 1) }} := by
+  iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_cmpXchg_true heq hsafe $$ Hpt
+  iintro Hpt HΦ Hc !>
+  iapply HΦ; iframe
+
+@[rocq_alias heap_lang.wp_faa_lc]
+theorem wp_faa_lc {l : Loc} {i1 i2 : Int} {n : Nat} :
+    {{ steps_lb n ∗ ▷ l ↦ hl_val(#i1) }} hl(faa(#l, #i2)) @ s; E
+    {{ RET hl_val(#i1); l ↦ hl_val(#(i1 + i2)) ∗ £ (n + 1) }} := by
+  iintro %Φ ⟨#Hlb, >Hpt⟩ HΦ
+  iapply twp_wp_step_lc_texan rfl $$ Hlb HΦ
+  iapply twp_faa $$ Hpt
+  iintro Hpt HΦ Hc !>
+  iapply HΦ; iframe
+
 @[rocq_alias heap_lang.wp_new_proph]
 theorem wp_new_proph :
     {{ True }} hl(newProph()) @ s; E
@@ -777,7 +1052,7 @@ theorem wp_new_proph :
   iintro %Φ _ HΦ
   iapply wp_lift_atomic_step rfl
   iintro %σ₁ %ns %obs %nt Hσ !>
-  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph⟩
+  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hσ, Hproph, Hsteps⟩
   obtain ⟨pf, Hpf⟩ := Iris.Std.List.fresh σ₁.usedProphId.toList
   have Hpf_contains : ¬ σ₁.usedProphId.contains pf := by
     intro hc; exact Hpf (Std.ExtTreeSet.mem_toList.mpr hc)
@@ -794,9 +1069,10 @@ theorem wp_new_proph :
   have Hp'_mem : p' ∉ σ₁.usedProphId :=
     fun hmem => Hp' (Std.ExtTreeSet.mem_iff_contains.symm.mp hmem)
   imod ProphMap.new_proph p' σ₁.usedProphId obs' Hp'_mem $$ Hproph with ⟨Hproph', Htok⟩
+  imod steps_auth_update_S ns $$ Hsteps with Hsteps
   imodintro
   simp only [stateInterp]
-  iframe Hσ
+  iframe Hσ Hsteps
   isplitl [Hproph']
   · rw [show σ₁.usedProphId.insert p' = {p'} ∪ σ₁.usedProphId by
         ext x; simp [Std.ExtTreeSet.mem_insert, Std.ExtTreeSet.mem_union_iff]]
@@ -818,12 +1094,12 @@ theorem wp_resolve_strong {e : Exp} {p : ProphId} {w : Val} {pvs : List (Val × 
   iintro Hp HWPe
   iapply wp_lift_step_fupdN rfl
   iintro %σ₁ %ns %obs %nt Hσ
-  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hheap, Hpmap⟩
+  icases (stateInterp_split σ₁ ns obs nt).mp $$ Hσ with ⟨Hheap, Hpmap, Hsteps⟩
   icases ProphMap.agree obs σ₁.usedProphId p pvs $$ [$Hpmap $Hp] with %Hagree
   ispecialize HWPe $$ Hp
   isimp [wp_unfold.to_eq] at HWPe
   simp only [wp.pre, hne]
-  imod HWPe $$ %σ₁ %ns %obs %nt [Hheap Hpmap] with ⟨%Hred_e, HWPe⟩
+  imod HWPe $$ %σ₁ %ns %obs %nt [Hheap Hpmap Hsteps] with ⟨%Hred_e, HWPe⟩
   · rw [(stateInterp_split _ _ _ _).to_eq]; iframe
   isplitr
   · ipureintro
@@ -841,7 +1117,7 @@ theorem wp_resolve_strong {e : Exp} {p : ProphId} {w : Val} {pvs : List (Val × 
   imod HWPe with ⟨Hσ_post, HWPval, Hefs⟩
   imod wp_value_fupd'.mp $$ HWPval with ⟨%pvs', Hele, HΦ⟩
   rw [(stateInterp_split _ _ _ _).to_eq]
-  icases Hσ_post with ⟨Hheap_e, Hpmap_e⟩
+  icases Hσ_post with ⟨Hheap_e, Hpmap_e, Hsteps_e⟩
   icombine Hpmap_e Hele as Hcomb
   imod ProphMap.resolve_proph $$ Hcomb with ⟨%pvs'', %hpvs'_eq, Hpmap_e, Hele⟩
   rw [(stateInterp_split _ _ _ _).to_eq]
