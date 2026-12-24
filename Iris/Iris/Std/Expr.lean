@@ -5,7 +5,11 @@ Authors: Lars König
 -/
 module
 
-public import Lean.Meta
+public import Lean.Meta.Basic
+public import Lean.Meta.AppBuilder
+public import Lean.Meta.Tactic.Apply
+public import Lean.Meta.Tactic.Simp
+public import Lean.Meta.Reduce
 public import Iris.Init
 
 @[expose] public section

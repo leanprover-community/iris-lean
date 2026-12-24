@@ -5,6 +5,8 @@ Authors: Yunsong Yang, Michael Sammler, Alvin Tang
 -/
 module
 
+public meta import Lean.Elab.Tactic.Induction
+public meta import Lean.Meta.Tactic.Generalize
 public import Iris.ProofMode.Tactics.RevertIntro
 
 namespace Iris.ProofMode

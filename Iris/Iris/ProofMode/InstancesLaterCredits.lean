@@ -53,7 +53,7 @@ end Iris.ProofMode
 
 public section
 
-open Lean Tactic Meta Qq Iris BI ProofMode
+open Lean Meta Qq Iris BI ProofMode
 
 universe u
 
