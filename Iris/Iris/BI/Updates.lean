@@ -13,7 +13,7 @@ public import Iris.BI.Notation
 public import Iris.Algebra
 public import Iris.BI.Plainly
 public import Iris.Std.CoPset
-import Lean.Meta.Tactic.TryThis
+public meta import Lean.Meta.Tactic.TryThis
 
 @[expose] public section
 

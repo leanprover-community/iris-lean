@@ -6,7 +6,14 @@ Authors: Lars König
 module
 
 meta import Lean.Elab.Tactic.ElabTerm
-public import Lean.Elab.Tactic
+public import Lean.Elab.Tactic.Basic
+public import Lean.Elab.Tactic.ElabTerm
+public import Lean.Elab.Tactic.Simp
+public import Lean.Elab.Tactic.BuiltinTactic
+public import Lean.Elab.Tactic.Location
+public import Lean.Elab.Tactic.RCases
+public import Lean.Elab.Tactic.Rewrite
+public import Lean.Elab.Tactic.Config
 public import Iris.Init
 
 public meta section
