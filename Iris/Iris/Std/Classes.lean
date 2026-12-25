@@ -14,13 +14,6 @@ namespace Iris.Std
 /-- Represents a binary relation with two arguments of the same type `α`. -/
 abbrev Relation (α : Type _) := α → α → Prop
 
-/-- Require that a type `α` has a distinguished top element. -/
-class Top (α : Type u) where
-  top : α
-export Top (top)
-
-notation "⊤" => top
-
 /-- Require that a relation `R` on `α` is a strict order, i.e. that it is irreflexive and transitive. -/
 class IsStrictOrder (R : Relation α) extends Std.Irrefl R, Trans R R R
 

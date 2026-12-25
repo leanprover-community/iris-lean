@@ -220,7 +220,27 @@ instance : EmptyCollection CoPset where emptyCollection := CoPset.empty
 
 def full : CoPset := ⟨CoPsetRaw.leaf true, rfl⟩
 
-instance : Iris.Std.Top CoPset where top := CoPset.full
+end CoPset
+
+namespace Iris
+
+open Lean Elab Term Meta in
+/-- `⊤` is the full mask `CoPset.full`. It elaborates only at type `CoPset`, so it does not
+clash with other `⊤` notations, such as Mathlib's. -/
+scoped elab "⊤" : term <= ty => do
+  tryPostponeIfMVar ty
+  unless (← whnfR ty).isConstOf ``CoPset do throwError "⊤ is the full mask"
+  return mkConst ``CoPset.full
+
+end Iris
+
+open Iris
+
+@[app_unexpander CoPset.full]
+meta def unexpandCoPsetFull : Lean.PrettyPrinter.Unexpander
+  | `($_) => `(⊤)
+
+namespace CoPset
 
 @[simp] def singleton (p : Pos) : CoPset := ⟨CoPsetRaw.Singleton p, coPsetSingleton_wf p⟩
 
@@ -734,7 +754,7 @@ theorem not_isFinite_setInfinite {X : CoPset} : ¬isFinite X ↔ LawfulSet.setIn
 
 theorem top_infinite : LawfulSet.setInfinite (⊤ : CoPset) :=
   not_isFinite_setInfinite.mp (by
-    simp only [isFinite, Iris.Std.Top.top, full, CoPsetRaw.isFinite, Bool.not_true,
+    simp only [isFinite, full, CoPsetRaw.isFinite, Bool.not_true,
       Bool.false_eq_true, not_false_eq_true])
 
 theorem set_to_coPset_finite {S : Type _} [LawfulFiniteSet S Pos] (X : S)
